@@ -49,9 +49,9 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug & Release APKs with Gradle
+      - name: Build Release APK with Gradle
         run: |
-          ./gradlew assembleDebug assembleRelease --stacktrace
+          ./gradlew assembleRelease --stacktrace
         working-directory: android
         env:
           KEYSTORE_PASSWORD: vinylogue123
@@ -61,13 +61,10 @@ jobs:
       - name: Stage Output APKs
         run: |
           mkdir -p build-output
-          # Standard naming
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/vinylogue-debug.apk
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
             cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.0-release.apk
           fi
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/Vinylogue-v2.1.0-debug.apk
           ls -la build-output/
 
       - name: Upload APK Artifacts
@@ -91,7 +88,6 @@ jobs:
             ### Downloads
             - **[Vinylogue-v2.1.0-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/Vinylogue-v2.1.0-release.apk)** (Signed APK with permanent key — direct update supported)
             - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/vinylogue-release.apk)** (Standard release link)
-            - **[Vinylogue-v2.1.0-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/Vinylogue-v2.1.0-debug.apk)** (Debug build for testing)
 
             ### Key Enhancements in v2.1.0:
             - **Background Audio Playback**: Music continues playing uninterrupted when you minimize the app, switch to other apps, or lock your phone screen.
