@@ -160,7 +160,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                padding: max(env(safe-area-inset-top, 0px), 12px) 14px 10px 14px;
+                padding: max(env(safe-area-inset-top, 0px), 40px) 16px 12px 16px !important;
                 border-bottom: 1px solid var(--border);
                 width: 100%;
                 max-width: 100vw;
@@ -437,7 +437,7 @@
 
             @media (max-width: 480px) {
                 .mobile-header-bar {
-                    padding: 8px 10px;
+                    padding: max(env(safe-area-inset-top, 0px), 40px) 12px 10px 12px !important;
                     gap: 6px;
                 }
                 .mobile-header-bar .brand {
@@ -2358,26 +2358,29 @@
         /* Background variations */
         .at-full-bg-layer {
             position: absolute;
-            inset: 0;
+            inset: -30%;
+            width: 160%;
+            height: 160%;
             pointer-events: none;
             transition: opacity 0.8s ease, filter 0.8s ease;
             z-index: 0;
+            transform-origin: center center;
         }
 
-        /* Glow Animated style */
+        /* Glow Animated style - prevents clipping on all edges */
         .at-bg-glow-animated {
             background:
                 radial-gradient(circle at 50% 25%, var(--at-accent-glow) 0%, transparent 60%),
-                radial-gradient(circle at 80% 80%, rgba(255, 107, 53, 0.15) 0%, transparent 50%),
-                radial-gradient(circle at 20% 70%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 107, 53, 0.22) 0%, transparent 50%),
+                radial-gradient(circle at 20% 70%, rgba(139, 92, 246, 0.22) 0%, transparent 50%),
                 #0c0c11;
-            animation: at-glow-pulse 8s ease-in-out infinite alternate;
+            animation: at-glow-pulse 10s ease-in-out infinite alternate;
         }
 
         @keyframes at-glow-pulse {
-            0% { transform: scale(1) translate(0, 0); opacity: 0.8; }
-            50% { transform: scale(1.08) translate(10px, -10px); opacity: 1; }
-            100% { transform: scale(0.95) translate(-10px, 10px); opacity: 0.85; }
+            0% { transform: scale(1.05) translate(0, 0); opacity: 0.85; }
+            50% { transform: scale(1.15) translate(8px, -8px); opacity: 1; }
+            100% { transform: scale(1.08) translate(-8px, 8px); opacity: 0.9; }
         }
 
         /* Blur Backdrop style */
@@ -2385,7 +2388,7 @@
             background-size: cover;
             background-position: center;
             filter: blur(70px) saturate(1.8) brightness(0.28);
-            transform: scale(1.2);
+            transform: scale(1.3);
         }
 
         /* Gradient Mesh style */
@@ -2399,15 +2402,15 @@
             background: #000000 !important;
         }
 
-        /* Top Header */
+        /* Top Header - with Safe Area Notch Protection */
         .at-full-header {
             position: relative;
             z-index: 2;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 20px 28px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding: max(env(safe-area-inset-top, 0px), 44px) 24px 14px 24px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .at-full-header-center {
@@ -2692,6 +2695,231 @@
             color: var(--at-accent);
             background: var(--at-accent-soft);
             transform: translateY(-2px);
+        }
+
+        /* ── Full Player Contrast & Safe Area Overrides ── */
+        .Vinylogue-full-player {
+            color: #ffffff !important;
+        }
+
+        .Vinylogue-full-player .player-btn {
+            color: #ffffff !important;
+            background: rgba(255, 255, 255, 0.12) !important;
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+        }
+
+        .Vinylogue-full-player .player-btn svg {
+            fill: #ffffff !important;
+        }
+
+        .Vinylogue-full-player .player-btn:active {
+            transform: scale(0.92);
+            background: rgba(255, 255, 255, 0.25) !important;
+        }
+
+        .Vinylogue-full-player .at-full-title {
+            color: #ffffff !important;
+            text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95) !important;
+            font-size: 22px !important;
+            font-weight: 800 !important;
+        }
+
+        .Vinylogue-full-player .at-full-artist {
+            color: rgba(255, 255, 255, 0.92) !important;
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85) !important;
+        }
+
+        .Vinylogue-full-player .at-full-artist .badge {
+            background: rgba(255, 255, 255, 0.18) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        }
+
+        .Vinylogue-full-player .at-full-time-labels {
+            color: rgba(255, 255, 255, 0.85) !important;
+        }
+
+        .Vinylogue-full-player .at-action-toolbar {
+            background: rgba(20, 20, 28, 0.88) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            backdrop-filter: blur(28px) !important;
+            -webkit-backdrop-filter: blur(28px) !important;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+            margin-bottom: max(env(safe-area-inset-bottom, 0px), 16px) !important;
+        }
+
+        .Vinylogue-full-player .at-action-item {
+            color: rgba(255, 255, 255, 0.9) !important;
+        }
+
+        .Vinylogue-full-player .at-action-item svg {
+            fill: rgba(255, 255, 255, 0.9) !important;
+        }
+
+        /* ── Backup and Restore Screen Styles (Image 4 Design) ── */
+        .backup-restore-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99990;
+            background: var(--paper);
+            color: var(--ink);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .br-screen-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: max(env(safe-area-inset-top, 0px), 44px) 20px 14px 20px;
+            background: var(--paper);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .br-back-btn {
+            background: none;
+            border: none;
+            padding: 6px;
+            cursor: pointer;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.15s ease;
+        }
+
+        .br-back-btn:active {
+            background: var(--border);
+        }
+
+        .br-back-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+
+        .br-screen-title {
+            font-size: 20px;
+            font-weight: 700;
+            font-family: var(--font-sans);
+            color: var(--ink);
+            margin: 0;
+        }
+
+        .br-screen-content {
+            flex: 1;
+            padding: 14px 16px max(env(safe-area-inset-bottom, 0px), 92px) 16px;
+            max-width: 640px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .br-card {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px 18px;
+            background: rgba(220, 100, 80, 0.05);
+            border: 1px solid rgba(220, 100, 80, 0.12);
+            border-radius: 18px;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        [data-theme="night"] .br-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .br-card:active {
+            transform: scale(0.98);
+            background: rgba(220, 100, 80, 0.1);
+        }
+
+        [data-theme="night"] .br-card:active {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .br-card-icon {
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #b54738;
+            flex-shrink: 0;
+        }
+
+        [data-theme="night"] .br-card-icon {
+            color: #f87171;
+        }
+
+        .br-card-icon svg {
+            width: 26px;
+            height: 26px;
+            fill: currentColor;
+        }
+
+        .br-card-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .br-card-title {
+            font-size: 15.5px;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 3px;
+        }
+
+        .br-card-desc {
+            font-size: 12.5px;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+
+        .br-chip {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 4px 12px;
+            background: rgba(220, 100, 80, 0.12);
+            color: #b54738;
+            font-size: 11.5px;
+            font-weight: 700;
+            border-radius: 99px;
+        }
+
+        [data-theme="night"] .br-chip {
+            background: rgba(248, 113, 113, 0.15);
+            color: #fca5a5;
+        }
+
+        .br-card-arrow {
+            color: var(--muted);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .br-card-arrow svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
         }
 
         /* ── Synced Lyrics Sheet ── */
@@ -3587,10 +3815,10 @@
         /* Responsive Mobile Tuning */
         @media (max-width: 860px) {
             .at-full-header {
-                padding: 16px 20px;
+                padding: max(env(safe-area-inset-top, 0px), 44px) 16px 12px 16px !important;
             }
             .at-full-body {
-                padding: 12px 20px 24px;
+                padding: 10px 16px max(env(safe-area-inset-bottom, 0px), 24px) !important;
             }
             .at-art-wrapper {
                 width: 250px;
@@ -3613,10 +3841,11 @@
                 height: 56px;
             }
             .at-action-toolbar {
-                padding: 4px 8px;
+                padding: 6px 10px !important;
+                margin-bottom: max(env(safe-area-inset-bottom, 0px), 16px) !important;
             }
             .at-action-item {
-                padding: 4px 8px;
+                padding: 4px 6px;
                 font-size: 9px;
             }
             .at-action-item svg {
@@ -22074,8 +22303,376 @@ if (window.Capacitor && window.Capacitor.Plugins) {
       <span class="more-sheet-icon">⚙️</span>
       <span>Settings</span>
     </button>
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); openBackupRestoreModal();">
+      <span class="more-sheet-icon">🔄</span>
+      <span>Backup &amp; Restore</span>
+    </button>
   </div>
 </div>
+
+<!-- Dedicated Backup and Restore Screen (Reference UI: Image 4) -->
+<div id="backup-restore-modal" class="backup-restore-screen" style="display: none;">
+  <div class="br-screen-header">
+    <button class="br-back-btn" onclick="closeBackupRestoreModal()" aria-label="Go back">
+      <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+    </button>
+    <h2 class="br-screen-title">Backup and restore</h2>
+  </div>
+
+  <div class="br-screen-content">
+    <!-- 1. Backup Card -->
+    <div class="br-card" onclick="executeBackupExport()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Backup</div>
+        <div class="br-card-desc">Export library, settings, and account details.</div>
+      </div>
+    </div>
+
+    <!-- 2. Restore Card -->
+    <div class="br-card" onclick="document.getElementById('br-restore-file-input').click()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Restore</div>
+        <div class="br-card-desc">Select a backup file to restore (.json, .db, .sqlite, .backup).</div>
+      </div>
+      <input type="file" id="br-restore-file-input" style="display:none;" accept=".json,.db,.sqlite,.sqlite3,.backup,.zip" onchange="handleBackupRestoreUpload(event)" />
+    </div>
+
+    <!-- 3. Import Source Priority -->
+    <div class="br-card" onclick="cycleImportSourcePriority()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Import Source Priority</div>
+        <div class="br-card-desc">Choose where imported songs are matched.</div>
+        <div class="br-chip" id="br-source-priority-label">YouTube Music Only</div>
+      </div>
+      <div class="br-card-arrow">
+        <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+      </div>
+    </div>
+
+    <!-- 4. Import a "m3u" playlists -->
+    <div class="br-card" onclick="document.getElementById('br-m3u-file-input').click()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Import a &quot;m3u&quot; playlists</div>
+        <div class="br-card-desc">M3U audio playlist</div>
+      </div>
+      <input type="file" id="br-m3u-file-input" style="display:none;" accept=".m3u,.m3u8" onchange="handleM3UUpload(event)" />
+    </div>
+
+    <!-- 5. Import a "csv" playlists -->
+    <div class="br-card" onclick="document.getElementById('br-csv-file-input').click()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Import a &quot;csv&quot; playlists</div>
+        <div class="br-card-desc">CSV playlist file</div>
+      </div>
+      <input type="file" id="br-csv-file-input" style="display:none;" accept=".csv" onchange="handleCSVUpload(event)" />
+    </div>
+
+    <!-- 6. Export playlist as CSV -->
+    <div class="br-card" onclick="executeCSVExportDialog()">
+      <div class="br-card-icon">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+      </div>
+      <div class="br-card-info">
+        <div class="br-card-title">Export playlist as CSV</div>
+        <div class="br-card-desc">Choose a playlist and save its songs as a CSV file</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Backup and Restore Controller ──
+function openBackupRestoreModal() {
+  const modal = document.getElementById('backup-restore-modal');
+  if (modal) {
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+}
+window.openBackupRestoreModal = openBackupRestoreModal;
+
+function closeBackupRestoreModal() {
+  const modal = document.getElementById('backup-restore-modal');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+}
+window.closeBackupRestoreModal = closeBackupRestoreModal;
+
+// 1. Export Backup (JSON)
+function executeBackupExport() {
+  try {
+    const lsDump = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      lsDump[key] = localStorage.getItem(key);
+    }
+    const backupObj = {
+      app: "Vinylogue",
+      version: "2.0.0",
+      exportedAt: new Date().toISOString(),
+      localStorage: lsDump
+    };
+    if (typeof VinylogueStorage !== 'undefined' && typeof VinylogueStorage.load === 'function') {
+      backupObj.storage = VinylogueStorage.load();
+    }
+    const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vinylogue-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (typeof showToast === 'function') showToast("Backup exported successfully!");
+  } catch (err) {
+    console.error("Backup export failed:", err);
+    alert("Could not export backup: " + err.message);
+  }
+}
+window.executeBackupExport = executeBackupExport;
+
+// 2. Restore Backup (JSON or SQLite .db)
+async function handleBackupRestoreUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const fileName = file.name.toLowerCase();
+  
+  // If user selected a database file (.db, .sqlite, .backup, etc.)
+  if (fileName.endsWith('.db') || fileName.endsWith('.sqlite') || fileName.endsWith('.sqlite3') || fileName.endsWith('.backup') || fileName.endsWith('.zip')) {
+    if (typeof showToast === 'function') showToast("Restoring SQLite database from " + file.name + "...");
+    closeBackupRestoreModal();
+    if (typeof handleFileSelected === 'function') {
+      await handleFileSelected(event);
+    } else {
+      alert("Database loader initialized: " + file.name);
+    }
+    return;
+  }
+
+  // If user selected JSON backup
+  if (fileName.endsWith('.json')) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (parsed.localStorage && typeof parsed.localStorage === 'object') {
+        for (const [k, v] of Object.entries(parsed.localStorage)) {
+          if (typeof v === 'string') localStorage.setItem(k, v);
+        }
+      }
+      if (parsed.storage && typeof VinylogueStorage !== 'undefined' && typeof VinylogueStorage.save === 'function') {
+        VinylogueStorage.save(parsed.storage);
+      }
+      if (typeof showToast === 'function') showToast("Backup restored! Reloading application...");
+      setTimeout(() => location.reload(), 900);
+    } catch (err) {
+      alert("Failed to parse backup JSON: " + err.message);
+    }
+    return;
+  }
+
+  alert("Please select a .json backup file or a .db SQLite file.");
+}
+window.handleBackupRestoreUpload = handleBackupRestoreUpload;
+
+// 3. Cycle Source Priority
+function cycleImportSourcePriority() {
+  const priorities = ["YouTube Music Only", "All Music Catalogs"];
+  const current = localStorage.getItem('vinylogue_import_source_priority') || "YouTube Music Only";
+  const nextIdx = (priorities.indexOf(current) + 1) % priorities.length;
+  const newPri = priorities[nextIdx];
+  localStorage.setItem('vinylogue_import_source_priority', newPri);
+  const labelEl = document.getElementById('br-source-priority-label');
+  if (labelEl) labelEl.textContent = newPri;
+  if (typeof showToast === 'function') showToast("Import source priority: " + newPri);
+}
+window.cycleImportSourcePriority = cycleImportSourcePriority;
+
+// 4. Import M3U Playlist
+async function handleM3UUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const lines = text.split(/\r?\n/);
+    const importedSongs = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (line.startsWith('#EXTINF:')) {
+        const colonIdx = line.indexOf(':');
+        const commaIdx = line.indexOf(',', colonIdx);
+        if (commaIdx !== -1) {
+          const trackInfo = line.slice(commaIdx + 1).trim();
+          let artist = "Unknown Artist";
+          let title = trackInfo;
+          if (trackInfo.includes(' - ')) {
+            const parts = trackInfo.split(' - ');
+            artist = parts[0].trim();
+            title = parts.slice(1).join(' - ').trim();
+          }
+          importedSongs.push({
+            id: 'm3u_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+            title: title || "Untitled Track",
+            artist: artist || "Unknown Artist",
+            album: file.name.replace(/\.[^/.]+$/, ''),
+            source: 'm3u'
+          });
+        }
+      }
+    }
+
+    if (importedSongs.length === 0) {
+      alert("No songs found in M3U file. Ensure it contains #EXTINF entries.");
+      return;
+    }
+
+    // Save as playlist
+    const playlistName = "M3U - " + file.name.replace(/\.[^/.]+$/, '');
+    const currentPlaylists = JSON.parse(localStorage.getItem('vinylogue_custom_playlists') || '[]');
+    currentPlaylists.unshift({
+      id: 'pl_' + Date.now(),
+      name: playlistName,
+      songs: importedSongs,
+      createdAt: new Date().toISOString()
+    });
+    localStorage.setItem('vinylogue_custom_playlists', JSON.stringify(currentPlaylists));
+
+    if (typeof showToast === 'function') showToast(`Imported ${importedSongs.length} songs from ${file.name}!`);
+    closeBackupRestoreModal();
+  } catch (err) {
+    alert("Could not import M3U: " + err.message);
+  }
+}
+window.handleM3UUpload = handleM3UUpload;
+
+// 5. Import CSV Playlist
+async function handleCSVUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 2) {
+      alert("CSV file is empty or missing rows.");
+      return;
+    }
+
+    const header = lines[0].toLowerCase().split(',').map(h => h.trim().replace(/^["']|["']$/g, ''));
+    let titleIdx = header.findIndex(h => h.includes('title') || h.includes('name') || h.includes('track'));
+    let artistIdx = header.findIndex(h => h.includes('artist') || h.includes('creator'));
+    let albumIdx = header.findIndex(h => h.includes('album'));
+
+    if (titleIdx === -1) titleIdx = 0;
+    if (artistIdx === -1) artistIdx = 1;
+
+    const importedSongs = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''));
+      if (cols.length <= titleIdx) continue;
+      const title = cols[titleIdx];
+      const artist = artistIdx !== -1 && cols[artistIdx] ? cols[artistIdx] : "Unknown Artist";
+      const album = albumIdx !== -1 && cols[albumIdx] ? cols[albumIdx] : file.name.replace(/\.[^/.]+$/, '');
+
+      if (title) {
+        importedSongs.push({
+          id: 'csv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+          title: title,
+          artist: artist,
+          album: album,
+          source: 'csv'
+        });
+      }
+    }
+
+    if (importedSongs.length === 0) {
+      alert("No valid song rows parsed from CSV.");
+      return;
+    }
+
+    const playlistName = "CSV - " + file.name.replace(/\.[^/.]+$/, '');
+    const currentPlaylists = JSON.parse(localStorage.getItem('vinylogue_custom_playlists') || '[]');
+    currentPlaylists.unshift({
+      id: 'pl_' + Date.now(),
+      name: playlistName,
+      songs: importedSongs,
+      createdAt: new Date().toISOString()
+    });
+    localStorage.setItem('vinylogue_custom_playlists', JSON.stringify(currentPlaylists));
+
+    if (typeof showToast === 'function') showToast(`Imported ${importedSongs.length} songs from CSV!`);
+    closeBackupRestoreModal();
+  } catch (err) {
+    alert("Could not import CSV: " + err.message);
+  }
+}
+window.handleCSVUpload = handleCSVUpload;
+
+// 6. Export Playlist as CSV
+function executeCSVExportDialog() {
+  try {
+    let tracksToExport = [];
+    if (typeof VinylogueStorage !== 'undefined' && typeof VinylogueStorage.getLikedSongs === 'function') {
+      tracksToExport = VinylogueStorage.getLikedSongs();
+    }
+    
+    // Also include any active playlist songs if liked is empty
+    if ((!tracksToExport || tracksToExport.length === 0) && typeof activePlaylistSongs !== 'undefined' && Array.isArray(activePlaylistSongs)) {
+      tracksToExport = activePlaylistSongs;
+    }
+
+    if (!tracksToExport || tracksToExport.length === 0) {
+      alert("No songs available to export. Like some songs or open a playlist first!");
+      return;
+    }
+
+    let csvContent = "Title,Artist,Album,Duration,Source\n";
+    tracksToExport.forEach(t => {
+      const title = (t.title || "Untitled").replace(/"/g, '""');
+      const artist = (t.artist || "Unknown").replace(/"/g, '""');
+      const album = (t.album || "").replace(/"/g, '""');
+      const dur = t.duration || "";
+      const src = t.source || "Vinylogue";
+      csvContent += `"${title}","${artist}","${album}","${dur}","${src}"\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vinylogue-playlist-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (typeof showToast === 'function') showToast(`Exported ${tracksToExport.length} songs as CSV!`);
+  } catch (err) {
+    alert("Could not export CSV: " + err.message);
+  }
+}
+window.executeCSVExportDialog = executeCSVExportDialog;
+</script>
 </body>
 
 </html>
