@@ -250,11 +250,17 @@
                 z-index: 10001;
                 backdrop-filter: blur(3px);
                 -webkit-backdrop-filter: blur(3px);
-                transition: opacity 0.2s ease;
-            }
-            .more-sheet-backdrop.hidden {
-                display: none;
                 opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+                transition: opacity 0.22s ease, visibility 0.22s ease;
+                display: none;
+            }
+            .more-sheet-backdrop.open {
+                display: block !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
             }
             .more-sheet {
                 position: fixed;
@@ -270,24 +276,29 @@
                 max-height: 80vh;
                 overflow-y: auto;
                 -webkit-overflow-scrolling: touch;
-                animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-            .more-sheet.hidden {
+                transform: translateY(100%);
+                visibility: hidden;
+                pointer-events: none;
+                transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.24s ease;
                 display: none;
             }
-            @keyframes sheetSlideUp {
-                from { transform: translateY(100%); }
-                to { transform: translateY(0); }
+            .more-sheet.open {
+                display: block !important;
+                transform: translateY(0) !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
             }
             .more-sheet-handle-bar {
                 display: flex;
                 justify-content: center;
-                padding-bottom: 10px;
+                align-items: center;
+                padding: 6px 0 12px 0;
+                cursor: pointer;
             }
             .more-sheet-handle {
-                width: 36px;
-                height: 4px;
-                border-radius: 2px;
+                width: 44px;
+                height: 5px;
+                border-radius: 3px;
                 background: var(--border);
             }
             .more-sheet-header {
@@ -305,10 +316,19 @@
             .more-sheet-close {
                 background: none;
                 border: none;
-                font-size: 18px;
+                font-size: 24px;
                 color: var(--muted);
                 cursor: pointer;
-                padding: 4px 8px;
+                padding: 6px 12px;
+                line-height: 1;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .more-sheet-close:active {
+                background: var(--border);
+                color: var(--ink);
             }
             .more-sheet-grid {
                 display: grid;
@@ -21927,13 +21947,22 @@ function toggleMoreSheet(show) {
   const sheet = document.getElementById('more-sheet');
   const backdrop = document.getElementById('more-sheet-backdrop');
   if (!sheet || !backdrop) return;
-  if (show === undefined) show = !sheet.classList.contains('open');
-  if (show) {
-    backdrop.classList.add('open');
-    sheet.classList.add('open');
+  
+  const isCurrentlyOpen = sheet.classList.contains('open') && sheet.style.display !== 'none';
+  const shouldOpen = (show === undefined) ? !isCurrentlyOpen : !!show;
+  
+  if (shouldOpen) {
+    backdrop.style.display = 'block';
+    sheet.style.display = 'block';
+    requestAnimationFrame(() => {
+      backdrop.classList.add('open');
+      sheet.classList.add('open');
+    });
   } else {
     backdrop.classList.remove('open');
     sheet.classList.remove('open');
+    backdrop.style.display = 'none';
+    sheet.style.display = 'none';
   }
 }
 window.toggleMoreSheet = toggleMoreSheet;
@@ -21950,7 +21979,7 @@ if (window.Capacitor && window.Capacitor.Plugins) {
   if (App) {
     App.addListener('backButton', ({ canGoBack }) => {
       const sheet = document.getElementById('more-sheet');
-      if (sheet && sheet.classList.contains('open')) {
+      if (sheet && (sheet.classList.contains('open') || sheet.style.display === 'block')) {
         toggleMoreSheet(false);
         return;
       }
@@ -21979,66 +22008,68 @@ if (window.Capacitor && window.Capacitor.Plugins) {
 
 <!-- Native Mobile Bottom Navigation Bar -->
 <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile Navigation">
-  <button class="bnav-btn active" id="bnav-home" onclick="switchView('home')">
+  <button class="bnav-btn active" id="bnav-home" onclick="toggleMoreSheet(false); switchView('home');">
     <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     <span class="bnav-label">Home</span>
   </button>
-  <button class="bnav-btn" id="bnav-search" onclick="switchView('search')">
+  <button class="bnav-btn" id="bnav-search" onclick="toggleMoreSheet(false); switchView('search');">
     <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <span class="bnav-label">Search</span>
   </button>
-  <button class="bnav-btn" id="bnav-discover" onclick="switchView('discover')">
+  <button class="bnav-btn" id="bnav-discover" onclick="toggleMoreSheet(false); switchView('discover');">
     <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
     <span class="bnav-label">Discover</span>
   </button>
-  <button class="bnav-btn" id="bnav-library" onclick="switchView('library')">
+  <button class="bnav-btn" id="bnav-library" onclick="toggleMoreSheet(false); switchView('library');">
     <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
     <span class="bnav-label">Library</span>
   </button>
-  <button class="bnav-btn" id="bnav-more" onclick="toggleMoreSheet(true)">
+  <button class="bnav-btn" id="bnav-more" onclick="toggleMoreSheet()">
     <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
     <span class="bnav-label">More</span>
   </button>
 </nav>
 
 <!-- Mobile More Bottom Sheet Modal -->
-<div class="more-sheet-backdrop" id="more-sheet-backdrop" onclick="toggleMoreSheet(false)"></div>
-<div class="more-sheet" id="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-sheet-heading">
-  <div class="more-sheet-handle" onclick="toggleMoreSheet(false)"></div>
+<div class="more-sheet-backdrop" id="more-sheet-backdrop" onclick="toggleMoreSheet(false)" style="display: none;"></div>
+<div class="more-sheet" id="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-sheet-heading" style="display: none;">
+  <div class="more-sheet-handle-bar" onclick="toggleMoreSheet(false)" style="padding: 10px 0; cursor: pointer; display: flex; justify-content: center; width: 100%;">
+    <div class="more-sheet-handle" style="width: 44px; height: 5px; border-radius: 3px; background: var(--border);"></div>
+  </div>
   <div class="more-sheet-header">
     <span class="more-sheet-title" id="more-sheet-heading">More Sections</span>
-    <button class="more-sheet-close" onclick="toggleMoreSheet(false)" aria-label="Close menu">&times;</button>
+    <button class="more-sheet-close" id="more-sheet-close-btn" onclick="toggleMoreSheet(false)" aria-label="Close menu" style="padding: 8px 12px; font-size: 24px; cursor: pointer; background: none; border: none; color: var(--muted); line-height: 1;">&times;</button>
   </div>
   <div class="more-sheet-grid">
-    <button class="more-sheet-item" onclick="switchView('overview'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('overview');">
       <span class="more-sheet-icon">📊</span>
       <span>Overview</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('genres'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('genres');">
       <span class="more-sheet-icon">🎸</span>
       <span>Genres</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('time'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('time');">
       <span class="more-sheet-icon">⏳</span>
       <span>Time &amp; Eras</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('artists'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('artists');">
       <span class="more-sheet-icon">🎙️</span>
       <span>Artists</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('habits'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('habits');">
       <span class="more-sheet-icon">📈</span>
       <span>Habits</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('paste'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('paste');">
       <span class="more-sheet-icon">📋</span>
       <span>Paste / Import</span>
     </button>
-    <button class="more-sheet-item" onclick="switchView('export'); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('export');">
       <span class="more-sheet-icon">📤</span>
       <span>Export</span>
     </button>
-    <button class="more-sheet-item" onclick="if (typeof openSettingsModal === 'function') openSettingsModal(); toggleMoreSheet(false);">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); if (typeof openSettingsModal === 'function') openSettingsModal();">
       <span class="more-sheet-icon">⚙️</span>
       <span>Settings</span>
     </button>
