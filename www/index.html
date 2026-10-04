@@ -160,7 +160,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                padding: 10px 14px;
+                padding: max(env(safe-area-inset-top, 0px), 12px) 14px 10px 14px;
                 border-bottom: 1px solid var(--border);
                 width: 100%;
                 max-width: 100vw;
@@ -176,45 +176,199 @@
             }
 
             .mobile-tab-strip {
-                display: flex;
-                gap: 6px;
-                overflow-x: auto;
-                padding: 8px 12px;
-                background: var(--sleeve);
-                scrollbar-width: none;
-                -webkit-overflow-scrolling: touch;
-                width: 100%;
-                max-width: 100vw;
-                box-sizing: border-box;
+                display: none !important;
             }
 
-            .mobile-tab-strip::-webkit-scrollbar {
+            /* Fixed Native Mobile Bottom Navigation */
+            .mobile-bottom-nav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: calc(58px + env(safe-area-inset-bottom, 0px));
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                background: var(--paper);
+                border-top: 1px solid var(--border);
+                box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.08);
+                z-index: 10000;
+                justify-content: space-around;
+                align-items: center;
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+            }
+
+            .bnav-btn {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                height: 100%;
+                background: none;
+                border: none;
+                outline: none;
+                color: var(--muted);
+                padding: 4px 0;
+                margin: 0;
+                cursor: pointer;
+                transition: color 0.15s ease, transform 0.08s ease;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            .bnav-btn:active {
+                transform: scale(0.92);
+            }
+
+            .bnav-btn.active {
+                color: var(--accent);
+            }
+
+            .bnav-btn.active .bnav-icon {
+                stroke: var(--accent);
+            }
+
+            .bnav-icon {
+                width: 22px;
+                height: 22px;
+                margin-bottom: 3px;
+                stroke: currentColor;
+            }
+
+            .bnav-label {
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                line-height: 1;
+            }
+
+            /* More Sections Bottom Sheet */
+            .more-sheet-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.55);
+                z-index: 10001;
+                backdrop-filter: blur(3px);
+                -webkit-backdrop-filter: blur(3px);
+                transition: opacity 0.2s ease;
+            }
+            .more-sheet-backdrop.hidden {
+                display: none;
+                opacity: 0;
+            }
+            .more-sheet {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: var(--paper);
+                border-top: 1px solid var(--border);
+                border-radius: 20px 20px 0 0;
+                box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.25);
+                z-index: 10002;
+                padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)) 16px;
+                max-height: 80vh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            .more-sheet.hidden {
                 display: none;
             }
-
-            .tab-pill {
-                display: inline-flex;
+            @keyframes sheetSlideUp {
+                from { transform: translateY(100%); }
+                to { transform: translateY(0); }
+            }
+            .more-sheet-handle-bar {
+                display: flex;
+                justify-content: center;
+                padding-bottom: 10px;
+            }
+            .more-sheet-handle {
+                width: 36px;
+                height: 4px;
+                border-radius: 2px;
+                background: var(--border);
+            }
+            .more-sheet-header {
+                display: flex;
+                justify-content: space-between;
                 align-items: center;
-                padding: 6px 14px;
-                background: var(--paper);
+                margin-bottom: 14px;
+                padding: 0 4px;
+            }
+            .more-sheet-title {
+                font-size: 16px;
+                font-weight: 700;
+                color: var(--ink);
+            }
+            .more-sheet-close {
+                background: none;
+                border: none;
+                font-size: 18px;
                 color: var(--muted);
+                cursor: pointer;
+                padding: 4px 8px;
+            }
+            .more-sheet-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+            .more-sheet-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 12px 14px;
+                background: var(--sleeve);
                 border: 1px solid var(--border);
-                border-radius: 99px;
-                font-size: 13px;
-                font-weight: 500;
-                white-space: nowrap;
-                text-decoration: none;
+                border-radius: 12px;
+                text-align: left;
+                cursor: pointer;
+                color: var(--ink);
+                font-size: 13.5px;
+                font-weight: 600;
+                transition: transform 0.08s ease, background 0.15s ease;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .more-sheet-item:active {
+                transform: scale(0.96);
+                background: var(--border);
+            }
+            .more-sheet-icon {
+                font-size: 19px;
                 flex-shrink: 0;
-                min-height: 34px;
-                transition: background 0.15s, color 0.15s, border-color 0.15s;
             }
 
-            .tab-pill:hover,
-            .tab-pill.active {
-                background: var(--ink);
-                color: var(--paper);
-                border-color: var(--ink);
-                font-weight: 600;
+            /* Touch & Active States System */
+            * {
+                -webkit-tap-highlight-color: transparent;
+            }
+            button:active, 
+            .btn:active, 
+            .secondary:active, 
+            .yt-mode-btn:active, 
+            .yt-pill:active, 
+            .at-pill-btn:active, 
+            .chip:active, 
+            .metric-card:active {
+                transform: scale(0.97);
+                opacity: 0.88;
+                transition: transform 0.08s ease, opacity 0.08s ease;
+            }
+
+            /* Always-visible actions on touch screens (reworked hover-reveals) */
+            @media (hover: none), (max-width: 860px) {
+                .yt-play-overlay {
+                    opacity: 0.75 !important;
+                    background: rgba(0, 0, 0, 0.22) !important;
+                }
+                .at-hero-pick-play-fab,
+                .at-shelf-quick-play {
+                    opacity: 1 !important;
+                    transform: scale(1) !important;
+                    pointer-events: auto !important;
+                }
             }
 
             .mobile-drawer {
@@ -3816,26 +3970,7 @@
                     <button class="secondary small theme-btn-compact" onclick="toggleTheme()" aria-label="Toggle theme">
                         <span id="theme-icon">🌙</span> <span class="theme-text-short">Night</span>
                     </button>
-                    <button id="mobile-menu-btn" class="secondary small menu-toggle-btn" onclick="toggleMobileMenu()" aria-label="Toggle navigation menu" aria-expanded="false" style="font-size: 16px; padding: 4px 10px;">
-                        ☰
-                    </button>
                 </div>
-            </div>
-
-            <!-- Mobile Horizontal Swipeable Tab Strip (shown on <= 860px) -->
-            <div class="mobile-tab-strip" role="tablist" aria-label="Sections">
-                <a href="#home" class="tab-pill active" id="pill-home" onclick="switchView('home'); return false;">01. Home</a>
-                <a href="#search" class="tab-pill" id="pill-search" onclick="switchView('search'); return false;">02. Search</a>
-                <a href="#overview" class="tab-pill" id="pill-overview" onclick="switchView('overview'); return false;">03. Overview</a>
-                <a href="#genres" class="tab-pill" id="pill-genres" onclick="switchView('genres'); return false;">02. Genres</a>
-                <a href="#time" class="tab-pill" id="pill-time" onclick="switchView('time'); return false;">03. Time</a>
-                <a href="#artists" class="tab-pill" id="pill-artists" onclick="switchView('artists'); return false;">04. Artists</a>
-                <a href="#habits" class="tab-pill" id="pill-habits" onclick="switchView('habits'); return false;">05. Habits</a>
-                <a href="#discover" class="tab-pill" id="pill-discover" onclick="switchView('discover'); return false;">06. Vibe</a>
-                <a href="#library" class="tab-pill" id="pill-library" onclick="switchView('library'); return false;">07. Quality</a>
-                <a href="#paste" class="tab-pill" id="pill-paste" onclick="switchView('paste'); return false;">08. Playlist</a>
-                <a href="#export" class="tab-pill" id="pill-export" onclick="switchView('export'); return false;">09. Export</a>
-                <a href="#settings" class="tab-pill" id="pill-settings" onclick="switchView('settings'); return false;">10. Settings</a>
             </div>
 
             <!-- Desktop View Header & Nav (shown on > 860px) -->
@@ -5213,6 +5348,17 @@
             document.querySelectorAll('.mobile-drawer a').forEach(a => a.classList.remove('active'));
             const mNavLink = document.getElementById('m-nav-' + viewId);
             if (mNavLink) mNavLink.classList.add('active');
+
+            // Native Mobile Bottom Nav bar active state
+            document.querySelectorAll('.bnav-btn').forEach(btn => btn.classList.remove('active'));
+            const primaryBnav = ['home', 'search', 'discover', 'library'];
+            if (primaryBnav.includes(viewId)) {
+                const b = document.getElementById('bnav-' + viewId);
+                if (b) b.classList.add('active');
+            } else {
+                const bMore = document.getElementById('bnav-more');
+                if (bMore) bMore.classList.add('active');
+            }
 
             // Mobile pill tabs & scroll strictly within strip container (never scrolls window)
             document.querySelectorAll('.tab-pill').forEach(p => p.classList.remove('active'));
@@ -10848,6 +10994,114 @@ function changeTimezone(tz) {
   if (currentModel) recomputeAll();
 }
 
+// Native YouTube Music Innertube API Client (Bypasses CORS via CapacitorHttp without a server)
+async function queryInnertubeClient(body) {
+  const endpoint = 'https://music.youtube.com/youtubei/v1/browse';
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Referer': 'https://music.youtube.com/'
+  };
+
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
+    try {
+      const res = await window.Capacitor.Plugins.CapacitorHttp.post({
+        url: endpoint,
+        headers: headers,
+        data: body
+      });
+      return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    } catch (err) {
+      console.warn('CapacitorHttp post error:', err);
+      throw err;
+    }
+  }
+
+  // Fallback for standard desktop web environments
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: headers,
+    body: JSON.stringify(body)
+  });
+  return await res.json();
+}
+
+async function fetchYouTubeMusicPlaylistClient(playlistId, maxTracks = 2500) {
+  const cleanId = (playlistId || '').trim();
+  const browseId = cleanId.startsWith('VL') ? cleanId : 'VL' + cleanId;
+  const context = {
+    client: {
+      clientName: 'WEB_REMIX',
+      clientVersion: '1.20260925.01.00',
+      hl: 'en',
+      gl: 'US'
+    }
+  };
+
+  let title = 'YouTube Music Playlist';
+  const tracks = [];
+  let continuationToken = null;
+
+  function extractTracksAndContinuation(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    if (obj.musicResponsiveListItemRenderer) {
+      const r = obj.musicResponsiveListItemRenderer;
+      const col0 = r.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs;
+      const col1 = r.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs;
+      const col2 = r.flexColumns?.[2]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs;
+      const durRuns = r.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text?.runs;
+
+      const trackTitle = col0?.map(x => x.text).join('') || 'Unknown Title';
+      const trackArtist = col1?.map(x => x.text).join('') || 'Unknown Artist';
+      const album = col2?.map(x => x.text).join('') || '';
+      const duration = durRuns?.map(x => x.text).join('') || '';
+      const videoId = r.playlistItemData?.videoId ||
+        r.menu?.menuRenderer?.items?.find(i => i.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId)?.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId ||
+        '';
+      const thumbs = r.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails;
+      const artwork = (thumbs && thumbs.length)
+        ? thumbs[thumbs.length - 1].url
+        : (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '');
+
+      tracks.push({ artist: trackArtist, title: trackTitle, album, duration, videoId, artwork });
+    }
+    if (obj.continuationItemRenderer) {
+      const token = obj.continuationItemRenderer.continuationEndpoint?.continuationCommand?.token;
+      if (token) continuationToken = token;
+    }
+    if (title === 'YouTube Music Playlist') {
+      if (obj.musicResponsiveHeaderRenderer?.title?.runs?.[0]?.text) {
+        title = obj.musicResponsiveHeaderRenderer.title.runs[0].text;
+      } else if (obj.musicDetailHeaderRenderer?.title?.runs?.[0]?.text) {
+        title = obj.musicDetailHeaderRenderer.title.runs[0].text;
+      }
+    }
+    for (const k of Object.keys(obj)) extractTracksAndContinuation(obj[k]);
+  }
+
+  // Page 1
+  const initial = await queryInnertubeClient({ context, browseId });
+  extractTracksAndContinuation(initial);
+
+  // Paginate through continuation tokens up to maxTracks
+  let pageCount = 1;
+  const MAX_PAGES = Math.ceil(maxTracks / 100);
+
+  while (continuationToken && tracks.length < maxTracks && pageCount < MAX_PAGES) {
+    const nextToken = continuationToken;
+    continuationToken = null;
+    pageCount++;
+    try {
+      const pageData = await queryInnertubeClient({ context, continuation: nextToken });
+      extractTracksAndContinuation(pageData);
+    } catch (err) {
+      break;
+    }
+  }
+
+  return { ok: true, platform: 'YouTube Music', title, tracks, pages: pageCount };
+}
+
 async function handleFetchPlaylistUrl() {
   const input = document.getElementById('playlist-url-input');
   const statusEl = document.getElementById('playlist-url-status');
@@ -10858,27 +11112,50 @@ async function handleFetchPlaylistUrl() {
     return;
   }
 
-  statusEl.innerText = 'Fetching playlist metadata and tracks...';
+  statusEl.innerText = 'Fetching playlist metadata and tracks via native Innertube...';
   statusEl.style.color = 'var(--muted)';
 
   let data = null;
-  const candidateUrls = [
-    '/api/playlist?url=' + encodeURIComponent(url),
-    'http://localhost:8080/api/playlist?url=' + encodeURIComponent(url),
-    'http://127.0.0.1:8080/api/playlist?url=' + encodeURIComponent(url),
-    'https://vinylogue.vercel.app/api/playlist?url=' + encodeURIComponent(url)
-  ];
 
-  for (const endpoint of candidateUrls) {
+  // Extract playlist/list ID
+  let listId = null;
+  try {
+    const parsed = new URL(url);
+    listId = parsed.searchParams.get('list');
+  } catch (_) {
+    const match = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+    if (match) listId = match[1];
+  }
+
+  // 1. Primary: Native Capacitor / Innertube Direct Fetch (Bypasses CORS without a server)
+  if (listId) {
     try {
-      const res = await fetch(endpoint);
-      if (res.ok) {
-        data = await res.json();
-        if (data && data.ok && data.tracks && data.tracks.length > 0) {
-          break;
+      data = await fetchYouTubeMusicPlaylistClient(listId);
+    } catch (innertubeErr) {
+      console.warn('Native Innertube client fetch error:', innertubeErr);
+    }
+  }
+
+  // 2. Fallback: Proxy endpoints if running in standard desktop browser
+  if (!data || !data.tracks || data.tracks.length === 0) {
+    const candidateUrls = [
+      '/api/playlist?url=' + encodeURIComponent(url),
+      'http://localhost:8080/api/playlist?url=' + encodeURIComponent(url),
+      'http://127.0.0.1:8080/api/playlist?url=' + encodeURIComponent(url),
+      'https://vinylogue.vercel.app/api/playlist?url=' + encodeURIComponent(url)
+    ];
+
+    for (const endpoint of candidateUrls) {
+      try {
+        const res = await fetch(endpoint);
+        if (res.ok) {
+          data = await res.json();
+          if (data && data.ok && data.tracks && data.tracks.length > 0) {
+            break;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
 
   if (data && data.tracks && data.tracks.length > 0) {
@@ -21587,7 +21864,7 @@ function syncAllYouTubePlaylists() {
 }
 window.syncAllYouTubePlaylists = syncAllYouTubePlaylists;
 
-function importCustomYouTubePlaylistUrl() {
+async function importCustomYouTubePlaylistUrl() {
   const input = document.getElementById('custom-yt-playlist-url');
   if (!input || !input.value.trim()) {
     if (typeof showToast === 'function') showToast('Please enter a YouTube playlist link or ID');
@@ -21600,23 +21877,38 @@ function importCustomYouTubePlaylistUrl() {
     listId = match[1];
   }
   
-  const plName = 'YouTube: ' + (listId.length > 20 ? listId.substring(0, 20) + '...' : listId);
   const local = getCustomPlaylists();
-  
   if (local.some(l => l.youtubePlaylistId === listId)) {
     if (typeof showToast === 'function') showToast('Playlist already imported!');
     return;
   }
+
+  if (typeof showToast === 'function') showToast('Fetching YouTube playlist via native client...');
+  
+  let fetchedData = null;
+  try {
+    fetchedData = await fetchYouTubeMusicPlaylistClient(listId);
+  } catch (err) {
+    console.warn('Native playlist fetch error:', err);
+  }
+
+  let plTitle = (fetchedData && fetchedData.title) ? fetchedData.title : ('YouTube: ' + (listId.length > 20 ? listId.substring(0, 20) + '...' : listId));
+  let plTracks = (fetchedData && fetchedData.tracks && fetchedData.tracks.length > 0)
+    ? fetchedData.tracks.map(t => ({
+        title: t.title || 'Unknown Track',
+        artist: t.artist || 'YouTube Music',
+        artwork: t.artwork || '',
+        videoId: t.videoId || ''
+      }))
+    : [{ title: plTitle + ' Track', artist: 'YouTube Music', artwork: '', videoId: '' }];
   
   local.push({
     id: 'pl_yt_' + listId,
-    name: plName,
+    name: plTitle,
     createdAt: Date.now(),
     source: 'youtube',
     youtubePlaylistId: listId,
-    tracks: [
-      { title: "YouTube Stream Track", artist: "Online YouTube Music", artwork: "", videoId: "" }
-    ]
+    tracks: plTracks
   });
   
   saveCustomPlaylists(local);
@@ -21624,11 +21916,134 @@ function importCustomYouTubePlaylistUrl() {
   renderPlaylistsPanel();
   renderYouTubeImportList();
   renderGateSyncedPlaylists();
-  if (typeof showToast === 'function') showToast('Imported playlist from YouTube!');
+  if (typeof showToast === 'function') {
+    showToast('Imported "' + plTitle + '" (' + plTracks.length + ' tracks)!');
+  }
 }
 window.importCustomYouTubePlaylistUrl = importCustomYouTubePlaylistUrl;
 
+// Mobile Navigation & "More" Sheet Controller
+function toggleMoreSheet(show) {
+  const sheet = document.getElementById('more-sheet');
+  const backdrop = document.getElementById('more-sheet-backdrop');
+  if (!sheet || !backdrop) return;
+  if (show === undefined) show = !sheet.classList.contains('open');
+  if (show) {
+    backdrop.classList.add('open');
+    sheet.classList.add('open');
+  } else {
+    backdrop.classList.remove('open');
+    sheet.classList.remove('open');
+  }
+}
+window.toggleMoreSheet = toggleMoreSheet;
+
+// Capacitor Native Hardware Back Button & Status Bar Integration
+if (window.Capacitor && window.Capacitor.Plugins) {
+  const { App, StatusBar } = window.Capacitor.Plugins;
+  if (StatusBar) {
+    try {
+      StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: '#161618' }).catch(() => {});
+    } catch (_) {}
+  }
+  if (App) {
+    App.addListener('backButton', ({ canGoBack }) => {
+      const sheet = document.getElementById('more-sheet');
+      if (sheet && sheet.classList.contains('open')) {
+        toggleMoreSheet(false);
+        return;
+      }
+      const openModals = document.querySelectorAll('.modal.open, .modal[style*="display: block"], .modal[style*="display: flex"]');
+      if (openModals.length > 0) {
+        openModals.forEach(m => {
+          if (typeof closeModal === 'function') closeModal(m.id);
+          else m.style.display = 'none';
+        });
+        return;
+      }
+      const drawer = document.getElementById('mobile-drawer');
+      if (drawer && drawer.classList.contains('open')) {
+        drawer.classList.remove('open');
+        return;
+      }
+      if (typeof currentView !== 'undefined' && currentView !== 'home') {
+        switchView('home');
+        return;
+      }
+      App.exitApp();
+    });
+  }
+}
 </script>
+
+<!-- Native Mobile Bottom Navigation Bar -->
+<nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile Navigation">
+  <button class="bnav-btn active" id="bnav-home" onclick="switchView('home')">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span class="bnav-label">Home</span>
+  </button>
+  <button class="bnav-btn" id="bnav-search" onclick="switchView('search')">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <span class="bnav-label">Search</span>
+  </button>
+  <button class="bnav-btn" id="bnav-discover" onclick="switchView('discover')">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    <span class="bnav-label">Discover</span>
+  </button>
+  <button class="bnav-btn" id="bnav-library" onclick="switchView('library')">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
+    <span class="bnav-label">Library</span>
+  </button>
+  <button class="bnav-btn" id="bnav-more" onclick="toggleMoreSheet(true)">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+    <span class="bnav-label">More</span>
+  </button>
+</nav>
+
+<!-- Mobile More Bottom Sheet Modal -->
+<div class="more-sheet-backdrop" id="more-sheet-backdrop" onclick="toggleMoreSheet(false)"></div>
+<div class="more-sheet" id="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-sheet-heading">
+  <div class="more-sheet-handle" onclick="toggleMoreSheet(false)"></div>
+  <div class="more-sheet-header">
+    <span class="more-sheet-title" id="more-sheet-heading">More Sections</span>
+    <button class="more-sheet-close" onclick="toggleMoreSheet(false)" aria-label="Close menu">&times;</button>
+  </div>
+  <div class="more-sheet-grid">
+    <button class="more-sheet-item" onclick="switchView('overview'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">📊</span>
+      <span>Overview</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('genres'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">🎸</span>
+      <span>Genres</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('time'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">⏳</span>
+      <span>Time &amp; Eras</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('artists'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">🎙️</span>
+      <span>Artists</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('habits'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">📈</span>
+      <span>Habits</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('paste'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">📋</span>
+      <span>Paste / Import</span>
+    </button>
+    <button class="more-sheet-item" onclick="switchView('export'); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">📤</span>
+      <span>Export</span>
+    </button>
+    <button class="more-sheet-item" onclick="if (typeof openSettingsModal === 'function') openSettingsModal(); toggleMoreSheet(false);">
+      <span class="more-sheet-icon">⚙️</span>
+      <span>Settings</span>
+    </button>
+  </div>
+</div>
 </body>
 
 </html>

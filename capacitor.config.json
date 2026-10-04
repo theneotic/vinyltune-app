@@ -9,5 +9,14 @@
       "music.youtube.com",
       "www.youtube.com"
     ]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
   }
 }
