@@ -65,9 +65,9 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk build-output/vinylogue-debug.apk
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.0.0-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.0-release.apk
           fi
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/Vinylogue-v2.0.0-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/Vinylogue-v2.1.0-debug.apk
           ls -la build-output/
 
       - name: Upload APK Artifacts
@@ -81,31 +81,24 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: "Vinylogue v2.0.0 (Android Release)"
+          tag_name: v2.1.0
+          name: "Vinylogue v2.1.0 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.0.0
+            ## Vinylogue for Android — v2.1.0
 
-            Major release featuring native mobile UX alignment, full-screen player overhaul, fixed signing for seamless direct updates, and a complete Backup & Restore engine.
+            Major release introducing native Android background audio playback, persistent lock-screen media controls, and seamless multitasking.
 
             ### Downloads
-            - **[Vinylogue-v2.0.0-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.0.0/Vinylogue-v2.0.0-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.0.0/vinylogue-release.apk)** (Standard release link)
-            - **[Vinylogue-v2.0.0-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.0.0/Vinylogue-v2.0.0-debug.apk)** (Debug build for testing)
+            - **[Vinylogue-v2.1.0-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/Vinylogue-v2.1.0-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.0-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/Vinylogue-v2.1.0-debug.apk)** (Debug build for testing)
 
-            ### Key Enhancements in v2.0.0:
-            - **Permanent Keystore Signature**: Fixed consistent signing key across all CI builds — allows direct in-place updates on Android without "app conflicts with existing package" error.
-            - **Camera Notch & Status Bar Safe Area Alignment**: Completely fixed top header overlap on the homepage and across all sections. Header and badges sit cleanly below the camera hole punch and status bar.
-            - **Full Player Visual Overhaul**:
-              - Fixed background glow animation clipping on the top and right edges.
-              - High-contrast, crystal-clear song title and artist text.
-              - Ultra-visible white action controls and floating action toolbar.
-              - Safe-area bottom padding protecting the control toolbar from the Android gesture nav bar.
-            - **Backup & Restore Center**:
-              - Full backup export (`.json`) for library, custom playlists, stats, and settings.
-              - Multi-format restore supporting Vinylogue backups, `.db` SQLite files (from other apps like ViMusic, InnerTune, SimpMusic), M3U playlists, and CSV files.
-              - Export playlists as CSV.
-            - **Self-Contained YouTube Music API**: Directly interacts with Innertube using Capacitor's native HTTP layer (`CapacitorHttp`), bypassing CORS with zero server dependencies.
+            ### Key Enhancements in v2.1.0:
+            - **Background Audio Playback**: Music continues playing uninterrupted when you minimize the app, switch to other apps, or lock your phone screen.
+            - **Lock-Screen & Notification Media Controls**: Real-time media notification with album art, track title, artist name, and Play/Pause, Next, and Previous track controls.
+            - **CPU WakeLock Integration**: Keeps the audio engine running efficiently in Doze mode without battery drain.
+            - **WebView Timer Persistence**: Prevents Android from freezing web audio timers or YouTube streams when minimized.
+            - **Permanent Keystore Signature**: Guaranteed smooth in-place APK updates without package conflicts.
           files: build-output/*.apk
           draft: false
           prerelease: false

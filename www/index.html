@@ -5494,7 +5494,7 @@
                             </div>
                             <div style="display: flex; justify-content: space-between; padding-top: 8px;">
                                 <span style="color: var(--muted);">Status:</span>
-                                <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;">Universal Web Release v2.0</span>
+                                <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;">Universal Web Release v2.1</span>
                             </div>
                         </div>
 
@@ -14487,8 +14487,30 @@ const VinylogueBgAudioSession = (function () {
     }
   }
 
+  // Setup native Android Media Notification actions
+  if (typeof window !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundAudio) {
+          window.Capacitor.Plugins.BackgroundAudio.addListener('mediaAction', (data) => {
+            if (!data || !data.action) return;
+            if (data.action === 'togglePlay') {
+              if (typeof togglePlayerPlay === 'function') togglePlayerPlay();
+            } else if (data.action === 'next') {
+              if (typeof playNextTrack === 'function') playNextTrack();
+            } else if (data.action === 'prev') {
+              if (typeof playPrevTrack === 'function') playPrevTrack();
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('BackgroundAudio listener setup failed:', e);
+      }
+    });
+  }
+
   return {
-    start() {
+    start(song) {
       initCarrier();
       if (carrierAudio) {
         carrierAudio.play().catch(() => { });
@@ -14496,14 +14518,37 @@ const VinylogueBgAudioSession = (function () {
       if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'playing';
       }
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundAudio) {
+          const cur = song || (typeof currentPlayingSong !== 'undefined' ? currentPlayingSong : null);
+          window.Capacitor.Plugins.BackgroundAudio.start({
+            title: cur ? (cur.title || 'Vinylogue Track') : 'Vinylogue Music',
+            artist: cur ? (cur.artist || 'Playing') : 'Playing',
+            artwork: cur ? (cur.artwork || cur.coverUrl || '') : '',
+            isPlaying: true
+          });
+        }
+      } catch (e) {
+        console.warn('Native background audio start error:', e);
+      }
     },
-    pause() {
+    pause(song) {
       if (carrierAudio) {
         try { carrierAudio.pause(); } catch (_) { }
       }
       if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'paused';
       }
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundAudio) {
+          const cur = song || (typeof currentPlayingSong !== 'undefined' ? currentPlayingSong : null);
+          window.Capacitor.Plugins.BackgroundAudio.updateState({
+            isPlaying: false,
+            title: cur ? cur.title : undefined,
+            artist: cur ? cur.artist : undefined
+          });
+        }
+      } catch (_) { }
     },
     stop() {
       if (carrierAudio) {
@@ -14515,17 +14560,26 @@ const VinylogueBgAudioSession = (function () {
       if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'none';
       }
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundAudio) {
+          window.Capacitor.Plugins.BackgroundAudio.stop();
+        }
+      } catch (_) { }
     }
   };
 })();
 
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && isPlayerPlaying) {
+// Spoof visibility so Android WebView does NOT pause YouTube IFrame or web audio when minimized
+try {
+  Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+  window.addEventListener('visibilitychange', (e) => {
+    if (typeof isPlayerPlaying !== 'undefined' && isPlayerPlaying) {
+      e.stopImmediatePropagation();
       VinylogueBgAudioSession.start();
     }
-  });
-}
+  }, true);
+} catch (_) {}
 
 // ═══════════════════════════════════════════════════════
 // Primary Playback Engine
@@ -22425,7 +22479,7 @@ function executeBackupExport() {
     }
     const backupObj = {
       app: "Vinylogue",
-      version: "2.0.0",
+      version: "2.1.0",
       exportedAt: new Date().toISOString(),
       localStorage: lsDump
     };
