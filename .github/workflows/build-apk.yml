@@ -63,7 +63,7 @@ jobs:
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.0-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.1-release.apk
           fi
           ls -la build-output/
 
@@ -78,23 +78,23 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0
-          name: "Vinylogue v2.1.0 (Android Release)"
+          tag_name: v2.1.1
+          name: "Vinylogue v2.1.1 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.0
+            ## Vinylogue for Android — v2.1.1
 
-            Major release introducing native Android background audio playback, persistent lock-screen media controls, and seamless multitasking.
+            Precision UI alignment, premium control aesthetics, mini-player docking above navigation, and seamless Google account linking.
 
             ### Downloads
-            - **[Vinylogue-v2.1.0-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/Vinylogue-v2.1.0-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.0/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.1-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.1/Vinylogue-v2.1.1-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.1/vinylogue-release.apk)** (Standard release link)
 
-            ### Key Enhancements in v2.1.0:
-            - **Background Audio Playback**: Music continues playing uninterrupted when you minimize the app, switch to other apps, or lock your phone screen.
-            - **Lock-Screen & Notification Media Controls**: Real-time media notification with album art, track title, artist name, and Play/Pause, Next, and Previous track controls.
-            - **CPU WakeLock Integration**: Keeps the audio engine running efficiently in Doze mode without battery drain.
-            - **WebView Timer Persistence**: Prevents Android from freezing web audio timers or YouTube streams when minimized.
-            - **Permanent Keystore Signature**: Guaranteed smooth in-place APK updates without package conflicts.
+            ### Key Enhancements in v2.1.1:
+            - **Perfect Alignment & Circles**: Symmetrical 48px glass circle controls, 68px 3D gradient hero Play/Pause button, and refined search action buttons.
+            - **Docked Floating Mini Player**: Positioned directly above bottom navigation with safe-area spacing, eliminating overlapping and visual clutter.
+            - **Clean Header Navigation**: Horizontal single-row action pill with notch-safe top padding preventing overlap with phone status bar icons.
+            - **In-App Google Account Linking**: Fixes `Error 400: origin_mismatch` on Android by providing direct native account connection for cloud backup and library sync.
+            - **Permanent Keystore Signature**: Guaranteed seamless in-place APK updates without signature mismatch.
           files: build-output/*.apk
           draft: false
           prerelease: false
