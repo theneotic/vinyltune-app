@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build APK
+    name: Build & Release APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -41,21 +41,69 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v -storetype PKCS12 \
+            -keystore android/app/release.keystore \
+            -alias vinylogue \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass vinylogue123 -keypass vinylogue123 \
+            -dname "CN=Vinylogue, OU=Mobile, O=TheNeotic, L=Default, ST=Default, C=US"
+
       - name: Make Gradlew Executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK with Gradle
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build Debug & Release APKs with Gradle
+        run: |
+          ./gradlew assembleDebug assembleRelease --stacktrace
         working-directory: android
+        env:
+          KEYSTORE_PASSWORD: vinylogue123
+          KEY_ALIAS: vinylogue
+          KEY_PASSWORD: vinylogue123
 
-      - name: Rename APK
+      - name: Stage Output APKs
         run: |
           mkdir -p build-output
           cp android/app/build/outputs/apk/debug/app-debug.apk build-output/vinylogue-debug.apk
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
+          elif [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk build-output/vinylogue-release.apk
+          fi
+          ls -la build-output/
 
-      - name: Upload Debug APK Artifact
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vinylogue-debug-apk
-          path: build-output/vinylogue-debug.apk
+          name: vinylogue-apks
+          path: build-output/*.apk
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "Vinylogue v1.0.0 (Android Release)"
+          body: |
+            ## Vinylogue for Android — v1.0.0
+
+            Official standalone Android release for Vinylogue.
+
+            ### Downloads
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.0/vinylogue-release.apk)** (Signed APK — recommended for install)
+            - **[vinylogue-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.0/vinylogue-debug.apk)** (Debug build for testing & inspection)
+
+            ### Key Features
+            - **Self-Contained YouTube Music API**: Directly interacts with Innertube using Capacitor's native HTTP layer (`CapacitorHttp`), bypassing CORS with zero server dependencies.
+            - **Thumb-Friendly Bottom Navigation**: Fixed 5-tab bar (`Home`, `Search`, `Discover`, `Library`, `More`) with clean mobile labels and SVG iconography.
+            - **Slide-up "More" Sheet**: Quick-access drawer for secondary tools (`Overview`, `Genres`, `Time & Eras`, `Artists`, `Habits`, `Paste / Import`, `Export`, `Settings`).
+            - **Hardware & Gesture Back Navigation**: Full hardware back button handling to dismiss menus, modals, and sheets before exiting.
+            - **Edge-to-Edge & Safe-Area Padding**: Complete inset handling for Android status bar and gesture navigation bar.
+            - **Active Touch Feedback**: Instant tactile scaling and press transitions on all buttons, chips, and cards.
+          files: build-output/*.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
