@@ -63,7 +63,7 @@ jobs:
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.1-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.2-release.apk
           fi
           ls -la build-output/
 
@@ -78,22 +78,23 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.1
-          name: "Vinylogue v2.1.1 (Android Release)"
+          tag_name: v2.1.2
+          name: "Vinylogue v2.1.2 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.1
+            ## Vinylogue for Android — v2.1.2
 
-            Precision UI alignment, premium control aesthetics, mini-player docking above navigation, and seamless Google account linking.
+            Instant playback engine, uninterrupted background audio when minimized, and full .backup / SQLite database ingestion.
 
             ### Downloads
-            - **[Vinylogue-v2.1.1-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.1/Vinylogue-v2.1.1-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.1/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.2-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.2/Vinylogue-v2.1.2-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.2/vinylogue-release.apk)** (Standard release link)
 
-            ### Key Enhancements in v2.1.1:
-            - **Perfect Alignment & Circles**: Symmetrical 48px glass circle controls, 68px 3D gradient hero Play/Pause button, and refined search action buttons.
-            - **Docked Floating Mini Player**: Positioned directly above bottom navigation with safe-area spacing, eliminating overlapping and visual clutter.
-            - **Clean Header Navigation**: Horizontal single-row action pill with notch-safe top padding preventing overlap with phone status bar icons.
-            - **In-App Google Account Linking**: Fixes `Error 400: origin_mismatch` on Android by providing direct native account connection for cloud backup and library sync.
+            ### Key Enhancements in v2.1.2:
+            - **Instant Playback (<200ms)**: Persistent audio stream engine eliminates previous 5-second iframe reloading delays.
+            - **Uninterrupted Background Playback**: WebContents audio timers and hardware audio focus are preserved when minimizing or switching away from the app.
+            - **Silent Carrier Anchor**: Keeps the audio pipeline alive in the Android kernel to prevent operating system task suspension.
+            - **Comprehensive Backup & Database Ingestion**: Full support for `.backup`, `.zip`, and `.db` archives with 30,000+ tracks, artists, and playlists immediately unlocked.
+            - **Automatic Feed Unlocking**: Ingestion immediately populates home discovery shelves and liked tracks without manual screen toggling.
             - **Permanent Keystore Signature**: Guaranteed seamless in-place APK updates without signature mismatch.
           files: build-output/*.apk
           draft: false

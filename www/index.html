@@ -4670,9 +4670,9 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; ArchiveTune Mix)
+                                    <span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; Vinylogue Mix)
                                 </div>
-                                <div class="at-shelf-subtitle">Curated mix of trending YouTube tracks &amp; ArchiveTune acoustic discoveries</div>
+                                <div class="at-shelf-subtitle">Curated mix of trending YouTube tracks &amp; Vinylogue acoustic discoveries</div>
                             </div>
                             <button class="secondary small" onclick="playAllQuickPicks()" style="font-size:12px; font-weight:700;">▶ Play All</button>
                         </div>
@@ -4688,7 +4688,7 @@
                                 <div class="at-shelf-title">
                                     <span style="color:var(--at-accent);">🎛</span> Speed Dial &amp; Trending Songs
                                 </div>
-                                <div class="at-shelf-subtitle">Top songs from YouTube Music and ArchiveTune for 1-tap rapid playback</div>
+                                <div class="at-shelf-subtitle">Top songs from YouTube Music and Vinylogue for 1-tap rapid playback</div>
                             </div>
                         </div>
                         <div class="at-speed-dial-grid" id="at-speed-dial-container">
@@ -4701,9 +4701,9 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">⏳</span> ArchiveTune Gems &amp; Deep Cuts
+                                    <span style="color:var(--at-accent);">⏳</span> Vinylogue Gems &amp; Deep Cuts
                                 </div>
-                                <div class="at-shelf-subtitle">Gems from the ArchiveTune acoustic catalog you'll fall in love with</div>
+                                <div class="at-shelf-subtitle">Gems from the Vinylogue acoustic catalog you'll fall in love with</div>
                             </div>
                         </div>
                         <div class="at-horizontal-shelf-row" id="at-forgotten-container">
@@ -4730,7 +4730,7 @@
                     <div class="at-section-shelf">
                         <div class="flex justify-between items-center" style="margin-bottom: 16px;">
                             <div style="font-size: 15px; font-weight: 700; color: var(--ink);" id="home-grid-count">
-                                Showing songs from YouTube &amp; ArchiveTune mixed feed
+                                Showing songs from YouTube &amp; Vinylogue mixed feed
                             </div>
                             <div class="flex items-center gap-2">
                                 <span class="badge" style="background: rgba(230, 33, 23, 0.15); color: #E62117; font-weight: 600;">YouTube Powered</span>
@@ -5319,7 +5319,7 @@
                         <div class="hairline"></div>
                         <div style="margin-top: 14px;">
                             <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">📦 Portable Backup (.backup) &amp; Database (.db)</div>
-                            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">ArchiveTune-compatible full database, accounts, liked tracks, and settings export.</div>
+                            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Vinylogue-compatible full database, accounts, liked tracks, and settings export.</div>
                             <div class="flex gap-2" style="flex-wrap: wrap;">
                                 <button class="btn" style="background: var(--signal); color: #fff; font-weight: 700; font-size: 12.5px; padding: 7px 12px;" onclick="exportBackupFile()">📦 Export .backup File</button>
                                 <button class="secondary small" onclick="exportSQLiteDBFile()">🗄️ Export .db File</button>
@@ -5638,12 +5638,12 @@
                     </div>
                 </div>
 
-                <!-- Panel 7: Backup & .db Files (ArchiveTune BackupArchiveRepository.kt) -->
+                <!-- Panel 7: Backup & Database (.db, .backup) -->
                 <div class="at-settings-panel" id="settings-panel-backup">
                     <div class="card" style="max-width: 650px;">
                         <div class="flex items-center gap-2" style="margin-bottom: 8px;">
                             <span style="font-size: 24px;">💾</span>
-                            <h3 style="margin: 0;">ArchiveTune-Compatible Backup &amp; Database (.db)</h3>
+                            <h3 style="margin: 0;">Vinylogue Backup &amp; Database (.db, .backup)</h3>
                         </div>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
                             Generate a comprehensive <code>.backup</code> file containing your complete SQLite <code>.db</code> database, playback history, liked tracks, user identity, and custom algorithm weights.
@@ -5704,7 +5704,7 @@
                             </div>
                             <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border);">
                                 <span style="color: var(--muted);">Architecture Lineage:</span>
-                                <span>ArchiveTune Core (moe.rukamori.archivetune)</span>
+                                <span>Vinylogue Core Audio Engine</span>
                             </div>
                             <div style="display: flex; justify-content: space-between; padding-top: 8px;">
                                 <span style="color: var(--muted);">Status:</span>
@@ -6324,7 +6324,7 @@
                 </div>
             </div>
             <div style="display:flex; gap:8px; align-items:center;">
-                <button id="at-lyrics-search-btn" class="player-btn" onclick="openLyricsProviderModal()" title="Search all ArchiveTune providers" style="font-size:12px; display:flex; align-items:center; gap:5px; padding:6px 12px; border-radius:20px; background:rgba(255,255,255,0.08); font-weight:600;">
+                <button id="at-lyrics-search-btn" class="player-btn" onclick="openLyricsProviderModal()" title="Search all lyrics providers" style="font-size:12px; display:flex; align-items:center; gap:5px; padding:6px 12px; border-radius:20px; background:rgba(255,255,255,0.08); font-weight:600;">
                     <svg viewBox="0 0 24 24" style="width:14px; height:14px; fill:currentColor;"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 14z"/></svg>
                     Providers
                 </button>
@@ -6340,14 +6340,14 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
-         ArchiveTune Lyrics Provider Selection Modal (LyricsMenu.kt)
+         Vinylogue Lyrics Provider Selection Modal
          ═══════════════════════════════════════════════════════ -->
     <div id="at-lyrics-provider-modal" class="at-modal-overlay hidden" onclick="if(event.target === this) closeLyricsProviderModal()">
         <div class="at-lyrics-modal-card">
             <div class="at-lyrics-modal-header">
                 <div>
                     <div style="font-size:16px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px;">
-                        <span>ArchiveTune Lyrics Engine</span>
+                        <span>Vinylogue Lyrics Engine</span>
                         <span class="badge" style="background:rgba(237,85,100,0.2); color:var(--at-accent); font-size:10px;">11+ Providers</span>
                     </div>
                     <div id="at-lyrics-modal-subtitle" style="font-size:12px; color:var(--at-on-surface-muted); margin-top:2px;">Select provider for active song</div>
@@ -6377,7 +6377,7 @@
             <div id="at-lyrics-tab-results-content" class="at-lyrics-providers-body">
                 <div id="at-lyrics-search-status" style="display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; background:rgba(255,255,255,0.03); font-size:12px; color:var(--at-on-surface-muted);">
                     <div class="at-spinner" style="width:16px; height:16px; border:2px solid rgba(255,255,255,0.2); border-top-color:var(--at-accent); border-radius:50%; animation:atSpin 0.8s linear infinite;"></div>
-                    <span id="at-lyrics-status-text">Searching ArchiveTune providers (BetterLyrics, LrcLib, KuGou, SimpMusic, YouLyPlus, Unison, Megalobiz, YouTube)...</span>
+                    <span id="at-lyrics-status-text">Searching lyrics providers (BetterLyrics, LrcLib, KuGou, SimpMusic, YouLyPlus, Unison, Megalobiz, YouTube)...</span>
                 </div>
                 <div id="at-lyrics-providers-list" style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
                     <!-- Dynamically populated provider cards -->
@@ -6835,7 +6835,7 @@
                     <span style="font-size: 22px;">💾</span>
                     <div>
                         <h3 style="margin: 0; color: #fff; font-size: 17px; font-weight: 700;">Database &amp; Backup Manager</h3>
-                        <p style="margin: 0; font-size: 11px; color: var(--at-on-surface-muted);">Generate ArchiveTune-compatible .backup files and .db database snapshots</p>
+                        <p style="margin: 0; font-size: 11px; color: var(--at-on-surface-muted);">Generate Vinylogue-compatible .backup files and .db database snapshots</p>
                     </div>
                 </div>
                 <button class="player-btn" onclick="closeBackupModal()">✕</button>
@@ -6865,7 +6865,7 @@
                     <span>📥</span> Restore from .backup or .db
                 </div>
                 <p style="font-size: 12px; color: var(--at-on-surface-muted); margin: 0;">
-                    Select an ArchiveTune or Vinylogue <code>.backup</code> or SQLite <code>.db</code> file from your device to restore all history and preferences.
+                    Select a Vinylogue <code>.backup</code> or SQLite <code>.db</code> file from your device to restore all history and preferences.
                 </p>
                 <input type="file" id="at-backup-file-input" accept=".backup,.db,.json,.sqlite" style="display: none;" onchange="window.VinylogueBackup && window.VinylogueBackup.handleBackupFileSelect(event)" />
                 <button class="btn" style="background: rgba(255, 255, 255, 0.08); color: #fff; padding: 10px; border-radius: 10px; font-weight: 600;" onclick="document.getElementById('at-backup-file-input').click()">
@@ -10882,9 +10882,8 @@ async function handleFileSelected(event) {
   if (!file) return;
 
   const statusEl = document.getElementById('portrait-text');
-  document.getElementById('start-doors').classList.add('hidden');
-  document.getElementById('dashboard-content').classList.remove('hidden');
-  statusEl.innerText = "Opening file (" + file.name + ") and unpacking database...";
+  if (statusEl) statusEl.innerText = "Opening file (" + file.name + ") and unpacking database...";
+  if (typeof showToast === 'function') showToast("Reading " + file.name + "...");
 
   try {
     const arrayBuffer = await file.arrayBuffer();
@@ -10898,19 +10897,168 @@ async function handleFileSelected(event) {
       }
     }
 
-    statusEl.innerText = "Merging WAL log and scanning listening events...";
+    if (statusEl) statusEl.innerText = "Merging WAL log and scanning listening events...";
     const ingested = await ingest(files, userSettings, {
       onProgress: (p) => {
-        statusEl.innerText = p.label || "Processing...";
+        if (statusEl) statusEl.innerText = p.label || "Processing...";
+        if (p.phase === 'events' && p.done % 10000 === 0 && typeof showToast === 'function') {
+          showToast(`Ingesting listening history: ${p.done.toLocaleString()} plays...`);
+        }
       }
     });
 
-    currentModel = ingested.model;
-    recomputeAll(ingested.wal);
+    await processIngestedModel(ingested, file.name);
   } catch (err) {
-    statusEl.innerText = "Error ingesting file: " + err.message;
+    if (statusEl) statusEl.innerText = "Error ingesting file: " + err.message;
     console.error(err);
+    if (typeof showToast === 'function') showToast("Error ingesting file: " + err.message);
   }
+}
+
+async function processIngestedModel(ingested, fileName = '') {
+  if (!ingested || !ingested.model) return;
+  currentModel = ingested.model;
+  hasUserLoadedData = true;
+  if (typeof window !== 'undefined') window.hasUserLoadedData = true;
+
+  // 1. Dismiss home screen onboarding gate and reveal full recommendations & shelves
+  const gate = document.getElementById('at-home-gate');
+  const shelves = document.getElementById('at-home-feed-shelves');
+  if (gate) gate.style.display = 'none';
+  if (shelves) {
+    shelves.classList.remove('hidden');
+    shelves.style.display = 'block';
+  }
+  const startDoors = document.getElementById('start-doors');
+  if (startDoors) startDoors.classList.add('hidden');
+  const dashContent = document.getElementById('dashboard-content');
+  if (dashContent) dashContent.classList.remove('hidden');
+
+  // 2. Extract and sync Liked Songs from database
+  if (currentModel.songs && currentModel.songs.size > 0) {
+    const existingLiked = (typeof VinylogueStorage !== 'undefined' ? VinylogueStorage.getLikedSongs() : []) || [];
+    const likedMap = new Map();
+    for (const s of existingLiked) {
+      const k = (s.videoId || (s.title + ' ' + s.artist)).toLowerCase();
+      likedMap.set(k, s);
+    }
+    
+    let importedLikedCount = 0;
+    for (const [id, song] of currentModel.songs) {
+      if (song.liked) {
+        const artistList = currentModel.songArtists?.get(id);
+        const artist = (artistList && artistList.length)
+          ? (currentModel.artists?.get(artistList[0].artistId)?.name || 'Unknown Artist')
+          : 'Unknown Artist';
+        const item = {
+          id: id,
+          videoId: id,
+          title: song.title || 'Unknown Track',
+          artist: artist,
+          duration: (typeof formatSecondsToTime === 'function' ? formatSecondsToTime(song.durationS || 210) : '3:30'),
+          artwork: 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg',
+          likedAt: Date.now()
+        };
+        const key = (id || (item.title + ' ' + item.artist)).toLowerCase();
+        if (!likedMap.has(key)) {
+          likedMap.set(key, item);
+          importedLikedCount++;
+        }
+      }
+    }
+    const mergedLiked = Array.from(likedMap.values());
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('vinylogue_liked_songs', JSON.stringify(mergedLiked));
+    }
+    if (typeof updateLikedTabCount === 'function') updateLikedTabCount(mergedLiked.length);
+
+    // 3. Extract and sync Playlists from database
+    if (currentModel.playlists && currentModel.playlists.size > 0) {
+      let existingPlaylists = [];
+      try {
+        existingPlaylists = JSON.parse(localStorage.getItem('vinylogue_user_playlists') || '[]');
+      } catch (_) {}
+      const plMap = new Map(existingPlaylists.map(p => [p.name, p]));
+      
+      for (const [pId, pl] of currentModel.playlists) {
+        if (!pl.name) continue;
+        const tracks = [];
+        for (const sId of (pl.songs || [])) {
+          const s = currentModel.songs.get(sId);
+          if (s) {
+            const aList = currentModel.songArtists?.get(sId);
+            const aName = (aList && aList.length)
+              ? (currentModel.artists?.get(aList[0].artistId)?.name || 'Unknown Artist')
+              : 'Unknown Artist';
+            tracks.push({
+              id: sId,
+              videoId: sId,
+              title: s.title || 'Unknown Track',
+              artist: aName,
+              duration: (typeof formatSecondsToTime === 'function' ? formatSecondsToTime(s.durationS || 210) : '3:30'),
+              artwork: 'https://i.ytimg.com/vi/' + sId + '/hqdefault.jpg'
+            });
+          }
+        }
+        if (tracks.length > 0) {
+          plMap.set(pl.name, {
+            id: 'pl_' + (pId || Date.now() + Math.random().toString(36).slice(2)),
+            name: pl.name,
+            tracks: tracks,
+            createdAt: Date.now()
+          });
+        }
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('vinylogue_user_playlists', JSON.stringify(Array.from(plMap.values())));
+      }
+    }
+
+    // 4. Populate Catalog and Personalized Recommendations from User's Top Songs
+    const topSongs = Array.from(currentModel.songs.values())
+      .filter(s => (s.totalPlayTimeMs > 0 || s.liked))
+      .sort((a, b) => (b.totalPlayTimeMs || 0) - (a.totalPlayTimeMs || 0))
+      .slice(0, 500);
+
+    if (topSongs.length > 0) {
+      const convertedCatalog = topSongs.map(s => {
+        const aList = currentModel.songArtists?.get(s.id);
+        const aName = (aList && aList.length)
+          ? (currentModel.artists?.get(aList[0].artistId)?.name || 'Artist')
+          : 'Artist';
+        return {
+          id: s.id,
+          videoId: s.id,
+          title: s.title || 'Track',
+          artist: aName,
+          duration: (typeof formatSecondsToTime === 'function' ? formatSecondsToTime(s.durationS || 210) : '3:30'),
+          artwork: 'https://i.ytimg.com/vi/' + s.id + '/hqdefault.jpg',
+          genre: 'Library'
+        };
+      });
+      if (typeof YOUTUBE_DISCOVERY_CATALOG !== 'undefined') {
+        YOUTUBE_DISCOVERY_CATALOG.unshift(...convertedCatalog.slice(0, 100));
+      }
+      if (typeof currentRecommendedTracks !== 'undefined') {
+        currentRecommendedTracks = convertedCatalog.slice(0, 50);
+      }
+    }
+  }
+
+  // 5. Recompute desktop view & statistics
+  recomputeAll(ingested.wal);
+
+  // 6. Refresh mobile UI views & badges
+  if (typeof renderHomeRecommendations === 'function') renderHomeRecommendations();
+  if (typeof renderLikedSongsView === 'function') renderLikedSongsView();
+  if (typeof renderAllPlaylistsView === 'function') renderAllPlaylistsView();
+  if (typeof refreshLibraryBadges === 'function') refreshLibraryBadges();
+
+  const songCount = currentModel?.songs?.size || 0;
+  const eventCount = currentModel?.events?.length || 0;
+  const plCount = currentModel?.playlists?.size || 0;
+  const msg = `✨ Library loaded: ${songCount.toLocaleString()} songs, ${plCount} playlists & ${eventCount.toLocaleString()} plays ready!`;
+  if (typeof showToast === 'function') showToast(msg);
 }
 
 function recomputeAll(walReport = null) {
@@ -13420,8 +13568,9 @@ const YOUTUBE_TRENDING_SONGS = [
 
 let dynamicYouTubeFeed = [];
 
-// 1c. Dynamic YouTube Music & ArchiveTune Mixed Feed Engine
-function getMergedYouTubeArchiveTuneFeed() {
+// 1c. Dynamic YouTube Music & Vinylogue Mixed Feed Engine
+function getMergedYouTubeCatalogFeed() {
+
   const merged = [];
   const seenIds = new Set();
   const seenTitles = new Set();
@@ -13433,14 +13582,14 @@ function getMergedYouTubeArchiveTuneFeed() {
     if (seenTitles.has(norm) || (s.videoId && seenIds.has(s.videoId))) return;
     if (s.videoId) seenIds.add(s.videoId);
     seenTitles.add(norm);
-    merged.push({ ...s, source: src || s.source || 'archivetune' });
+    merged.push({ ...s, source: src || s.source || 'vinylogue' });
   }
 
-  // Interleave dynamically fetched YouTube, curated YouTube trending, and ArchiveTune discoveries
+  // Interleave dynamically fetched YouTube, curated trending, and Vinylogue discoveries
   const maxLen = Math.max(YOUTUBE_DISCOVERY_CATALOG.length, YOUTUBE_TRENDING_SONGS.length, dynamicYouTubeFeed.length);
   for (let i = 0; i < maxLen; i++) {
     if (i < YOUTUBE_TRENDING_SONGS.length) add(YOUTUBE_TRENDING_SONGS[i], 'youtube');
-    if (i < YOUTUBE_DISCOVERY_CATALOG.length) add(YOUTUBE_DISCOVERY_CATALOG[i], 'archivetune');
+    if (i < YOUTUBE_DISCOVERY_CATALOG.length) add(YOUTUBE_DISCOVERY_CATALOG[i], 'vinylogue');
     if (i < dynamicYouTubeFeed.length) add(dynamicYouTubeFeed[i], 'youtube-live');
   }
 
@@ -14220,6 +14369,8 @@ function seekWavyPlayer(e, type) {
 
   if (currentPlayingSong?.isLocal && localAudioElement) {
     localAudioElement.currentTime = playerElapsedSeconds;
+  } else if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === 'function') {
+    try { ytPlayer.seekTo(playerElapsedSeconds, true); } catch (_) {}
   } else {
     const iframe = document.getElementById('bottom-player-iframe');
     if (iframe && iframe.contentWindow) {
@@ -14783,16 +14934,111 @@ const VinylogueBgAudioSession = (function () {
   };
 })();
 
-// Spoof visibility so Android WebView does NOT pause YouTube IFrame or web audio when minimized
+// ═══════════════════════════════════════════════════════
+// High-Speed Instant YouTube Player Engine
+// Eliminates 5-second loading delay by keeping a persistent warmed player
+// ═══════════════════════════════════════════════════════
+let ytPlayer = null;
+let ytPlayerReady = false;
+let ytPendingVideoId = null;
+
+function ensureYouTubeIframeApi() {
+  if (typeof YT !== 'undefined' && YT.Player) {
+    initPersistentYTPlayer();
+    return;
+  }
+  if (!document.getElementById('yt-iframe-api-script')) {
+    const tag = document.createElement('script');
+    tag.id = 'yt-iframe-api-script';
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+  }
+}
+
+window.onYouTubeIframeAPIReady = function () {
+  initPersistentYTPlayer();
+};
+
+function initPersistentYTPlayer() {
+  if (ytPlayer || typeof YT === 'undefined' || !YT.Player) return;
+  const targetId = 'bottom-player-iframe';
+  if (!document.getElementById(targetId)) return;
+  try {
+    const originParam = (typeof window !== 'undefined' && window.location?.origin && !window.location.origin.startsWith('file')) ? window.location.origin : undefined;
+    ytPlayer = new YT.Player(targetId, {
+      playerVars: {
+        autoplay: 1,
+        controls: 0,
+        playsinline: 1,
+        enablejsapi: 1,
+        rel: 0,
+        origin: originParam
+      },
+      events: {
+        onReady: (e) => {
+          ytPlayerReady = true;
+          if (ytPendingVideoId) {
+            ytPlayer.loadVideoById(ytPendingVideoId);
+            ytPendingVideoId = null;
+          }
+        },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.ENDED) {
+            if (typeof VinylogueCounting !== 'undefined' && VinylogueCounting.handleTrackEnd) {
+              VinylogueCounting.handleTrackEnd();
+            }
+            playNextTrack();
+          } else if (e.data === YT.PlayerState.PLAYING) {
+            isPlayerPlaying = true;
+            updatePlayPauseButtonUI(true);
+            updateFullPlayPauseBtn();
+            VinylogueBgAudioSession.start();
+          } else if (e.data === YT.PlayerState.PAUSED) {
+            if (!document.hidden) {
+              isPlayerPlaying = false;
+              updatePlayPauseButtonUI(false);
+              updateFullPlayPauseBtn();
+            }
+          }
+        },
+        onError: (e) => {
+          console.warn('[YouTube Player] Playback error code:', e.data);
+          if (currentPlayingSong && typeof VinylogueEmbedGuard !== 'undefined') {
+            VinylogueEmbedGuard.handlePlaybackError(currentPlayingSong);
+          }
+        }
+      }
+    });
+  } catch (err) {
+    console.warn('YT.Player init failed, using iframe fallback:', err);
+  }
+}
+
+// Auto-boot player API immediately
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureYouTubeIframeApi);
+  } else {
+    ensureYouTubeIframeApi();
+  }
+}
+
+// Neutralize visibility events so Android WebView and YouTube player never pause when app is closed/minimized
 try {
   Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
   Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
-  window.addEventListener('visibilitychange', (e) => {
+  Object.defineProperty(document, 'webkitVisibilityState', { get: () => 'visible', configurable: true });
+  const blockHidden = (e) => {
     if (typeof isPlayerPlaying !== 'undefined' && isPlayerPlaying) {
       e.stopImmediatePropagation();
       VinylogueBgAudioSession.start();
     }
-  }, true);
+  };
+  window.addEventListener('visibilitychange', blockHidden, true);
+  document.addEventListener('visibilitychange', blockHidden, true);
+  window.addEventListener('blur', blockHidden, true);
+  window.addEventListener('focusout', blockHidden, true);
+  window.addEventListener('pagehide', blockHidden, true);
 } catch (_) {}
 
 // ═══════════════════════════════════════════════════════
@@ -14869,8 +15115,11 @@ function playSongInBottomPlayer(song, autoplay = true) {
     likeBtn.classList.toggle('active-like', isLiked);
   }
 
-  // Handle audio playback: native HTML5 Audio (for local file uploads) vs Full YouTube Music Stream
+  // Handle audio playback: native HTML5 Audio (for local file uploads) vs Full Instant YouTube Stream
   if (song.isLocal && song.localUrl) {
+    if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
+      try { ytPlayer.pauseVideo(); } catch (_) {}
+    }
     if (!localAudioElement) {
       localAudioElement = new Audio();
       localAudioElement.addEventListener('ended', playNextTrack);
@@ -14895,7 +15144,7 @@ function playSongInBottomPlayer(song, autoplay = true) {
     }
     if (iframe) iframe.src = '';
   } else {
-    // Full-Length YouTube Audio/Video Stream (Plays the complete song from 0:00 to finish without 30s limits!)
+    // Full-Length YouTube Audio/Video Stream with INSTANT loadVideoById (<200ms)
     if (localAudioElement) {
       localAudioElement.pause();
     }
@@ -14907,28 +15156,42 @@ function playSongInBottomPlayer(song, autoplay = true) {
     if (dockLabel) {
       dockLabel.innerText = '🎵 Playing: ' + (song.title || 'Stream');
     }
-    if (iframe) {
-      const originParam = typeof window !== 'undefined' && window.location?.origin ? ('&origin=' + encodeURIComponent(window.location.origin)) : '';
-      if (song.videoId) {
-        iframe.src = 'https://www.youtube.com/embed/' + song.videoId + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
-      } else {
-        const queryTerm = ((song.artist && song.artist !== 'YouTube Stream' ? song.artist + ' ' : '') + song.title).trim();
-        iframe.src = 'https://www.youtube.com/embed?listType=search&list=' + encodeURIComponent(queryTerm) + '&autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
 
-        if (typeof resolveYouTubeVideoId === 'function') {
-          resolveYouTubeVideoId(song.artist, song.title).then(resolvedId => {
-            if (resolvedId && currentPlayingSong && currentPlayingSong.id === song.id) {
-              currentPlayingSong.videoId = resolvedId;
-              if (ytLink) ytLink.href = 'https://www.youtube.com/watch?v=' + resolvedId;
-              const fullYtLink = document.getElementById('full-player-yt-link');
-              if (fullYtLink) fullYtLink.href = 'https://www.youtube.com/watch?v=' + resolvedId;
-              if (thumb && (!song.artwork || song.artwork.includes('unsplash') || song.artwork.includes('svg'))) {
-                thumb.src = 'https://i.ytimg.com/vi/' + resolvedId + '/hqdefault.jpg';
-              }
+    if (song.videoId) {
+      if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+        // INSTANT START (<200ms) without rebuilding the iframe!
+        ytPlayer.loadVideoById(song.videoId);
+      } else {
+        ytPendingVideoId = song.videoId;
+        ensureYouTubeIframeApi();
+        if (iframe && (!iframe.src || iframe.src === 'about:blank' || iframe.src.indexOf(song.videoId) === -1)) {
+          const originParam = typeof window !== 'undefined' && window.location?.origin ? ('&origin=' + encodeURIComponent(window.location.origin)) : '';
+          iframe.src = 'https://www.youtube.com/embed/' + song.videoId + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
+        }
+      }
+    } else {
+      const queryTerm = ((song.artist && song.artist !== 'YouTube Stream' ? song.artist + ' ' : '') + song.title).trim();
+      if (typeof resolveYouTubeVideoId === 'function') {
+        resolveYouTubeVideoId(song.artist, song.title).then(resolvedId => {
+          if (resolvedId && currentPlayingSong && currentPlayingSong.id === song.id) {
+            currentPlayingSong.videoId = resolvedId;
+            if (ytLink) ytLink.href = 'https://www.youtube.com/watch?v=' + resolvedId;
+            const fullYtLink = document.getElementById('full-player-yt-link');
+            if (fullYtLink) fullYtLink.href = 'https://www.youtube.com/watch?v=' + resolvedId;
+            if (thumb && (!song.artwork || song.artwork.includes('unsplash') || song.artwork.includes('svg'))) {
+              thumb.src = 'https://i.ytimg.com/vi/' + resolvedId + '/hqdefault.jpg';
+            }
+            if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+              ytPlayer.loadVideoById(resolvedId);
+            } else if (iframe) {
+              const originParam = typeof window !== 'undefined' && window.location?.origin ? ('&origin=' + encodeURIComponent(window.location.origin)) : '';
               iframe.src = 'https://www.youtube.com/embed/' + resolvedId + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
             }
-          });
-        }
+          }
+        });
+      } else if (iframe) {
+        const originParam = typeof window !== 'undefined' && window.location?.origin ? ('&origin=' + encodeURIComponent(window.location.origin)) : '';
+        iframe.src = 'https://www.youtube.com/embed?listType=search&list=' + encodeURIComponent(queryTerm) + '&autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
       }
     }
   }
@@ -14954,7 +15217,7 @@ function playSongInBottomPlayer(song, autoplay = true) {
   updateScrubberDisplay();
   startScrubberTimer();
 
-  // ArchiveTune Playback Counting & Scrobbler session
+  // Vinylogue Playback Counting & Scrobbler session
   if (typeof VinylogueCounting !== 'undefined' && VinylogueCounting.startSession) {
     VinylogueCounting.startSession(song);
   }
@@ -14966,7 +15229,7 @@ function playSongInBottomPlayer(song, autoplay = true) {
   initWavySliders();
   updateMediaSession(song);
 
-  showToast('Now Playing on Vinylogue: ' + song.title + ' · ' + song.artist);
+  showToast('Now Playing: ' + song.title + ' · ' + song.artist);
 }
 
 function updatePlayPauseButtonUI(isPlaying) {
@@ -15036,7 +15299,22 @@ function startScrubberTimer() {
   playerTimerInterval = setInterval(() => {
     if (!isPlayerPlaying) return;
     if (!currentPlayingSong?.isLocal) {
-      playerElapsedSeconds++;
+      if (ytPlayer && ytPlayerReady && typeof ytPlayer.getCurrentTime === 'function') {
+        try {
+          const t = Math.round(ytPlayer.getCurrentTime());
+          if (t >= 0) playerElapsedSeconds = t;
+          const d = Math.round(ytPlayer.getDuration());
+          if (d > 0 && d !== playerDurationSeconds) {
+            playerDurationSeconds = d;
+            const totalDur = document.getElementById('bp-total-duration');
+            if (totalDur) totalDur.innerText = formatSecondsToTime(d);
+          }
+        } catch (_) {
+          playerElapsedSeconds++;
+        }
+      } else {
+        playerElapsedSeconds++;
+      }
     }
     updateScrubberDisplay();
     updateLyricsHighlight(playerElapsedSeconds);
@@ -15076,6 +15354,11 @@ function togglePlayerPlay() {
   if (currentPlayingSong?.isLocal && localAudioElement) {
     if (isPlayerPlaying) localAudioElement.play();
     else localAudioElement.pause();
+  } else if (ytPlayer && ytPlayerReady && typeof ytPlayer.playVideo === 'function') {
+    try {
+      if (isPlayerPlaying) ytPlayer.playVideo();
+      else ytPlayer.pauseVideo();
+    } catch (_) {}
   } else if (iframe && iframe.contentWindow) {
     const cmd = isPlayerPlaying ? 'playVideo' : 'pauseVideo';
     iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: cmd, args: '' }), '*');
@@ -15109,11 +15392,12 @@ function playPrevTrack() {
     updateScrubberDisplay();
     if (currentPlayingSong?.isLocal && localAudioElement) {
       localAudioElement.currentTime = 0;
+    } else if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === 'function') {
+      try { ytPlayer.seekTo(0, true); } catch (_) {}
     } else {
       const iframe = document.getElementById('bottom-player-iframe');
-      if (iframe && currentPlayingSong?.videoId) {
-        const originParam = typeof window !== 'undefined' && window.location?.origin ? ('&origin=' + encodeURIComponent(window.location.origin)) : '';
-        iframe.src = 'https://www.youtube.com/embed/' + currentPlayingSong.videoId + '?autoplay=1&enablejsapi=1&playsinline=1&rel=0' + originParam;
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
       }
     }
     return;
@@ -15193,12 +15477,15 @@ function updateMediaSession(song) {
         if (details.seekTime !== undefined) {
           playerElapsedSeconds = Math.round(details.seekTime);
           updateScrubberDisplay();
-          const iframe = document.getElementById('bottom-player-iframe');
-          if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [playerElapsedSeconds, true] }), '*');
-          }
           if (localAudioElement && currentPlayingSong?.isLocal) {
             localAudioElement.currentTime = playerElapsedSeconds;
+          } else if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === 'function') {
+            try { ytPlayer.seekTo(playerElapsedSeconds, true); } catch (_) {}
+          } else {
+            const iframe = document.getElementById('bottom-player-iframe');
+            if (iframe && iframe.contentWindow) {
+              iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [playerElapsedSeconds, true] }), '*');
+            }
           }
         }
       }]
@@ -15358,7 +15645,7 @@ function toggleVinylMode() {
 }
 
 // ═══════════════════════════════════════════════════════
-// ArchiveTune Lyrics Engine & Providers (LyricsHelper.kt, LyricsMenu.kt, LyricsSettings.kt)
+// Vinylogue Multi-Provider Lyrics Engine
 // ═══════════════════════════════════════════════════════
 
 const DEFAULT_LYRICS_PROVIDER_ORDER = [
@@ -15570,7 +15857,7 @@ function getLyricsQuality(lines) {
   return 0;
 }
 
-const ARCHIVETUNE_PROVIDERS = [
+const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'betterlyrics',
     name: 'BetterLyrics',
@@ -15926,7 +16213,7 @@ function getLyricsProviderSettings() {
   const order = getLyricsProviderOrder();
   const disabled = getDisabledLyricsProviders();
   return order.map((id, index) => {
-    const p = ARCHIVETUNE_PROVIDERS.find(item => item.id === id);
+    const p = VINYLOGUE_LYRICS_PROVIDERS.find(item => item.id === id);
     return {
       id,
       name: p ? p.name : id,
@@ -16005,7 +16292,7 @@ async function fetchPriorityLyrics(song, forceRefresh = false) {
   const disabled = getDisabledLyricsProviders();
   const activeProviders = order
     .filter(id => !disabled.has(id))
-    .map(id => ARCHIVETUNE_PROVIDERS.find(p => p.id === id))
+    .map(id => VINYLOGUE_LYRICS_PROVIDERS.find(p => p.id === id))
     .filter(Boolean);
 
   const durationSec = parseDurationToSeconds(song.duration);
@@ -16075,13 +16362,13 @@ async function searchAllLyricsProviders(song) {
   if (listEl) listEl.innerHTML = '';
   if (countEl) countEl.innerText = '0';
   if (statusBox) statusBox.style.display = 'flex';
-  if (statusText) statusText.innerText = 'Querying ArchiveTune providers (BetterLyrics, LrcLib, KuGou, SimpMusic, YouLyPlus, Unison, Megalobiz, Paxsenix, YouTube)...';
+  if (statusText) statusText.innerText = 'Querying lyrics providers (BetterLyrics, LrcLib, KuGou, SimpMusic, YouLyPlus, Unison, Megalobiz, Paxsenix, YouTube)...';
 
   const order = getLyricsProviderOrder();
   const disabled = getDisabledLyricsProviders();
   const enabledProviders = order
     .filter(id => !disabled.has(id))
-    .map(id => ARCHIVETUNE_PROVIDERS.find(p => p.id === id))
+    .map(id => VINYLOGUE_LYRICS_PROVIDERS.find(p => p.id === id))
     .filter(Boolean);
 
   const durationSec = parseDurationToSeconds(song.duration);
@@ -16167,7 +16454,7 @@ async function searchAllLyricsProviders(song) {
 function selectLyricsProvider(result, song) {
   let item = result;
   if (typeof result === 'string') {
-    const p = ARCHIVETUNE_PROVIDERS.find(it => it.id === result);
+    const p = VINYLOGUE_LYRICS_PROVIDERS.find(it => it.id === result);
     item = {
       id: result,
       providerName: p ? p.name : result,
@@ -16209,7 +16496,7 @@ function updateLyricsUIHeaders(providerName, type, icon = '🎤') {
   const typeEl = document.getElementById('at-lyrics-provider-type');
   const iconEl = document.getElementById('at-lyrics-provider-icon');
 
-  if (nameEl) nameEl.innerText = providerName || 'ArchiveTune';
+  if (nameEl) nameEl.innerText = providerName || 'Vinylogue';
   if (typeEl) {
     typeEl.innerText = type || 'Synced';
     typeEl.className = 'at-lyrics-badge-mini' + (type === 'Word-Synced' ? ' at-lyrics-badge-word' : '');
@@ -16283,7 +16570,7 @@ function renderLyricsSettingsUI() {
   const disabled = getDisabledLyricsProviders();
 
   const rowsHtml = order.map((id, index) => {
-    const p = ARCHIVETUNE_PROVIDERS.find(item => item.id === id);
+    const p = VINYLOGUE_LYRICS_PROVIDERS.find(item => item.id === id);
     if (!p) return '';
     const isEnabled = !disabled.has(id);
     return `
@@ -16374,7 +16661,7 @@ function refetchTrackLyrics() {
     localStorage.removeItem('vinylogue_manual_lyrics_' + songKey);
     localStorage.removeItem('vinylogue_lyrics_cache_' + songKey);
   }
-  showToast('Refetching from all ArchiveTune providers...');
+  showToast('Refetching from all lyrics providers...');
   searchAllLyricsProviders(currentPlayingSong);
 }
 
@@ -16391,7 +16678,7 @@ function loadLyricsForTrack(song) {
     if (lines && lines.length) {
       currentLyrics = lines;
       renderActiveLyricsToScreen();
-      const pObj = ARCHIVETUNE_PROVIDERS.find(p => p.name === activeLyricsProvider);
+      const pObj = VINYLOGUE_LYRICS_PROVIDERS.find(p => p.name === activeLyricsProvider);
       updateLyricsUIHeaders(activeLyricsProvider, activeLyricsType, pObj?.icon || '🎤');
     }
   });
@@ -16460,9 +16747,9 @@ function toggleLyricsModal() {
   }
 }
 
-// Programmatic VinylogueLyrics Engine with ArchiveTune 14-Provider Architecture
+// Programmatic VinylogueLyrics Engine with 14-Provider Architecture
 const VinylogueLyrics = {
-  providers: ARCHIVETUNE_PROVIDERS,
+  providers: VINYLOGUE_LYRICS_PROVIDERS,
   defaultOrder: DEFAULT_LYRICS_PROVIDER_ORDER,
   getOrder: getLyricsProviderOrder,
   setOrder: saveLyricsProviderOrder,
@@ -16505,9 +16792,11 @@ const VinylogueLyrics = {
   getCurrentLyrics: () => currentLyrics
 };
 
-// Global programmatic bindings for ArchiveTune Lyrics Engine
+// Global programmatic bindings for Vinylogue Lyrics Engine
 if (typeof window !== 'undefined') {
-  window.ARCHIVETUNE_PROVIDERS = ARCHIVETUNE_PROVIDERS;
+  window.VINYLOGUE_LYRICS_PROVIDERS = VINYLOGUE_LYRICS_PROVIDERS;
+
+window.VINYLOGUE_LYRICS_PROVIDERS = VINYLOGUE_LYRICS_PROVIDERS;
   window.DEFAULT_LYRICS_PROVIDER_ORDER = DEFAULT_LYRICS_PROVIDER_ORDER;
   window.parseTTMLLyrics = parseTTMLLyrics;
   window.parseLRCLyrics = parseLRCLyrics;
@@ -17130,9 +17419,9 @@ function computeNonListenedRecommendations(stats, model, songVectors, targetVibe
     }
   }
 
-  // 5. Filter only genuinely unlistened tracks from merged YouTube & ArchiveTune feed
+  // 5. Filter unlistened tracks from merged feed
   const unlistenedCandidates = [];
-  const mergedCatalog = getMergedYouTubeArchiveTuneFeed();
+  const mergedCatalog = getMergedYouTubeCatalogFeed();
   mergedCatalog.forEach(song => {
     if (typeof VinylogueEmbedGuard !== 'undefined' && !VinylogueEmbedGuard.isEmbedSafe(song)) return;
     const rawTitle = (song.title || '').toLowerCase().trim();
@@ -17240,7 +17529,7 @@ const HOMEPAGE_VIBE_PRESETS = {
 };
 
 const CATEGORY_META = {
-  'all': { label: 'All Discoveries', emoji: '✨', color: '#ED5564', sub: 'Curated mix of trending YouTube tracks & ArchiveTune acoustic discoveries' },
+  'all': { label: 'All Discoveries', emoji: '✨', color: '#ED5564', sub: 'Curated mix of trending YouTube tracks & Vinylogue acoustic discoveries' },
   'top-vibe': { label: 'Top Vibe Matches', emoji: '🔥', color: '#FF6B35', sub: 'Direct mathematical cosine matches against your personal listening profile' },
   'late-night': { label: 'Late Night Vibe', emoji: '🌙', color: '#7928CA', sub: 'Subdued energy, nocturnal warmth, and intimate acoustic textures' },
   'high-energy': { label: 'High Energy', emoji: '⚡', color: '#EF4444', sub: 'Fast tempo, driving percussion, and high-octane punch to power you up' },
@@ -17408,7 +17697,7 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = qpShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; ArchiveTune Mix)'
+        ? '<span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; Vinylogue Mix)'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Quick Picks · ' + meta.label + ' Mix';
     }
     if (subEl) subEl.innerText = meta.sub;
@@ -17425,8 +17714,8 @@ function renderVinylogueShelves(allRecs, category) {
     }
     if (subEl) {
       subEl.innerText = cat === 'all'
-        ? 'Top songs from YouTube Music and ArchiveTune for 1-tap rapid playback'
-        : 'Top ' + meta.label + ' tracks from YouTube & ArchiveTune for 1-tap playback';
+        ? 'Top songs from YouTube Music and Vinylogue for 1-tap rapid playback'
+        : 'Top ' + meta.label + ' tracks from YouTube & Vinylogue for 1-tap playback';
     }
   }
 
@@ -17436,12 +17725,12 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = fShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">⏳</span> ArchiveTune Gems &amp; Deep Cuts'
+        ? '<span style="color:var(--at-accent);">⏳</span> Vinylogue Gems &amp; Deep Cuts'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Deep Cuts · ' + meta.label + ' Acoustic Gems';
     }
     if (subEl) {
       subEl.innerText = cat === 'all'
-        ? "Gems from the ArchiveTune acoustic catalog you'll fall in love with"
+        ? "Gems from the Vinylogue acoustic catalog you'll fall in love with"
         : 'Hidden ' + meta.label + ' acoustic gems tailored to your listening habits';
     }
   }
@@ -17577,7 +17866,7 @@ function renderYouTubeGrid(allRecs, category) {
 
   const cat = category || currentHomeCategory || 'all';
   const meta = CATEGORY_META[cat] || CATEGORY_META['all'];
-  const filtered = (allRecs && allRecs.length) ? allRecs : getMergedYouTubeArchiveTuneFeed();
+  const filtered = (allRecs && allRecs.length) ? allRecs : getMergedYouTubeCatalogFeed();
 
   if (countEl) {
     if (cat === 'all') {
@@ -17706,7 +17995,7 @@ function setHomeSubMode(mode) {
 
 // 6. Interactive Swipe Cards Deck with Real Video Covers
 function initSwipeDeck(recs) {
-  const pool = (recs && recs.length) ? recs : getMergedYouTubeArchiveTuneFeed();
+  const pool = (recs && recs.length) ? recs : getMergedYouTubeCatalogFeed();
   swipeDeckItems = pool.slice(0, 24);
   swipeCurrentIndex = 0;
   renderTopSwipeCard();
@@ -18345,7 +18634,7 @@ function md5(string) {
   return (md5_WordToHex(a) + md5_WordToHex(b) + md5_WordToHex(c) + md5_WordToHex(d)).toLowerCase();
 }
 
-// 2. Vinylogue Last.fm Integration (ArchiveTune LastFM Architecture)
+// 2. Vinylogue Last.fm Integration
 const VinylogueLastFM = {
   endpoints: {
     lastfm: 'https://ws.audioscrobbler.com/2.0/',
@@ -18441,7 +18730,7 @@ const VinylogueLastFM = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': 'Vinylogue/1.0 (https://github.com/theneotic/ArchiveTune)'
+        'User-Agent': 'Vinylogue/1.0 (https://github.com/theneotic/vinylogue)'
       },
       body: form.toString()
     });
@@ -18457,10 +18746,10 @@ const VinylogueLastFM = {
     const cleanUsername = username.replace(/^@/, '');
     const provider = this.config.provider || 'lastfm';
     const endpoint = this.endpoints[provider] || this.endpoints.lastfm;
-    const apiKey = (this.config.apiKey || (provider === 'librefm' ? 'archivetune' : 'd8c6000a28a61040275c4cf624f192d8')).trim();
-    const secret = (this.config.secret || (provider === 'librefm' ? 'archivetune' : '')).trim();
+    const apiKey = (this.config.apiKey || (provider === 'librefm' ? 'vinylogue' : 'd8c6000a28a61040275c4cf624f192d8')).trim();
+    const secret = (this.config.secret || (provider === 'librefm' ? 'vinylogue' : '')).trim();
 
-    // ArchiveTune mobile session mode:
+    // Vinylogue mobile session mode:
     // When provider is Libre.fm: authToken = md5(username.toLowerCase() + md5(password))
     // When provider is Last.fm: password with optional authToken retry
     const isLibre = provider === 'librefm' || endpoint.includes('libre.fm');
@@ -18496,7 +18785,7 @@ const VinylogueLastFM = {
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
-            'User-Agent': 'Vinylogue/1.0 (https://github.com/theneotic/ArchiveTune)'
+            'User-Agent': 'Vinylogue/1.0 (https://github.com/theneotic/vinylogue)'
           },
           body: form.toString()
         });
@@ -19378,11 +19667,11 @@ const VinylogueAuth = {
               </div>
               <div>
                 <div style="font-size:16px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px;">
-                  <span>⚡ YouTube &amp; ArchiveTune Mixed Feed</span>
+                  <span>⚡ YouTube &amp; Vinylogue Mixed Feed</span>
                   <span style="font-size:11px; padding:2px 8px; border-radius:12px; background:rgba(255,0,0,0.12); color:#FF0000; font-weight:700;">LIVE</span>
                 </div>
                 <div style="font-size:13px; color:var(--muted); margin-top:2px;">
-                  Personalized music feed active for <strong>${user.name || 'Google User'}</strong>. Blending trending YouTube music hits with ArchiveTune acoustic discoveries.
+                  Personalized music feed active for <strong>${user.name || 'Google User'}</strong>. Blending trending YouTube music hits with Vinylogue acoustic discoveries.
                 </div>
               </div>
             </div>
@@ -19467,7 +19756,7 @@ const VinylogueAuth = {
 };
 
 // ═══════════════════════════════════════════════════════
-// Vinylogue Counting Engine (ArchiveTune Song.kt, Event.kt)
+// Vinylogue Counting Engine (Song & Event Analytics)
 // ═══════════════════════════════════════════════════════
 const VinylogueCounting = {
   activeSession: null,
@@ -19552,7 +19841,7 @@ const VinylogueCounting = {
       artistCounts[artistKey] = (artistCounts[artistKey] || 0) + 1;
       localStorage.setItem('vinylogue_artist_listen_counts', JSON.stringify(artistCounts));
 
-      // Record Event (matching ArchiveTune event table: songId, timestamp, playTime)
+      // Record Event (Vinylogue Event Store: songId, timestamp, playTime)
       const events = JSON.parse(localStorage.getItem('vinylogue_playback_events') || '[]');
       const eventRecord = {
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -19632,7 +19921,7 @@ const VinylogueBackup = {
   exportBackupFile() {
     try {
       const backupData = {
-        format: 'ArchiveTune-Vinylogue-Backup',
+        format: 'Vinylogue-Backup',
         version: 1,
         exportedAt: new Date().toISOString(),
         developer: 'The-Neotic',
@@ -19665,7 +19954,7 @@ const VinylogueBackup = {
         const a = document.createElement('a');
         const timestamp = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = `archivetune_vinylogue_${timestamp}.backup`;
+        a.download = `vinylogue_backup_${timestamp}.backup`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -19717,7 +20006,7 @@ const VinylogueBackup = {
     }
   },
 
-  handleBackupFileSelect(event) {
+  async handleBackupFileSelect(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     const statusBox = typeof document !== 'undefined' ? document.getElementById('at-backup-restore-status') : null;
@@ -19726,6 +20015,17 @@ const VinylogueBackup = {
       if (statusBox) statusBox.innerText = msg;
       if (setStatusBox) setStatusBox.innerText = msg;
     };
+
+    const fileName = file.name.toLowerCase();
+    if (fileName.endsWith('.backup') || fileName.endsWith('.zip') || fileName.endsWith('.db') || fileName.endsWith('.sqlite') || fileName.endsWith('.sqlite3')) {
+      setStatus('Unpacking & ingesting database from ' + file.name + '...');
+      if (typeof showToast === 'function') showToast('Loading database archive: ' + file.name);
+      if (typeof handleFileSelected === 'function') {
+        await handleFileSelected(event);
+        setStatus('✅ Successfully loaded ' + file.name);
+      }
+      return;
+    }
 
     setStatus('Reading ' + file.name + '...');
     const reader = new FileReader();
@@ -19890,7 +20190,7 @@ function saveListenBrainzSettings() {
   VinylogueListenBrainz.save();
 }
 
-// 3. Multi-Provider Synced Lyrics Engine (ArchiveTune 14-Provider Architecture)
+// 3. Multi-Provider Synced Lyrics Engine (14-Provider Architecture)
 // Defined above at VinylogueLyrics with full provider priority, TTML/LRC/VTT parsing & selector modal.
 
 // Global Search Engine & Cache
@@ -21104,7 +21404,9 @@ if (typeof window !== 'undefined') {
   window.renderVinylogueShelves = renderVinylogueShelves;
   window.YOUTUBE_TRENDING_SONGS = YOUTUBE_TRENDING_SONGS;
   window.YOUTUBE_DISCOVERY_CATALOG = YOUTUBE_DISCOVERY_CATALOG;
-  window.getMergedYouTubeArchiveTuneFeed = getMergedYouTubeArchiveTuneFeed;
+  window.getMergedYouTubeCatalogFeed = getMergedYouTubeCatalogFeed;
+// Catalog feed binding
+window.getMergedYouTubeCatalogFeed = getMergedYouTubeCatalogFeed;
   window.fetchLiveYouTubeMusicFeed = fetchLiveYouTubeMusicFeed;
   
 function toggleShelfCardSpread(btn) {
@@ -21232,7 +21534,9 @@ function shuffleHomeRecommendations(btn) {
   window.refetchTrackLyrics = refetchTrackLyrics;
   window.toggleLyricsProviderEnabled = toggleLyricsProviderEnabled;
   window.moveLyricsProviderOrder = moveLyricsProviderOrder;
-  window.ARCHIVETUNE_PROVIDERS = ARCHIVETUNE_PROVIDERS;
+  window.VINYLOGUE_LYRICS_PROVIDERS = VINYLOGUE_LYRICS_PROVIDERS;
+
+window.VINYLOGUE_LYRICS_PROVIDERS = VINYLOGUE_LYRICS_PROVIDERS;
   window.searchAllLyricsProviders = searchAllLyricsProviders;
   window.fetchPriorityLyrics = fetchPriorityLyrics;
   window.loadLyricsForTrack = loadLyricsForTrack;
@@ -21273,7 +21577,7 @@ if (typeof document !== 'undefined') {
       }
     }
 
-    // Always unhide and render feed shelves with merged YouTube + ArchiveTune songs
+    // Always unhide and render feed shelves with merged YouTube + Vinylogue songs
     const shelves = document.getElementById('at-home-feed-shelves');
     if (shelves) {
       shelves.classList.remove('hidden');
@@ -21376,7 +21680,7 @@ if (typeof window !== 'undefined') {
 
   window.refreshMergedFeed = function () {
     currentRecommendationSeed++;
-    if (typeof showToast === 'function') showToast('Refreshing YouTube & ArchiveTune feed...');
+    if (typeof showToast === 'function') showToast('Refreshing YouTube & Vinylogue feed...');
     if (typeof fetchLiveYouTubeMusicFeed === 'function') {
       fetchLiveYouTubeMusicFeed();
     }

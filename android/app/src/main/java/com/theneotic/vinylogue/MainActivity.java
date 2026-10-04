@@ -23,10 +23,28 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        // Prevent Android from freezing JavaScript timers and background audio
+        keepMediaRunning();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        keepMediaRunning();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) {
+            keepMediaRunning();
+        }
+    }
+
+    private void keepMediaRunning() {
         try {
             WebView webView = getBridge().getWebView();
             if (webView != null) {
+                webView.onResume();
                 webView.resumeTimers();
             }
         } catch (Exception ignored) {}
