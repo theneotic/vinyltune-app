@@ -1204,6 +1204,7 @@
             margin-bottom: 4px;
             display: -webkit-box;
             -webkit-line-clamp: 2;
+            line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
             color: var(--ink);
@@ -14947,7 +14948,7 @@ function parseTTMLLyrics(ttmlStr) {
 
 function parseVTTLyrics(vttStr) {
   const lines = [];
-  const timeRegex = /(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})/;
+  const timeRegex = /(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})\s*\x2d\x2d\x3e\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})/;
   const blocks = vttStr.split(/\n\s*\n/);
   for (const block of blocks) {
     const rawLines = block.split('\n').map(l => l.trim()).filter(Boolean);

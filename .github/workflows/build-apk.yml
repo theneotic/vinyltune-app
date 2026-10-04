@@ -84,24 +84,23 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "Vinylogue v1.0.0 (Android Release)"
+          tag_name: v1.0.2
+          name: "Vinylogue v1.0.2 (Android Release)"
           body: |
-            ## Vinylogue for Android — v1.0.0
+            ## Vinylogue for Android — v1.0.2
 
-            Official standalone Android release for Vinylogue.
+            Hotfix release addressing bottom navigation and sheet closing behavior.
 
             ### Downloads
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.0/vinylogue-release.apk)** (Signed APK — recommended for install)
-            - **[vinylogue-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.0/vinylogue-debug.apk)** (Debug build for testing & inspection)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.2/vinylogue-release.apk)** (Signed APK — recommended for install)
+            - **[vinylogue-debug.apk](https://github.com/theneotic/vinylogue-app/releases/download/v1.0.2/vinylogue-debug.apk)** (Debug build for testing & inspection)
 
-            ### Key Features
+            ### What's Changed in v1.0.2:
+            - **Fixed "More Sections" Bottom Sheet Dismissal**: Fixed sheet remaining visible when tapping the close (`x`) button, backdrop, items, or navigating away.
+            - **Multi-Trigger Dismissal**: Added explicit backdrop click, top drag handle tap, and Android hardware back button listeners to cleanly hide the sheet.
+            - **Bottom Nav Tab Switching**: Tapping any primary tab (`Home`, `Search`, `Discover`, `Library`) immediately dismisses the sheet.
             - **Self-Contained YouTube Music API**: Directly interacts with Innertube using Capacitor's native HTTP layer (`CapacitorHttp`), bypassing CORS with zero server dependencies.
-            - **Thumb-Friendly Bottom Navigation**: Fixed 5-tab bar (`Home`, `Search`, `Discover`, `Library`, `More`) with clean mobile labels and SVG iconography.
-            - **Slide-up "More" Sheet**: Quick-access drawer for secondary tools (`Overview`, `Genres`, `Time & Eras`, `Artists`, `Habits`, `Paste / Import`, `Export`, `Settings`).
-            - **Hardware & Gesture Back Navigation**: Full hardware back button handling to dismiss menus, modals, and sheets before exiting.
-            - **Edge-to-Edge & Safe-Area Padding**: Complete inset handling for Android status bar and gesture navigation bar.
-            - **Active Touch Feedback**: Instant tactile scaling and press transitions on all buttons, chips, and cards.
+            - **Touch-Ready Feedback**: Instant tactile scaling and press transitions on all buttons, chips, and cards.
           files: build-output/*.apk
           draft: false
           prerelease: false
