@@ -1,7 +1,7 @@
 {
   "name": "vinylogue-app",
   "version": "1.0.0",
-  "description": "",
+  "description": "Vinylogue Android App",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
@@ -13,5 +13,8 @@
     "@capacitor/android": "^8.5.2",
     "@capacitor/cli": "^8.5.2",
     "@capacitor/core": "^8.5.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
   }
 }
