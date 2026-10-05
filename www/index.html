@@ -16083,6 +16083,102 @@ function extractArtworkDominantColor(imgUrl, fallbackGenre) {
   }
 }
 
+
+// ==============================================================================
+// VINYLOGUE AUDIO STREAM ENGINE & BACKGROUND AUDIO RECOVERY
+// Resolves high-fidelity audio streams for uninterrupted background playback
+// ==============================================================================
+const VinylogueAudioStreamEngine = (function () {
+  const streamCache = new Map();
+
+  async function resolveStreamUrl(videoId) {
+    if (!videoId) return null;
+    if (streamCache.has(videoId)) return streamCache.get(videoId);
+
+    const endpoints = [
+      'https://api.piped.private.coffee/streams/' + videoId,
+      'https://piped-api.lunar.icu/streams/' + videoId,
+      'https://cf.piped.video/streams/' + videoId,
+      'https://invidious.f5.si/api/v1/videos/' + videoId
+    ];
+
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(ep, { signal: AbortSignal.timeout(3500) });
+        if (!res.ok) continue;
+        const data = await res.json();
+        let streamUrl = null;
+
+        if (Array.isArray(data.audioStreams) && data.audioStreams.length) {
+          let target = data.audioStreams.find(s => (s.format || '').toLowerCase().includes('opus') || (s.mimeType || '').includes('opus'));
+          if (!target) target = data.audioStreams[0];
+          if (target && target.url) streamUrl = target.url;
+        } else if (Array.isArray(data.adaptiveFormats)) {
+          const audioFormats = data.adaptiveFormats.filter(s => (s.type || '').startsWith('audio/'));
+          if (audioFormats.length && audioFormats[0].url) {
+            streamUrl = audioFormats[0].url;
+          }
+        }
+
+        if (streamUrl) {
+          streamCache.set(videoId, streamUrl);
+          return streamUrl;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  return {
+    resolveStreamUrl,
+    getCachedStreamUrl: (vid) => streamCache.get(vid)
+  };
+})();
+
+function ensureLocalAudio() {
+  if (!localAudioElement && typeof Audio !== 'undefined') {
+    localAudioElement = new Audio();
+    localAudioElement.setAttribute('playsinline', 'true');
+    localAudioElement.setAttribute('webkit-playsinline', 'true');
+    localAudioElement.addEventListener('ended', () => {
+      if (typeof VinylogueCounting !== 'undefined' && VinylogueCounting.handleTrackEnd) {
+        VinylogueCounting.handleTrackEnd();
+      }
+      playNextTrack();
+    });
+    localAudioElement.addEventListener('timeupdate', () => {
+      if (localAudioElement && !localAudioElement.paused) {
+        playerElapsedSeconds = Math.round(localAudioElement.currentTime);
+        updateScrubberDisplay();
+        updateLyricsHighlight(playerElapsedSeconds);
+      }
+    });
+    localAudioElement.addEventListener('loadedmetadata', () => {
+      if (localAudioElement.duration) {
+        playerDurationSeconds = Math.round(localAudioElement.duration);
+        const totalDur = document.getElementById('bp-total-duration');
+        if (totalDur) totalDur.innerText = formatSecondsToTime(playerDurationSeconds);
+      }
+    });
+    localAudioElement.addEventListener('play', () => {
+      isPlayerPlaying = true;
+      userExplicitlyPaused = false;
+      updatePlayPauseButtonUI(true);
+      updateFullPlayPauseBtn();
+      VinylogueBgAudioSession.start(currentPlayingSong);
+    });
+    localAudioElement.addEventListener('pause', () => {
+      if (userExplicitlyPaused) {
+        isPlayerPlaying = false;
+        updatePlayPauseButtonUI(false);
+        updateFullPlayPauseBtn();
+        VinylogueBgAudioSession.pause(currentPlayingSong);
+      }
+    });
+  }
+  return localAudioElement;
+}
+
 // ═══════════════════════════════════════════════════════
 // Mobile Background Audio Session Engine
 // Keeps music playing on mobile when app is minimized
@@ -16254,10 +16350,33 @@ function initPersistentYTPlayer() {
               isPlayerPlaying = false;
               updatePlayPauseButtonUI(false);
               updateFullPlayPauseBtn();
+              if (localAudioElement && !localAudioElement.paused) {
+                localAudioElement.pause();
+              }
             } else {
-              // Auto-pause guard: YouTube embed pauses when buffer/intersection is rechecked.
-              // Auto-resume immediately if the user did not click pause explicitly.
-              console.log('[Vinylogue Stream] Autopause detected, auto-resuming playback...');
+              // Auto-pause guard: YouTube embed pauses when app is minimized, screen is locked, or home button is tapped.
+              console.log('[Vinylogue Stream] Autopause detected in background, transferring to native background audio stream...');
+              if (currentPlayingSong) {
+                ensureLocalAudio();
+                if (currentPlayingSong.audioStreamUrl) {
+                  if (localAudioElement.src !== currentPlayingSong.audioStreamUrl) {
+                    localAudioElement.src = currentPlayingSong.audioStreamUrl;
+                    localAudioElement.currentTime = playerElapsedSeconds;
+                  }
+                  localAudioElement.play().catch(() => {});
+                } else if (currentPlayingSong.videoId) {
+                  VinylogueAudioStreamEngine.resolveStreamUrl(currentPlayingSong.videoId).then(url => {
+                    if (url && !userExplicitlyPaused && isPlayerPlaying && localAudioElement) {
+                      currentPlayingSong.audioStreamUrl = url;
+                      if (localAudioElement.src !== url) {
+                        localAudioElement.src = url;
+                        localAudioElement.currentTime = playerElapsedSeconds;
+                      }
+                      localAudioElement.play().catch(() => {});
+                    }
+                  });
+                }
+              }
               setTimeout(() => {
                 if (!userExplicitlyPaused && ytPlayer && typeof ytPlayer.playVideo === 'function') {
                   try { ytPlayer.playVideo(); } catch (_) {}
@@ -16294,9 +16413,17 @@ try {
   Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
   Object.defineProperty(document, 'webkitVisibilityState', { get: () => 'visible', configurable: true });
   const blockHidden = (e) => {
-    if (typeof isPlayerPlaying !== 'undefined' && isPlayerPlaying) {
-      e.stopImmediatePropagation();
-      VinylogueBgAudioSession.start();
+    if (typeof isPlayerPlaying !== 'undefined' && isPlayerPlaying && !userExplicitlyPaused) {
+      try { e.stopImmediatePropagation(); } catch (_) {}
+      VinylogueBgAudioSession.start(currentPlayingSong);
+      if (currentPlayingSong && currentPlayingSong.audioStreamUrl && localAudioElement) {
+        if (localAudioElement.src !== currentPlayingSong.audioStreamUrl || localAudioElement.paused) {
+          const curTime = (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') ? ytPlayer.getCurrentTime() : playerElapsedSeconds;
+          localAudioElement.src = currentPlayingSong.audioStreamUrl;
+          localAudioElement.currentTime = curTime;
+          localAudioElement.play().catch(() => {});
+        }
+      }
     }
   };
   window.addEventListener('visibilitychange', blockHidden, true);
@@ -16381,27 +16508,33 @@ function playSongInBottomPlayer(song, autoplay = true) {
     likeBtn.classList.toggle('active-like', isLiked);
   }
 
-  // Handle audio playback: native HTML5 Audio (for local file uploads) vs Full Instant YouTube Stream
+  // Handle audio playback: native HTML5 Audio vs Full Instant YouTube Stream
+  ensureLocalAudio();
+
+  // If already in offline downloaded vault, prioritize flawless zero-latency local playback!
+  if (typeof VinylogueOfflineAudio !== 'undefined' && !song.isLocal) {
+    const key = VinylogueOfflineAudio.getTrackKey(song);
+    VinylogueOfflineAudio.getTrack(key).then(offlineTrack => {
+      if (offlineTrack && offlineTrack.audioBlob && currentPlayingSong && (currentPlayingSong.videoId === song.videoId || currentPlayingSong.id === song.id)) {
+        console.log('[Vinylogue] Playing offline downloaded song:', song.title);
+        song.isLocal = true;
+        song.localUrl = URL.createObjectURL(offlineTrack.audioBlob);
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
+          try { ytPlayer.pauseVideo(); } catch (_) {}
+        }
+        localAudioElement.src = song.localUrl;
+        localAudioElement.playbackRate = currentSpeed;
+        if (autoplay) {
+          localAudioElement.play().catch(() => {});
+        }
+        if (iframe) iframe.src = '';
+      }
+    }).catch(() => {});
+  }
+
   if (song.isLocal && song.localUrl) {
     if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
       try { ytPlayer.pauseVideo(); } catch (_) {}
-    }
-    if (!localAudioElement) {
-      localAudioElement = new Audio();
-      localAudioElement.addEventListener('ended', playNextTrack);
-      localAudioElement.addEventListener('timeupdate', () => {
-        if (currentPlayingSong?.isLocal) {
-          playerElapsedSeconds = Math.round(localAudioElement.currentTime);
-          updateScrubberDisplay();
-          updateLyricsHighlight(playerElapsedSeconds);
-        }
-      });
-      localAudioElement.addEventListener('loadedmetadata', () => {
-        if (localAudioElement.duration) {
-          playerDurationSeconds = Math.round(localAudioElement.duration);
-          if (totalDur) totalDur.innerText = formatSecondsToTime(playerDurationSeconds);
-        }
-      });
     }
     localAudioElement.src = song.localUrl;
     localAudioElement.playbackRate = currentSpeed;
@@ -16410,9 +16543,13 @@ function playSongInBottomPlayer(song, autoplay = true) {
     }
     if (iframe) iframe.src = '';
   } else {
-    // Full-Length YouTube Audio/Video Stream with INSTANT loadVideoById (<200ms)
-    if (localAudioElement) {
-      localAudioElement.pause();
+    // Online stream: start instant playback via ytPlayer, AND pre-resolve direct audio stream for uninterrupted background audio
+    if (song.videoId) {
+      VinylogueAudioStreamEngine.resolveStreamUrl(song.videoId).then(streamUrl => {
+        if (streamUrl && currentPlayingSong && currentPlayingSong.videoId === song.videoId) {
+          currentPlayingSong.audioStreamUrl = streamUrl;
+        }
+      });
     }
     const dock = document.getElementById('player-stream-dock');
     if (dock) {
@@ -16623,10 +16760,11 @@ function togglePlayerPlay() {
     else tonearm.classList.remove('playing');
   }
 
-  if (currentPlayingSong?.isLocal && localAudioElement) {
-    if (isPlayerPlaying) localAudioElement.play();
+  if (localAudioElement && localAudioElement.src) {
+    if (isPlayerPlaying) localAudioElement.play().catch(() => {});
     else localAudioElement.pause();
-  } else if (ytPlayer && ytPlayerReady && typeof ytPlayer.playVideo === 'function') {
+  }
+  if (ytPlayer && ytPlayerReady && typeof ytPlayer.playVideo === 'function') {
     try {
       if (isPlayerPlaying) ytPlayer.playVideo();
       else ytPlayer.pauseVideo();

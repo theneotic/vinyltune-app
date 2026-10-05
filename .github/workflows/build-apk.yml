@@ -63,7 +63,7 @@ jobs:
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.6-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.7-release.apk
           fi
           ls -la build-output/
 
@@ -78,26 +78,26 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.6
-          name: "Vinylogue v2.1.6 (Android Release)"
+          tag_name: v2.1.7
+          name: "Vinylogue v2.1.7 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.6
+            ## Vinylogue for Android — v2.1.7
 
-            Luxury 8-theme background suite, animated mechanical tonearm, acoustic song radar, playlist importer, and 5-band sound studio.
+            Full background audio playback engine, 4 system permissions (Microphone, Music/Audio, Nearby devices, Notifications), MediaSession background controls, and offline song downloads vault.
 
             ### Downloads
-            - **[Vinylogue-v2.1.6-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.6/Vinylogue-v2.1.6-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.6/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.7-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.7/Vinylogue-v2.1.7-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.7/vinylogue-release.apk)** (Standard release link)
 
-            ### Key Enhancements in v2.1.6:
-            - **Acoustic Song Radar (Music Recognition)**: Real-time frequency analyzer with radar sonar display that identifies songs playing in your environment.
-            - **8 Luxury Player Background Styles**: Dynamic Ambient Glow, Frosted Glass Blur, Liquid Gradient Mesh, AMOLED Obsidian, Vinyl Crate Studio, Glacial Aurora Nord, Crimson Velvet Lounge, and Warm Analog Tube Amp.
-            - **Mechanical Vinyl Tonearm**: Authentic tonearm assembly with brushed gold headshell and red stylus indicator that pivots onto the 33-RPM record during playback.
-            - **Hi-Fi Sound Studio & 5-Band Equalizer**: Sliders for 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz plus presets (Nightcore, Slowed+Reverb, Vinyl Warmth, Spatial 3D).
-            - **Analog Vinyl Crackle Simulator**: Authentic low-noise vinyl warmth and needle flutter generator.
-            - **Crate Dig Playlist Importer**: 1-click import of Spotify playlists/albums and text tracklists into native Vinylogue playlists.
-            - **Listening Archive & Vibe DNA**: Real-time statistics modal showing total listening hours, tracks scrobbled, top artists, and vibe radar.
-            - **Permanent Keystore Signature**: Guaranteed seamless in-place APK updates without signature mismatch.
+            ### Key Enhancements in v2.1.7:
+            - **Seamless Background Audio Playback**: Music continues playing uninterrupted when pressing the Android Home button, navigating to home/any page, switching apps, or turning off the screen.
+            - **4 System Permission Groups**: Integrated Microphone (`RECORD_AUDIO`), Music and audio (`READ_MEDIA_AUDIO`), Nearby devices (`BLUETOOTH_CONNECT`), and Notifications (`POST_NOTIFICATIONS`) with auto runtime prompts.
+            - **MediaSessionCompat & Lockscreen Controls**: Full playback state synchronization (`STATE_PLAYING`), album art, track metadata, and hardware/headphone button control.
+            - **Audio Focus Arbitration Fix**: Removed competing silent audio track conflicts so WebView HTML5 media retains pristine, uninterrupted audio output.
+            - **Direct Audio Stream Recovery**: Native background audio stream fallback prevents YouTube embed autopausing when minimized.
+            - **In-App Song Download Engine**: Download songs in high-fidelity Opus or MP3 directly to the offline vault with dedicated Downloaded Songs view.
+            - **Multi-Select & Batch Actions**: Long-press multi-selection with floating batch download and playlist addition.
+            - **Vertical Context Menus**: Three-dots action sheet for Play Next, Add to Queue, Download, and Add to Playlist.
           files: build-output/*.apk
           draft: false
           prerelease: false

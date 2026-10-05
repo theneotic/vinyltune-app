@@ -13,14 +13,12 @@ import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioTrack;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.media.app.NotificationCompat.MediaStyle;
+import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -39,8 +37,6 @@ public class BackgroundAudioService extends Service {
 
     private MediaSessionCompat mediaSession;
     private PowerManager.WakeLock wakeLock;
-    private AudioManager audioManager;
-    private AudioTrack silentAudioTrack;
     private String currentTitle = "Vinylogue Music";
     private String currentArtist = "Playing";
     private String currentArtwork = "";
@@ -52,8 +48,34 @@ public class BackgroundAudioService extends Service {
         super.onCreate();
         createNotificationChannel();
 
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         mediaSession = new MediaSessionCompat(this, "VinylogueSession");
+        mediaSession.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        mediaSession.setCallback(new MediaSessionCompat.Callback() {
+            @Override
+            public void onPlay() {
+                BackgroundAudioPlugin.dispatchMediaAction("togglePlay");
+            }
+
+            @Override
+            public void onPause() {
+                BackgroundAudioPlugin.dispatchMediaAction("togglePlay");
+            }
+
+            @Override
+            public void onSkipToNext() {
+                BackgroundAudioPlugin.dispatchMediaAction("next");
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                BackgroundAudioPlugin.dispatchMediaAction("prev");
+            }
+
+            @Override
+            public void onStop() {
+                stopPlaybackService();
+            }
+        });
         mediaSession.setActive(true);
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -120,12 +142,11 @@ public class BackgroundAudioService extends Service {
 
         if (isPlaying) {
             acquireWakeLock();
-            requestAudioFocus();
-            startSilentAudioTrack();
         } else {
             releaseWakeLock();
-            stopSilentAudioTrack();
         }
+
+        updateMediaSessionState();
 
         Notification notification = buildNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -135,6 +156,32 @@ public class BackgroundAudioService extends Service {
         }
 
         return START_STICKY;
+    }
+
+    private void updateMediaSessionState() {
+        if (mediaSession == null) return;
+        long actions = PlaybackStateCompat.ACTION_PLAY
+                | PlaybackStateCompat.ACTION_PAUSE
+                | PlaybackStateCompat.ACTION_PLAY_PAUSE
+                | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                | PlaybackStateCompat.ACTION_STOP;
+
+        int state = isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+        PlaybackStateCompat playbackState = new PlaybackStateCompat.Builder()
+                .setActions(actions)
+                .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+                .build();
+        mediaSession.setPlaybackState(playbackState);
+
+        MediaMetadataCompat.Builder metaBuilder = new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle != null ? currentTitle : "Vinylogue")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, currentArtist != null ? currentArtist : "Playing")
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Vinylogue");
+        if (cachedArtwork != null) {
+            metaBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, cachedArtwork);
+        }
+        mediaSession.setMetadata(metaBuilder.build());
     }
 
     private void loadArtworkAsync(final String urlStr) {
@@ -149,6 +196,7 @@ public class BackgroundAudioService extends Service {
                 Bitmap bmp = BitmapFactory.decodeStream(input);
                 if (bmp != null) {
                     cachedArtwork = bmp;
+                    updateMediaSessionState();
                     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                     if (nm != null) {
                         nm.notify(NOTIFICATION_ID, buildNotification());
@@ -210,61 +258,6 @@ public class BackgroundAudioService extends Service {
         return builder.build();
     }
 
-    private void requestAudioFocus() {
-        if (audioManager != null) {
-            try {
-                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-            } catch (Exception ignored) {}
-        }
-    }
-
-    private void abandonAudioFocus() {
-        if (audioManager != null) {
-            try {
-                audioManager.abandonAudioFocus(null);
-            } catch (Exception ignored) {}
-        }
-    }
-
-    private void startSilentAudioTrack() {
-        if (silentAudioTrack != null) return;
-        new Thread(() -> {
-            try {
-                int sampleRate = 44100;
-                int minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int bufSize = Math.max(minBuf, sampleRate);
-                byte[] silence = new byte[bufSize]; // 1 second of silence
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    AudioAttributes attrs = new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build();
-                    AudioFormat format = new AudioFormat.Builder()
-                            .setSampleRate(sampleRate)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build();
-                    silentAudioTrack = new AudioTrack(attrs, format, silence.length, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
-                } else {
-                    silentAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, silence.length, AudioTrack.MODE_STATIC);
-                }
-                silentAudioTrack.write(silence, 0, silence.length);
-                silentAudioTrack.setLoopPoints(0, silence.length / 2, -1);
-                silentAudioTrack.play();
-            } catch (Exception ignored) {}
-        }).start();
-    }
-
-    private void stopSilentAudioTrack() {
-        if (silentAudioTrack != null) {
-            try {
-                silentAudioTrack.stop();
-                silentAudioTrack.release();
-            } catch (Exception ignored) {}
-            silentAudioTrack = null;
-        }
-    }
-
     private void acquireWakeLock() {
         if (wakeLock != null && !wakeLock.isHeld()) {
             wakeLock.acquire(12 * 60 * 60 * 1000L); // 12 hours max
@@ -279,8 +272,9 @@ public class BackgroundAudioService extends Service {
 
     private void stopPlaybackService() {
         releaseWakeLock();
-        stopSilentAudioTrack();
-        abandonAudioFocus();
+        if (mediaSession != null) {
+            mediaSession.setActive(false);
+        }
         stopForeground(true);
         stopSelf();
     }
@@ -288,9 +282,8 @@ public class BackgroundAudioService extends Service {
     @Override
     public void onDestroy() {
         releaseWakeLock();
-        stopSilentAudioTrack();
-        abandonAudioFocus();
         if (mediaSession != null) {
+            mediaSession.setActive(false);
             mediaSession.release();
         }
         super.onDestroy();
