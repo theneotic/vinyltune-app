@@ -2231,16 +2231,16 @@
         }
 
         .player-stream-dock.dock-closed {
-            opacity: 0 !important;
-            pointer-events: none !important;
-            transform: scale(0.001) translateY(2000px) !important;
             position: fixed !important;
-            bottom: -9999px !important;
-            right: -9999px !important;
-            width: 1px !important;
-            height: 1px !important;
-            z-index: -100 !important;
-            visibility: hidden !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 260px !important;
+            height: 150px !important;
+            opacity: 0.008 !important;
+            pointer-events: none !important;
+            z-index: -9999 !important;
+            visibility: visible !important;
+            transform: none !important;
         }
 
         .player-thumb-wrap {
@@ -4797,17 +4797,7 @@
                     <button class="yt-pill" onclick="setSearchFilter('library', this)">Library</button>
                 </div>
 
-                <!-- Quick Suggestion Tag Chips -->
-                <div style="margin-bottom: 24px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <span style="font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase;">Trending Searches:</span>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('Seedhe Maut')">Seedhe Maut</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('Talha Anjum')">Talha Anjum</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('KR$NA')">KR$NA</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('Desi Hip-Hop')">Desi Hip-Hop</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('Melodic Rap')">Melodic Rap</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('The Weeknd')">The Weeknd</button>
-                    <button class="badge" style="cursor: pointer; background: rgba(237,85,100,0.12); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.25); padding: 4px 10px; border-radius: 99px;" onclick="applySearchTag('Travis Scott')">Travis Scott</button>
-                </div>
+<!-- Trending Searches Removed per user request -->
 
                 <!-- Search Results Grid -->
                 <div class="yt-grid" id="search-screen-results">
@@ -11946,50 +11936,245 @@ function renderHabits(stats) {
   document.getElementById('discovery-chart-svg').innerHTML = dSvg;
 }
 
+// Curated discovery candidate pool across all vibe presets
+const DISCOVERY_VIBE_POOL = {
+  'late-night': [
+    { title: "Pink + White", artist: "Frank Ocean", videoId: "uzS3WG6__G4", explanation: "Intimate soul chords and warm late-night acoustic cadence", vector: { energy: 0.35, tempo: 0.40, darkness: 0.50, lyrical: 0.70, melodic: 0.85, electronic: 0.30, intimacy: 0.90, nostalgia: 0.80 } },
+    { title: "Snooze", artist: "SZA", videoId: "LDY_XReUlw8", explanation: "Smooth R&B rhythm with sultry late-night vocal resonance", vector: { energy: 0.38, tempo: 0.42, darkness: 0.55, lyrical: 0.80, melodic: 0.88, electronic: 0.35, intimacy: 0.92, nostalgia: 0.75 } },
+    { title: "Get You", artist: "Daniel Caesar", videoId: "uQFVqltOGu8", explanation: "Subtle bassline, slow burning warmth, and romantic intimacy", vector: { energy: 0.28, tempo: 0.32, darkness: 0.45, lyrical: 0.75, melodic: 0.86, electronic: 0.20, intimacy: 0.95, nostalgia: 0.70 } },
+    { title: "Jaago", artist: "Lifafa", videoId: "J3hV40_Wf6E", explanation: "Hypnotic electronic synth layers with poetic Hindi vocal presence", vector: { energy: 0.45, tempo: 0.48, darkness: 0.65, lyrical: 0.72, melodic: 0.78, electronic: 0.65, intimacy: 0.80, nostalgia: 0.70 } },
+    { title: "Memory Box", artist: "Peter Cat Recording Co.", videoId: "7Y8G2N-XzU4", explanation: "Vintage jazz-cabaret swing with nostalgic midnight atmosphere", vector: { energy: 0.42, tempo: 0.45, darkness: 0.58, lyrical: 0.68, melodic: 0.82, electronic: 0.25, intimacy: 0.85, nostalgia: 0.90 } },
+    { title: "Out of Time", artist: "The Weeknd", videoId: "2fDzCW5MDWQ", explanation: "City pop inspired synth grooves tailored for late night cruising", vector: { energy: 0.48, tempo: 0.50, darkness: 0.52, lyrical: 0.70, melodic: 0.90, electronic: 0.55, intimacy: 0.78, nostalgia: 0.85 } },
+    { title: "Bad Habit", artist: "Steve Lacy", videoId: "VF-FGy_KGvo", explanation: "Laid-back indie funk guitar licks and infectious vocal hooks", vector: { energy: 0.52, tempo: 0.55, darkness: 0.40, lyrical: 0.72, melodic: 0.88, electronic: 0.40, intimacy: 0.75, nostalgia: 0.65 } },
+    { title: "Glimpse of Us", artist: "Joji", videoId: "FvOpPeKSf_4", explanation: "Haunting acoustic piano ballad with deep emotional yearning", vector: { energy: 0.25, tempo: 0.28, darkness: 0.75, lyrical: 0.85, melodic: 0.90, electronic: 0.15, intimacy: 0.95, nostalgia: 0.90 } },
+    { title: "Dead Man Walking", artist: "Brent Faiyaz", videoId: "0m4Q_3j8-L4", explanation: "Cinematic strings layered over rolling underground R&B percussion", vector: { energy: 0.46, tempo: 0.48, darkness: 0.68, lyrical: 0.78, melodic: 0.82, electronic: 0.45, intimacy: 0.82, nostalgia: 0.72 } },
+    { title: "4AM in Karachi", artist: "Talha Anjum", videoId: "x6d3q9v7P2I", explanation: "Raw introspective Urdu poetry over nocturnal jazz-hop piano loops", vector: { energy: 0.35, tempo: 0.40, darkness: 0.70, lyrical: 0.95, melodic: 0.75, electronic: 0.30, intimacy: 0.90, nostalgia: 0.80 } }
+  ],
+  'deep-focus': [
+    { title: "Awake", artist: "Tycho", videoId: "z49hmBKn9Cg", explanation: "Pristine ambient electronics with continuous rhythmic focus", vector: { energy: 0.42, tempo: 0.52, darkness: 0.30, lyrical: 0.05, melodic: 0.72, electronic: 0.75, intimacy: 0.55, nostalgia: 0.50 } },
+    { title: "Kerala", artist: "Bonobo", videoId: "S0Q4gqBUs7A", explanation: "Organic sample loops with hypnotic micro-rhythms ideal for deep work", vector: { energy: 0.58, tempo: 0.65, darkness: 0.35, lyrical: 0.08, melodic: 0.70, electronic: 0.78, intimacy: 0.50, nostalgia: 0.45 } },
+    { title: "Says", artist: "Nils Frahm", videoId: "dIwwjy4slI8", explanation: "Gradual analog synthesizer crescendo engineered for concentrated immersion", vector: { energy: 0.45, tempo: 0.48, darkness: 0.40, lyrical: 0.02, melodic: 0.80, electronic: 0.70, intimacy: 0.65, nostalgia: 0.60 } },
+    { title: "On the Nature of Daylight", artist: "Max Richter", videoId: "rVN1B-tUYA8", explanation: "Transcendent classical string movements with zero cognitive distraction", vector: { energy: 0.30, tempo: 0.35, darkness: 0.55, lyrical: 0.00, melodic: 0.88, electronic: 0.10, intimacy: 0.85, nostalgia: 0.85 } },
+    { title: "Blurred", artist: "Kiasmos", videoId: "L1W1gH49-8c", explanation: "Minimalist Nordic techno combining neo-classical piano and steady pulse", vector: { energy: 0.50, tempo: 0.58, darkness: 0.35, lyrical: 0.02, melodic: 0.75, electronic: 0.82, intimacy: 0.50, nostalgia: 0.45 } },
+    { title: "Near Light", artist: "Ólafur Arnalds", videoId: "0kYc55bX6FI", explanation: "Gentle acoustic strings interwoven with subtle ambient pulses", vector: { energy: 0.35, tempo: 0.40, darkness: 0.38, lyrical: 0.02, melodic: 0.82, electronic: 0.45, intimacy: 0.75, nostalgia: 0.65 } },
+    { title: "Baby", artist: "Four Tet", videoId: "1o63XmZ9-u0", explanation: "Subtle vocal chops woven into pristine, uplifting textural electronics", vector: { energy: 0.55, tempo: 0.62, darkness: 0.28, lyrical: 0.15, melodic: 0.76, electronic: 0.85, intimacy: 0.45, nostalgia: 0.40 } }
+  ],
+  'high-energy': [
+    { title: "FE!N", artist: "Travis Scott", videoId: "B9synWjqBn8", explanation: "Relentless synth arpeggios, booming 808s, and hyper-kinetic mosh energy", vector: { energy: 0.95, tempo: 0.88, darkness: 0.65, lyrical: 0.60, melodic: 0.50, electronic: 0.85, intimacy: 0.15, nostalgia: 0.20 } },
+    { title: "HUMBLE.", artist: "Kendrick Lamar", videoId: "tvTRZJ-4EyI", explanation: "Iconic hard-hitting piano stabs and razor-sharp commanding delivery", vector: { energy: 0.92, tempo: 0.84, darkness: 0.50, lyrical: 0.90, melodic: 0.55, electronic: 0.70, intimacy: 0.25, nostalgia: 0.40 } },
+    { title: "Walkin", artist: "Denzel Curry", videoId: "3h0_b4e9u2E", explanation: "Dynamic boom-bap transition into intense, thunderous trap bounce", vector: { energy: 0.90, tempo: 0.82, darkness: 0.60, lyrical: 0.92, melodic: 0.60, electronic: 0.65, intimacy: 0.30, nostalgia: 0.45 } },
+    { title: "Magnolia", artist: "Playboi Carti", videoId: "oCveByG1aVU", explanation: "Bouncy Pi'erre Bourne flute beat driving instant euphoric momentum", vector: { energy: 0.88, tempo: 0.85, darkness: 0.35, lyrical: 0.50, melodic: 0.75, electronic: 0.80, intimacy: 0.20, nostalgia: 0.40 } },
+    { title: "family ties", artist: "Baby Keem & Kendrick Lamar", videoId: "v6HBZC9pZHQ", explanation: "Explosive multi-part brass horns and athletic double-time rap verses", vector: { energy: 0.94, tempo: 0.88, darkness: 0.45, lyrical: 0.88, melodic: 0.58, electronic: 0.72, intimacy: 0.20, nostalgia: 0.30 } },
+    { title: "Mirchi", artist: "Divine", videoId: "8mZqQ0m9G_A", explanation: "High-octane Mumbai street rap anthem infused with Latin-trap rhythm", vector: { energy: 0.92, tempo: 0.86, darkness: 0.40, lyrical: 0.82, melodic: 0.68, electronic: 0.75, intimacy: 0.20, nostalgia: 0.35 } },
+    { title: "Chitta", artist: "Prabh Deep", videoId: "r7oX2bJ8z2E", explanation: "Blistering Delhi underground Punjabi hip-hop with relentless basslines", vector: { energy: 0.91, tempo: 0.85, darkness: 0.70, lyrical: 0.90, melodic: 0.50, electronic: 0.78, intimacy: 0.25, nostalgia: 0.35 } }
+  ],
+  'melancholy': [
+    { title: "Gumaan", artist: "Young Stunners", videoId: "3Yh_0L6k9vY", explanation: "Heartfelt Urdu poetic verses on heartbreak, grief, and distant memory", vector: { energy: 0.35, tempo: 0.38, darkness: 0.82, lyrical: 0.95, melodic: 0.82, electronic: 0.25, intimacy: 0.90, nostalgia: 0.90 } },
+    { title: "Anaadi", artist: "Seedhe Maut", videoId: "7bX3v8L0mK1", explanation: "Vulnerable, acoustic-driven reflections from Delhi's finest lyricists", vector: { energy: 0.38, tempo: 0.35, darkness: 0.75, lyrical: 0.94, melodic: 0.80, electronic: 0.20, intimacy: 0.92, nostalgia: 0.88 } },
+    { title: "Husn", artist: "Anuv Jain", videoId: "gQlMMD8auMs", explanation: "Intimate acoustic guitar storytelling exploring unrequited love and longing", vector: { energy: 0.25, tempo: 0.28, darkness: 0.65, lyrical: 0.90, melodic: 0.92, electronic: 0.10, intimacy: 0.96, nostalgia: 0.92 } },
+    { title: "cold/mess", artist: "Prateek Kuhad", videoId: "Il7Nv242600", explanation: "Tender acoustic indie ballad resonating with fragile nostalgia", vector: { energy: 0.28, tempo: 0.30, darkness: 0.60, lyrical: 0.86, melodic: 0.88, electronic: 0.12, intimacy: 0.94, nostalgia: 0.88 } },
+    { title: "Good News", artist: "Mac Miller", videoId: "aIHF789454U", explanation: "Gentle plucked guitar notes and poignant, bittersweet reflections", vector: { energy: 0.32, tempo: 0.34, darkness: 0.70, lyrical: 0.88, melodic: 0.84, electronic: 0.25, intimacy: 0.92, nostalgia: 0.85 } },
+    { title: "Self Control", artist: "Frank Ocean", videoId: "BME88lS6aVY", explanation: "Raw acoustic guitars climaxing into choral harmony of nostalgic regret", vector: { energy: 0.30, tempo: 0.32, darkness: 0.78, lyrical: 0.88, melodic: 0.90, electronic: 0.15, intimacy: 0.95, nostalgia: 0.95 } }
+  ],
+  'sunshine-groove': [
+    { title: "September", artist: "Earth, Wind & Fire", videoId: "Gs069dndIYk", explanation: "Timeless buoyant disco brass and infectious funk positivity", vector: { energy: 0.88, tempo: 0.78, darkness: 0.15, lyrical: 0.60, melodic: 0.95, electronic: 0.35, intimacy: 0.30, nostalgia: 0.90 } },
+    { title: "24K Magic", artist: "Bruno Mars", videoId: "UqyT8IEBkvY", explanation: "Golden-era 80s funk synths with swaggering feel-good party bounce", vector: { energy: 0.90, tempo: 0.80, darkness: 0.12, lyrical: 0.65, melodic: 0.92, electronic: 0.65, intimacy: 0.25, nostalgia: 0.75 } },
+    { title: "Feels Like Summer", artist: "Childish Gambino", videoId: "F1B9Fk_SgI0", explanation: "Breezy psychedelic soul chords and shimmering summer atmosphere", vector: { energy: 0.50, tempo: 0.52, darkness: 0.20, lyrical: 0.70, melodic: 0.90, electronic: 0.40, intimacy: 0.65, nostalgia: 0.70 } },
+    { title: "10%", artist: "Kaytranada & Kali Uchis", videoId: "1JgE1R5Lw1I", explanation: "Punchy Afrobeats-infused house bassline guaranteed to lift any mood", vector: { energy: 0.78, tempo: 0.72, darkness: 0.18, lyrical: 0.62, melodic: 0.85, electronic: 0.75, intimacy: 0.40, nostalgia: 0.50 } },
+    { title: "Leave The Door Open", artist: "Silk Sonic", videoId: "adLGHcj_300", explanation: "Silky 70s Motown romance with lush harmonies and euphoric glow", vector: { energy: 0.60, tempo: 0.55, darkness: 0.15, lyrical: 0.75, melodic: 0.96, electronic: 0.20, intimacy: 0.80, nostalgia: 0.85 } }
+  ]
+};
+
+// Strict Normalization to verify against existing playlists and database
+function normalizeForDeduplication(title, artist) {
+  const clean = (s) => (s || '').toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/\[.*?\]/g, '')
+    .replace(/\b(feat|ft|featuring|prod|by)\b.*$/i, '')
+    .replace(/[^a-z0-9]/g, '')
+    .trim();
+  const cTitle = clean(title);
+  const cArtist = clean(artist);
+  return { key: `${cTitle}:::${cArtist}`, titleKey: cTitle };
+}
+
 function renderDiscover(stats, model, songVectors) {
-  let recs = [];
-  if (model && songVectors) {
-    const target = PRESET_VIBES[currentPreset] ? PRESET_VIBES[currentPreset].vector : PRESET_VIBES['late-night'].vector;
-    recs = recommend({
-      targetVector: target,
-      model,
-      stats,
-      songVectors,
-      limit: 10,
-      diversityFactor: currentNovelty
+  // 1. Build comprehensive lookup sets of ALL existing songs in playlists and database
+  const existingTrackKeys = new Set();
+  const existingTitleKeys = new Set();
+
+  // (a) From all user playlists in local storage / IndexedDB
+  try {
+    const userPlaylists = (typeof VinylogueStorage !== 'undefined' && VinylogueStorage.getUserPlaylists)
+      ? VinylogueStorage.getUserPlaylists() : [];
+    userPlaylists.forEach(pl => {
+      (pl.songs || []).forEach(s => {
+        const { key, titleKey } = normalizeForDeduplication(s.title, s.artist);
+        if (key) existingTrackKeys.add(key);
+        if (titleKey && titleKey.length > 4) existingTitleKeys.add(titleKey);
+      });
     });
-  } else {
-    // Demo fallback recommendations
-    recs = [
-      { title: "Nanchaku (feat. MC Stan)", artist: "Seedhe Maut", explanation: "Shares melodic-rap + Hindi + late-night energy profile of your top 5 tracks", seed: "Seedhe Maut - BAAZEY" },
-      { title: "10:36", artist: "BEAM", explanation: "Shares electronic-hip-hop crossover rhythm and intimate late-night vocal profile", seed: "Kendrick Lamar - Not Like Us" },
-      { title: "Afsanay", artist: "Talha Anjum", explanation: "Sits in the exact reflective Desi Hip-Hop underground frequency of your most played tracks", seed: "Talha Anjum - No Cap" },
-      { title: "Gumaan", artist: "Young Stunners", explanation: "High lyrical resonance and nostalgic acoustic-melodic vibe alignment", seed: "Seedhe Maut - Gandi Aulaad" }
-    ];
+  } catch (_) {}
+
+  // (b) From all liked songs
+  try {
+    const liked = (typeof VinylogueStorage !== 'undefined' && VinylogueStorage.getLikedSongs)
+      ? VinylogueStorage.getLikedSongs() : [];
+    liked.forEach(s => {
+      const { key, titleKey } = normalizeForDeduplication(s.title, s.artist);
+      if (key) existingTrackKeys.add(key);
+      if (titleKey && titleKey.length > 4) existingTitleKeys.add(titleKey);
+    });
+  } catch (_) {}
+
+  // (c) From user library
+  try {
+    const lib = (typeof VinylogueStorage !== 'undefined' && VinylogueStorage.getLibrary)
+      ? VinylogueStorage.getLibrary() : [];
+    lib.forEach(s => {
+      const { key, titleKey } = normalizeForDeduplication(s.title, s.artist);
+      if (key) existingTrackKeys.add(key);
+      if (titleKey && titleKey.length > 4) existingTitleKeys.add(titleKey);
+    });
+  } catch (_) {}
+
+  // (d) From active database model and stats (all 32k imported tracks)
+  try {
+    if (model && model.songs) {
+      const sList = model.songs instanceof Map ? model.songs.values() : (Array.isArray(model.songs) ? model.songs : []);
+      for (const s of sList) {
+        const artName = s.artist || (model.artists && (model.artists.get ? model.artists.get(s.artistId)?.name : '')) || '';
+        const { key, titleKey } = normalizeForDeduplication(s.title, artName);
+        if (key) existingTrackKeys.add(key);
+        if (titleKey && titleKey.length > 4) existingTitleKeys.add(titleKey);
+      }
+    }
+    if (stats && stats.songs) {
+      for (const s of stats.songs) {
+        const { key, titleKey } = normalizeForDeduplication(s.title, s.artist);
+        if (key) existingTrackKeys.add(key);
+        if (titleKey && titleKey.length > 4) existingTitleKeys.add(titleKey);
+      }
+    }
+  } catch (_) {}
+
+  // 2. Gather candidates from discovery pool and catalogs
+  const activePresetKey = currentPreset || 'late-night';
+  const targetVector = (PRESET_VIBES[activePresetKey] ? PRESET_VIBES[activePresetKey].vector : PRESET_VIBES['late-night'].vector);
+
+  const poolCandidates = [
+    ...(DISCOVERY_VIBE_POOL[activePresetKey] || []),
+    ...(typeof YOUTUBE_DISCOVERY_CATALOG !== 'undefined' ? YOUTUBE_DISCOVERY_CATALOG : []),
+    ...(typeof YOUTUBE_TRENDING_SONGS !== 'undefined' ? YOUTUBE_TRENDING_SONGS : [])
+  ];
+
+  const filteredRecs = [];
+  const seenInBatch = new Set();
+
+  for (const cand of poolCandidates) {
+    if (!cand || !cand.title) continue;
+    const { key, titleKey } = normalizeForDeduplication(cand.title, cand.artist);
+
+    // CRITICAL: Filter out any song already in playlists, liked tracks, or database!
+    if (existingTrackKeys.has(key)) continue;
+    if (titleKey && titleKey.length > 4 && existingTitleKeys.has(titleKey)) continue;
+    if (seenInBatch.has(key)) continue;
+    seenInBatch.add(key);
+
+    // Compute vibe alignment score
+    const sim = cand.vector ? cosine(targetVector, cand.vector) : 0.91;
+    filteredRecs.push({
+      ...cand,
+      sim: Math.max(0.85, Math.min(0.98, sim)),
+      score: sim
+    });
+  }
+
+  // Sort by highest vibe alignment score
+  filteredRecs.sort((a, b) => b.score - a.score);
+  const finalRecs = filteredRecs.slice(0, 10);
+
+  // 3. Render recommendations with "New Discovery" badge and Play buttons
+  const listEl = document.getElementById('recommendations-list');
+  if (!listEl) return;
+
+  if (!finalRecs.length) {
+    listEl.innerHTML = `
+      <div style="text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13.5px;">
+        ✨ You have already explored all curated tracks for this vibe! Switch presets above to explore more fresh sounds.
+      </div>`;
+    return;
   }
 
   let rHtml = '';
-  recs.forEach(r => {
+  finalRecs.forEach(r => {
     const searchTitle = encodeURIComponent((r.artist ? r.artist + ' - ' : '') + r.title);
+    const alignmentPct = Math.round((r.sim || 0.91) * 100);
+    const escapedTitle = (r.title || '').replace(/"/g, '&quot;');
+    const escapedArtist = (r.artist || '').replace(/"/g, '&quot;');
+    const videoId = r.videoId || '';
+    const artwork = r.artwork || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '');
+
     rHtml += `
-      <div style="border-bottom: 1px solid var(--border); padding: 16px 0;">
-        <div class="flex justify-between items-center" style="margin-bottom: 6px;">
-          <div style="font-weight: 600; font-size: 16px;">${r.title}</div>
-          <span class="badge ai">Suggested, Unverified</span>
+      <div style="border-bottom: 1px solid var(--border); padding: 18px 0;">
+        <div class="flex justify-between items-center" style="margin-bottom: 6px; gap: 10px;">
+          <div>
+            <div style="font-weight: 700; font-size: 16px; color: var(--ink); line-height: 1.3;">${escapedTitle}</div>
+            <div style="font-size: 13.5px; color: var(--muted); font-weight: 500; margin-top: 2px;">${escapedArtist}</div>
+          </div>
+          <span class="badge" style="background: rgba(237,85,100,0.14); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.28); font-weight: 700; white-space: nowrap; padding: 4px 10px; font-size: 11px;">✨ New Discovery</span>
         </div>
-        <p style="font-size: 14px; color: var(--muted); margin-bottom: 8px;">${r.explanation}</p>
-        <div class="flex justify-between items-center" style="flex-wrap: wrap; gap: 8px;">
-          <div style="font-size: 12px; color: var(--accent);">Because: ${r.seed || 'Matches your current vibe profile'}</div>
-          <div class="flex gap-2">
-            <a class="btn secondary small" target="_blank" href="https://music.youtube.com/search?q=${searchTitle}">YouTube Music ↗</a>
-            <a class="btn secondary small" target="_blank" href="https://open.spotify.com/search/${searchTitle}">Spotify ↗</a>
-            <a class="btn secondary small" target="_blank" href="https://music.apple.com/search?term=${searchTitle}">Apple ↗</a>
+        <p style="font-size: 13.5px; color: var(--muted); margin-bottom: 8px;">${r.explanation || 'Matches your current vibe profile'}</p>
+        <div class="flex justify-between items-center" style="flex-wrap: wrap; gap: 10px;">
+          <div style="font-size: 12px; color: var(--signal); font-weight: 700;">⚡ Vibe alignment ${alignmentPct}%</div>
+          <div class="flex gap-2" style="flex-wrap: wrap; align-items: center;">
+            <button class="btn primary small" onclick="playDiscoveredTrack('${encodeURIComponent(r.title)}', '${encodeURIComponent(r.artist)}', '${videoId}', '${encodeURIComponent(artwork)}')" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer; padding: 4px 12px;">▶ Play</button>
+            <button class="btn secondary small" onclick="addDiscoveredToPlaylist('${encodeURIComponent(r.title)}', '${encodeURIComponent(r.artist)}', '${videoId}', '${encodeURIComponent(artwork)}')" style="display:inline-flex; align-items:center; gap:5px; font-weight:600; cursor:pointer; padding: 4px 10px;">+ Playlist</button>
+            <a class="btn secondary small" target="_blank" href="https://music.youtube.com/search?q=${searchTitle}" style="padding: 4px 8px; font-size: 11px;">YouTube Music ↗</a>
+            <a class="btn secondary small" target="_blank" href="https://open.spotify.com/search/${searchTitle}" style="padding: 4px 8px; font-size: 11px;">Spotify ↗</a>
+            <a class="btn secondary small" target="_blank" href="https://music.apple.com/search?term=${searchTitle}" style="padding: 4px 8px; font-size: 11px;">Apple ↗</a>
           </div>
         </div>
       </div>`;
   });
-  document.getElementById('recommendations-list').innerHTML = rHtml;
+
+  listEl.innerHTML = rHtml;
 }
+
+function playDiscoveredTrack(encTitle, encArtist, videoId, encArtwork) {
+  const title = decodeURIComponent(encTitle);
+  const artist = decodeURIComponent(encArtist);
+  const artwork = decodeURIComponent(encArtwork);
+  if (typeof playSongInBottomPlayer === 'function') {
+    playSongInBottomPlayer({
+      id: 'disc_' + (videoId || Date.now()),
+      title: title,
+      artist: artist,
+      videoId: videoId || undefined,
+      artwork: artwork || undefined
+    });
+  }
+}
+window.playDiscoveredTrack = playDiscoveredTrack;
+
+function addDiscoveredToPlaylist(encTitle, encArtist, videoId, encArtwork) {
+  const title = decodeURIComponent(encTitle);
+  const artist = decodeURIComponent(encArtist);
+  const artwork = decodeURIComponent(encArtwork);
+  if (typeof openAddToPlaylistModal === 'function') {
+    openAddToPlaylistModal({
+      id: 'disc_' + (videoId || Date.now()),
+      title: title,
+      artist: artist,
+      videoId: videoId || undefined,
+      artwork: artwork || undefined
+    });
+  } else {
+    showToast('Saved to discovery rotation: ' + title);
+  }
+}
+window.addDiscoveredToPlaylist = addDiscoveredToPlaylist;
+
 
 function renderLibrary(stats) {
   const q = stats.quality || {};
@@ -15392,6 +15577,7 @@ const VinylogueBgAudioSession = (function () {
 let ytPlayer = null;
 let ytPlayerReady = false;
 let ytPendingVideoId = null;
+let userExplicitlyPaused = false;
 
 function ensureYouTubeIframeApi() {
   if (typeof YT !== 'undefined' && YT.Player) {
@@ -15440,15 +15626,25 @@ function initPersistentYTPlayer() {
             }
             playNextTrack();
           } else if (e.data === YT.PlayerState.PLAYING) {
+            userExplicitlyPaused = false;
             isPlayerPlaying = true;
             updatePlayPauseButtonUI(true);
             updateFullPlayPauseBtn();
             VinylogueBgAudioSession.start();
           } else if (e.data === YT.PlayerState.PAUSED) {
-            if (!document.hidden) {
+            if (userExplicitlyPaused) {
               isPlayerPlaying = false;
               updatePlayPauseButtonUI(false);
               updateFullPlayPauseBtn();
+            } else {
+              // Auto-pause guard: YouTube embed pauses when buffer/intersection is rechecked.
+              // Auto-resume immediately if the user did not click pause explicitly.
+              console.log('[Vinylogue Stream] Autopause detected, auto-resuming playback...');
+              setTimeout(() => {
+                if (!userExplicitlyPaused && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+                  try { ytPlayer.playVideo(); } catch (_) {}
+                }
+              }, 120);
             }
           }
         },
@@ -15504,6 +15700,7 @@ function playSongInBottomPlayer(song, autoplay = true) {
   if (typeof recordListenHistory === "function") recordListenHistory(song);
   currentPlayingSong = song;
   currentTrackScrobbled = false;
+  userExplicitlyPaused = false;
 
   // Add to playback queue if not present
   if (!playbackQueue.length) {
@@ -15787,6 +15984,7 @@ function startScrubberTimer() {
 function togglePlayerPlay() {
   const iframe = document.getElementById('bottom-player-iframe');
   isPlayerPlaying = !isPlayerPlaying;
+  userExplicitlyPaused = !isPlayerPlaying;
   updatePlayPauseButtonUI(isPlayerPlaying);
   updateFullPlayPauseBtn();
 
@@ -23113,6 +23311,14 @@ function addToPlaylist(playlistId, songData) {
 // We'll expose a global attach function or rely on adding it dynamically.
 window.openAddToPlaylistModal = openAddToPlaylistModal;
 window.openPlaylistDetail = openPlaylistDetail;
+
+function openSettingsModal() {
+  if (typeof switchView === 'function') {
+    switchView('settings');
+  }
+}
+window.openSettingsModal = openSettingsModal;
+
 window.closePlaylistDetail = closePlaylistDetail;
 window.savePlaylistTitle = savePlaylistTitle;
 window.deleteCurrentPlaylist = deleteCurrentPlaylist;
@@ -23720,7 +23926,7 @@ if (window.Capacitor && window.Capacitor.Plugins) {
       <span class="more-sheet-icon">📤</span>
       <span>Export</span>
     </button>
-    <button class="more-sheet-item" onclick="toggleMoreSheet(false); if (typeof openSettingsModal === 'function') openSettingsModal();">
+    <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('settings');">
       <span class="more-sheet-icon">⚙️</span>
       <span>Settings</span>
     </button>
