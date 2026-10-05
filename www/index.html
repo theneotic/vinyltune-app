@@ -4671,6 +4671,63 @@
             }
         })();
     </script>
+<style>
+        /* ── Code-Crafted UI Icons & Luxury Elements ── */
+        .ui-icon {
+            display: inline-flex;
+            vertical-align: middle;
+            align-self: center;
+            flex-shrink: 0;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .more-sheet-item .more-sheet-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(237, 85, 100, 0.08);
+            border: 1px solid rgba(237, 85, 100, 0.16);
+            color: var(--at-accent);
+            margin-right: 12px;
+        }
+        .more-sheet-item:hover .more-sheet-icon {
+            background: rgba(237, 85, 100, 0.16);
+            border-color: var(--at-accent);
+            transform: scale(1.05);
+        }
+        .empty-state-icon-circle {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            margin: 0 auto 14px auto;
+        }
+        .stream-pulse-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--signal, #2ecc71);
+            box-shadow: 0 0 8px var(--signal, #2ecc71);
+            margin-right: 6px;
+            animation: pulse-stream 1.8s infinite ease-in-out;
+        }
+        @keyframes pulse-stream {
+            0%, 100% { opacity: 0.5; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1.15); box-shadow: 0 0 12px var(--signal, #2ecc71); }
+        }
+</style>
 </head>
 
 <body>
@@ -4690,7 +4747,7 @@
                         <span class="sync-text-mobile">Local</span>
                     </div>
                     <button class="secondary small theme-btn-compact" onclick="toggleTheme()" aria-label="Toggle theme">
-                        <span id="theme-icon">🌙</span> <span class="theme-text-short">Night</span>
+                        <span id="theme-icon"><svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span> <span class="theme-text-short">Night</span>
                     </button>
                 </div>
             </div>
@@ -4715,7 +4772,7 @@
                 <nav>
                     <ul>
                         <li><a href="#home" class="active" id="nav-home" onclick="switchView('home'); return false;">01. Home &amp; Discover <span style="background: #E62117; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-left: 4px;">YT</span></a></li>
-                        <li><a href="#search" id="nav-search" onclick="switchView('search'); return false;">02. Search 🔍</a></li>
+                        <li><a href="#search" id="nav-search" onclick="switchView('search'); return false;">02. Search</a></li>
                         <li><a href="#overview" id="nav-overview" onclick="switchView('overview'); return false;">03. Overview</a></li>
                         <li><a href="#genres" id="nav-genres" onclick="switchView('genres'); return false;">02. Genres & Scenes</a></li>
                         <li><a href="#time" id="nav-time" onclick="switchView('time'); return false;">03. Time & Rhythm</a></li>
@@ -4733,7 +4790,7 @@
             <!-- Mobile Slide-down Drawer (accessible via hamburger on mobile) -->
             <div id="mobile-drawer" class="mobile-drawer">
                 <a href="#home" class="active" id="m-nav-home" onclick="switchView('home'); return false;">01. Home &amp; Discover <span class="text-muted">→</span></a>
-                <a href="#search" id="m-nav-search" onclick="switchView('search'); return false;">02. Search 🔍 <span class="text-muted">→</span></a>
+                <a href="#search" id="m-nav-search" onclick="switchView('search'); return false;">02. Search <span class="text-muted">→</span></a>
                 <a href="#overview" id="m-nav-overview" onclick="switchView('overview'); return false;">02. Overview <span class="text-muted">→</span></a>
                 <a href="#genres" id="m-nav-genres" onclick="switchView('genres'); return false;">02. Genres &amp; Scenes <span class="text-muted">→</span></a>
                 <a href="#time" id="m-nav-time" onclick="switchView('time'); return false;">03. Time &amp; Rhythm <span class="text-muted">→</span></a>
@@ -4768,7 +4825,7 @@
                 <div class="yt-header" style="margin-bottom: 20px;">
                     <div>
                         <h1 style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
-                            <span style="font-size: 28px;">🔍</span>
+                            <span style="font-size: 28px; display:inline-flex;"><svg width="32" height="32" viewBox="0 0 24 24" class="ui-icon" style="stroke:var(--at-accent);"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                             <span>Vinylogue Music Search</span>
                         </h1>
                         <p class="text-muted" style="font-size: 14px;">
@@ -4780,7 +4837,7 @@
                 <!-- Search Input Box -->
                 <div class="at-search-wrapper" style="margin-bottom: 20px;">
                     <div class="at-search-input-group" style="padding: 6px 16px; background: rgba(255, 255, 255, 0.05); border-radius: 99px;">
-                        <span class="at-search-glass-icon" style="font-size: 18px;">🔍</span>
+                        <span class="at-search-glass-icon" style="display:inline-flex; align-items:center;"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                         <input type="search" id="search-screen-input" name="search_track_query" placeholder="Search songs, artists, genres, or paste a title..." oninput="renderSearchScreenResults(this.value)" onkeydown="if(event.key==='Enter') executeMusicSearch(this.value)" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" style="font-size: 15px; padding: 10px 0;" />
                         <button class="at-search-action-btn" onclick="const el = document.getElementById('search-screen-input'); if(el){el.value=''; renderSearchScreenResults('');}" title="Clear Search">✕</button>
                         <button class="at-search-execute-btn" onclick="executeMusicSearch(document.getElementById('search-screen-input').value)">Search Online ↗</button>
@@ -4824,20 +4881,20 @@
                         </button>
                         <div class="yt-mode-switcher">
                         <button id="btn-mode-grid" class="yt-mode-btn active" onclick="setHomeSubMode('grid')">
-                            <span>🎬</span> YouTube Grid
+                            <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:5px;"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Grid
                         </button>
                         <button id="btn-mode-swipe" class="yt-mode-btn" onclick="setHomeSubMode('swipe')">
-                            <span>🃏</span> Swipe Deck
+                            <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:5px;"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> Swipe Deck
                         </button>
                         <button id="btn-mode-genres" class="yt-mode-btn" onclick="setHomeSubMode('genres')">
-                            <span>📻</span> Genre Stations
+                            <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:5px;"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg> Stations
                         </button>
                     
                         <button id="btn-mode-playlists" class="yt-mode-btn" onclick="setHomeSubMode('playlists')">
-                            <span>🎵</span> Playlists
+                            <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:5px;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> Playlists
                         </button>
-                                            <button id="btn-mode-active-playlist" class="yt-mode-btn" onclick="reopenActivePlaylistTab()" style="display:none; align-items:center; gap:6px;">
-                            <span id="tab-playlist-icon">🎧</span>
+                        <button id="btn-mode-active-playlist" class="yt-mode-btn" onclick="reopenActivePlaylistTab()" style="display:none; align-items:center; gap:6px;">
+                            <span id="tab-playlist-icon"><svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
                             <span id="tab-playlist-name" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Playlist</span>
                             <span onclick="closePlaylistDetailTab(event)" style="margin-left:4px; opacity:0.6; font-size:12px; padding:2px 4px; border-radius:50%; line-height:1;" title="Close tab">✕</span>
                         </button>
@@ -4852,7 +4909,7 @@
                 <!-- Vinylogue Global Music Search Bar -->
                 <div class="at-search-wrapper">
                     <div class="at-search-input-group">
-                        <span class="at-search-glass-icon">🔍</span>
+                        <span class="at-search-glass-icon" style="display:inline-flex; align-items:center;"><svg width="16" height="16" viewBox="0 0 24 24" class="ui-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                         <input type="search" id="at-music-search-input" name="search_music_catalog" placeholder="Search songs, artists, or vibes to play instantly..." oninput="handleMusicSearch(this.value)" onkeydown="if(event.key==='Enter')executeMusicSearch(this.value)" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" />
                         <button id="at-search-clear-btn" class="at-search-action-btn" onclick="clearMusicSearch()" style="display:none;" title="Clear search">✕</button>
                         <button class="at-search-execute-btn" onclick="executeMusicSearch(document.getElementById('at-music-search-input').value)">▶ Search &amp; Play</button>
@@ -4872,9 +4929,9 @@
                                 Tailored recommendations and shelves are calculated from your actual listening history. Connect your library by uploading a <code>.db</code> file or fetching an online playlist to unlock your custom Quick Picks, Speed Dial, and unlistened discoveries.
                             </p>
                             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button class="accent" onclick="document.getElementById('db-file-input').click()">📂 Upload .db Database</button>
-                                <button class="secondary" onclick="switchView('paste')">📋 Fetch / Paste Playlist</button>
-                                <button class="secondary" onclick="loadSampleDemo()">✨ Try Sample Demo Archive</button>
+                                <button class="accent" onclick="document.getElementById('db-file-input').click()"> Upload .db Database</button>
+                                <button class="secondary" onclick="switchView('paste')">Fetch / Paste Playlist</button>
+                                <button class="secondary" onclick="loadSampleDemo()">Try Sample Demo Archive</button>
                             </div>
                             <div id="at-gate-storage-status" style="margin-top: 12px; font-size: 12px; color: var(--signal); font-weight: 500;">
                                 ● Browser storage active: your uploaded .db or playlist will stay saved in this browser until you remove it.
@@ -4889,22 +4946,24 @@
 
                 <!-- YouTube Category Filter Pills -->
                 <div class="yt-pill-bar" id="yt-home-pills">
-                    <button class="yt-pill active" onclick="filterHomeCategory('all', this)">✨ All Discoveries</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('top-vibe', this)">🔥 Top Vibe Matches</button>
-                    <button class="yt-pill" onclick="shuffleHomeRecommendations(this)" style="font-weight:700; border-color:var(--at-accent); color:var(--at-accent);" title="Shuffle and rotate recommendations">🎲 Shuffle Mix</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('late-night', this)">🌙 Late Night Vibe</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('high-energy', this)">⚡ High Energy</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('deep-focus', this)">🎧 Deep Focus</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('melancholy', this)">🌧 Melancholy</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('bollywood', this)">🎬 Bollywood</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('punjabi', this)">🔥 Punjabi Pop</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('desi-hiphop', this)">🎤 Desi Hip-Hop</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('melodic-rap', this)">🌊 Melodic Rap</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('rnb', this)">💜 R&amp;B &amp; Soul</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('rock', this)">🤘 Rock &amp; Alt</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('synthpop', this)">⚡ Synthwave</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('indie', this)">🎸 Indie &amp; Folk</button>
-                    <button class="yt-pill" onclick="filterHomeCategory('kpop', this)">💖 K-Pop</button>
+                    <button class="yt-pill active" onclick="filterHomeCategory('all', this)">All Discoveries</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('top-vibe', this)">Top Vibe Matches</button>
+                    <button class="yt-pill" onclick="shuffleHomeRecommendations(this)" style="font-weight:700; border-color:var(--at-accent); color:var(--at-accent);" title="Shuffle and rotate recommendations">
+                        <svg width="12" height="12" viewBox="0 0 24 24" class="ui-icon" style="margin-right:4px;"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg> Shuffle Mix
+                    </button>
+                    <button class="yt-pill" onclick="filterHomeCategory('late-night', this)">Late Night Vibe</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('high-energy', this)">High Energy</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('deep-focus', this)">Deep Focus</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('melancholy', this)">Melancholy</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('bollywood', this)">Bollywood</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('punjabi', this)">Punjabi Pop</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('desi-hiphop', this)">Desi Hip-Hop</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('melodic-rap', this)">Melodic Rap</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('rnb', this)">R&amp;B &amp; Soul</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('rock', this)">Rock &amp; Alt</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('synthpop', this)">Synthwave</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('indie', this)">Indie &amp; Folk</button>
+                    <button class="yt-pill" onclick="filterHomeCategory('kpop', this)">K-Pop</button>
                 </div>
 
                 <!-- SUB-MODE 1: Vinylogue EXPRESSIVE HOMEPAGE FEED -->
@@ -4918,7 +4977,7 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; Vinylogue Mix)
+                                    <span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Quick Picks (YouTube &amp; Vinylogue Mix)
                                 </div>
                                 <div class="at-shelf-subtitle">Curated mix of trending YouTube tracks &amp; Vinylogue acoustic discoveries</div>
                             </div>
@@ -4934,7 +4993,7 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">🎛</span> Speed Dial &amp; Trending Songs
+                                    <span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Speed Dial &amp; Trending Songs
                                 </div>
                                 <div class="at-shelf-subtitle">Top songs from YouTube Music and Vinylogue for 1-tap rapid playback</div>
                             </div>
@@ -4949,7 +5008,7 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">⏳</span> Vinylogue Gems &amp; Deep Cuts
+                                    <span style="color:var(--at-accent);"></span> Vinylogue Gems &amp; Deep Cuts
                                 </div>
                                 <div class="at-shelf-subtitle">Gems from the Vinylogue acoustic catalog you'll fall in love with</div>
                             </div>
@@ -4964,7 +5023,7 @@
                         <div class="at-shelf-header">
                             <div class="at-shelf-title-group">
                                 <div class="at-shelf-title">
-                                    <span style="color:var(--at-accent);">✨</span> Similar to Your Heavy Rotation
+                                    <span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Similar to Your Heavy Rotation
                                 </div>
                                 <div class="at-shelf-subtitle">Acoustic matches and YouTube trending discoveries tailored to you</div>
                             </div>
@@ -5004,7 +5063,7 @@
                         <div class="swipe-controls">
                             <button class="swipe-btn pass" onclick="triggerSwipeAction('pass')" title="Pass / Next Track (Left Arrow)">✕</button>
                             <button class="swipe-btn yt" onclick="triggerSwipeAction('play')" title="Play Song on YouTube">▶</button>
-                            <button class="swipe-btn like" onclick="triggerSwipeAction('like')" title="Like &amp; Save to Supabase (Right Arrow)">♥</button>
+                            <button class="swipe-btn like" onclick="triggerSwipeAction('like')" title="Like &amp; Save to Supabase (Right Arrow)"></button>
                             <button class="swipe-btn" onclick="resetSwipeDeck()" title="Reset Deck">↺</button>
                         </div>
                     </div>
@@ -5058,7 +5117,7 @@
                                         ✓ Sync All (15 Playlists)
                                     </button>
                                     <button class="secondary small" onclick="requestYouTubeAccess()" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 12px;" title="Fetch live playlists via Google OAuth">
-                                        🔄 Refresh YouTube
+                                        Refresh YouTube
                                     </button>
                                 </div>
                             </div>
@@ -5220,7 +5279,7 @@
                         <div class="flex gap-2 items-center">
                             <span class="badge measured">● Measured</span>
                             <span class="badge ai">▲ AI Inferred</span>
-                            <span class="badge user">★ User Set</span>
+                            <span class="badge user">User Set</span>
                         </div>
                     </div>
 
@@ -5399,11 +5458,21 @@
                     <div style="margin-bottom: 16px;">
                         <label style="font-size: 13px; color: var(--muted); display: block; margin-bottom: 8px;">Choose Vibe Preset:</label>
                         <div class="flex gap-2" style="flex-wrap: wrap;">
-                            <button class="secondary small active-preset" onclick="setVibePreset('late-night')">🌙 Late Night</button>
-                            <button class="secondary small" onclick="setVibePreset('deep-focus')">🎧 Deep Focus</button>
-                            <button class="secondary small" onclick="setVibePreset('high-energy')">⚡ High Energy</button>
-                            <button class="secondary small" onclick="setVibePreset('melancholy')">🌧 Melancholy</button>
-                            <button class="secondary small" onclick="setVibePreset('sunshine-groove')">☀️ Sunshine Groove</button>
+                            <button class="secondary small active-preset" onclick="setVibePreset('late-night')" style="display:inline-flex; align-items:center; gap:6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" class="ui-icon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Late Night
+                            </button>
+                            <button class="secondary small" onclick="setVibePreset('deep-focus')" style="display:inline-flex; align-items:center; gap:6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" class="ui-icon"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg> Deep Focus
+                            </button>
+                            <button class="secondary small" onclick="setVibePreset('high-energy')" style="display:inline-flex; align-items:center; gap:6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" class="ui-icon"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> High Energy
+                            </button>
+                            <button class="secondary small" onclick="setVibePreset('melancholy')" style="display:inline-flex; align-items:center; gap:6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" class="ui-icon"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 19v2m4-2v2m4-2v2"/></svg> Melancholy
+                            </button>
+                            <button class="secondary small" onclick="setVibePreset('sunshine-groove')" style="display:inline-flex; align-items:center; gap:6px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> Sunshine Groove
+                            </button>
                         </div>
                     </div>
 
@@ -5534,20 +5603,36 @@
                 </div>
 
                 <div class="at-settings-tab-bar" id="at-settings-tabs">
-                    <button class="at-settings-tab-btn active" id="tab-btn-storage" onclick="switchSettingsTab('storage')">☁️ Storage &amp; Cloud</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-accounts" onclick="switchSettingsTab('accounts')">👤 Accounts &amp; Google</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-backup" onclick="switchSettingsTab('backup')">💾 Backup &amp; .db</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-lastfm" onclick="switchSettingsTab('lastfm')">🔴 Scrobblers (Last.fm &amp; Brainz)</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-player" onclick="switchSettingsTab('player')">🎛️ Audio &amp; Player</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-lyrics" onclick="switchSettingsTab('lyrics')">📝 Synced Lyrics</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-thresholds" onclick="switchSettingsTab('thresholds')">⚙️ Algorithms &amp; Thresholds</button>
-                    <button class="at-settings-tab-btn" id="tab-btn-about" onclick="switchSettingsTab('about')">ℹ️ Developer &amp; About</button>
+                    <button class="at-settings-tab-btn active" id="tab-btn-storage" onclick="switchSettingsTab('storage')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>Storage &amp; Cloud
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-accounts" onclick="switchSettingsTab('accounts')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Accounts &amp; Google
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-backup" onclick="switchSettingsTab('backup')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Backup &amp; .db
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-lastfm" onclick="switchSettingsTab('lastfm')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>Scrobblers (Last.fm &amp; Brainz)
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-player" onclick="switchSettingsTab('player')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Audio &amp; Player
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-lyrics" onclick="switchSettingsTab('lyrics')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Synced Lyrics
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-thresholds" onclick="switchSettingsTab('thresholds')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Algorithms &amp; Thresholds
+                    </button>
+                    <button class="at-settings-tab-btn" id="tab-btn-about" onclick="switchSettingsTab('about')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon" style="margin-right:6px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Developer &amp; About
+                    </button>
                 </div>
 
                 <!-- Panel 1: Storage & Cloud (IndexedDB & Supabase) -->
                 <div class="at-settings-panel active" id="settings-panel-storage">
                     <div class="card" style="margin-bottom: 20px;">
-                        <h3 style="margin-bottom: 6px;">📂 Browser Database &amp; Playlist Storage</h3>
+                        <h3 style="margin-bottom: 6px;">Browser Database &amp; Playlist Storage</h3>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
                             Uploaded SQLite <code>.db</code> files and playlists stay stored in browser storage (IndexedDB) until you remove them.
                         </p>
@@ -5566,11 +5651,11 @@
                         </div>
                         <div class="hairline"></div>
                         <div style="margin-top: 14px;">
-                            <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">📦 Portable Backup (.backup) &amp; Database (.db)</div>
+                            <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">Portable Backup (.backup) &amp; Database (.db)</div>
                             <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Vinylogue-compatible full database, accounts, liked tracks, and settings export.</div>
                             <div class="flex gap-2" style="flex-wrap: wrap;">
-                                <button class="btn" style="background: var(--signal); color: #fff; font-weight: 700; font-size: 12.5px; padding: 7px 12px;" onclick="exportBackupFile()">📦 Export .backup File</button>
-                                <button class="secondary small" onclick="exportSQLiteDBFile()">🗄️ Export .db File</button>
+                                <button class="btn" style="background: var(--signal); color: #fff; font-weight: 700; font-size: 12.5px; padding: 7px 12px;" onclick="exportBackupFile()">Export .backup File</button>
+                                <button class="secondary small" onclick="exportSQLiteDBFile()">️ Export .db File</button>
                                 <button class="secondary small" onclick="openBackupModal()">Restore from Backup...</button>
                             </div>
                         </div>
@@ -5580,7 +5665,7 @@
                     <div class="card">
                         <div class="flex justify-between items-center" style="margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                             <div>
-                                <h3 style="margin-bottom: 4px;">⚡ Supabase Cloud Sync</h3>
+                                <h3 style="margin-bottom: 4px;">Supabase Cloud Sync</h3>
                                 <p class="text-muted" style="font-size: 13px;">
                                     Sync your listening profile and liked tracks securely across devices via Supabase.
                                 </p>
@@ -5593,7 +5678,7 @@
                         <div style="display: grid; gap: 14px; max-width: 600px;">
                             <div class="flex gap-2" style="flex-wrap: wrap; margin-bottom: 6px; align-items: center;">
                                 <button id="btn-supabase-connect" class="btn" style="background: #22c55e; color: #000; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="openSupabaseConnectFlow()">
-                                    <span>⚡</span> Connect with Supabase ↗
+                                    Connect with Supabase ↗
                                 </button>
                                 <div id="supabase-connected-badge" style="display: none; align-items: center; gap: 8px; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); border-radius: 10px; padding: 8px 14px; color: #22c55e; font-weight: 700; font-size: 13px;">
                                     <span>✓</span> Cloud Connected &amp; Verified
@@ -5633,7 +5718,7 @@
                 <div class="at-settings-panel" id="settings-panel-lastfm">
                     <div class="card" style="max-width: 600px;">
                         <div class="flex items-center gap-2" style="margin-bottom: 8px;">
-                            <span style="color: #d51007; font-size: 22px;">🔴</span>
+                            <span style="color: #d51007; font-size: 22px;"></span>
                             <h3 style="margin: 0;">Vinylogue Last.fm &amp; Libre.fm Scrobbler</h3>
                         </div>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
@@ -5688,7 +5773,7 @@
                     <!-- ListenBrainz Card (listenbrainz.org) -->
                     <div class="card" style="max-width: 600px; margin-top: 20px;">
                         <div class="flex items-center gap-2" style="margin-bottom: 8px;">
-                            <span style="color: #EB743B; font-size: 22px;">🧠</span>
+                            <span style="color: #EB743B; font-size: 22px;"></span>
                             <h3 style="margin: 0;">ListenBrainz Scrobbler (listenbrainz.org)</h3>
                         </div>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
@@ -5741,16 +5826,16 @@
                 <!-- Panel 3: Audio & Player (Vinylogue PlayerSettings.kt) -->
                 <div class="at-settings-panel" id="settings-panel-player">
                     <div class="card" style="max-width: 600px;">
-                        <h3 style="margin-bottom: 6px;">🎛️ Audio Equalizer &amp; Sound Enhancements</h3>
+                        <h3 style="margin-bottom: 6px;">Audio Equalizer &amp; Sound Enhancements</h3>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
                             Configure hardware-accelerated sound profiles and audio playback parameters.
                         </p>
                         <div class="at-pill-grid" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin-bottom: 20px;">
                             <button class="at-pill-btn active" id="cfg-eq-flat" onclick="setEqualizerPreset('flat')">Flat (Natural)</button>
-                            <button class="at-pill-btn" id="cfg-eq-bass" onclick="setEqualizerPreset('bass')">🔊 Bass Boost</button>
-                            <button class="at-pill-btn" id="cfg-eq-vocal" onclick="setEqualizerPreset('vocal')">🎤 Vocal Clarify</button>
-                            <button class="at-pill-btn" id="cfg-eq-lofi" onclick="setEqualizerPreset('lofi')">☕ Chill Lofi</button>
-                            <button class="at-pill-btn" id="cfg-eq-spatial" onclick="setEqualizerPreset('spatial')">🎧 Spatial 3D</button>
+                            <button class="at-pill-btn" id="cfg-eq-bass" onclick="setEqualizerPreset('bass')"> Bass Boost</button>
+                            <button class="at-pill-btn" id="cfg-eq-vocal" onclick="setEqualizerPreset('vocal')">Vocal Clarify</button>
+                            <button class="at-pill-btn" id="cfg-eq-lofi" onclick="setEqualizerPreset('lofi')">Chill Lofi</button>
+                            <button class="at-pill-btn" id="cfg-eq-spatial" onclick="setEqualizerPreset('spatial')"> Spatial 3D</button>
                         </div>
 
                         <div class="hairline"></div>
@@ -5783,7 +5868,7 @@
                 <!-- Panel 4: Synced Lyrics (Vinylogue LyricsSettings.kt) -->
                 <div class="at-settings-panel" id="settings-panel-lyrics">
                     <div class="card" style="max-width: 600px;">
-                        <h3 style="margin-bottom: 6px;">📝 Synced Lyrics &amp; Multi-Provider Engine</h3>
+                        <h3 style="margin-bottom: 6px;">Synced Lyrics &amp; Multi-Provider Engine</h3>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
                             Multi-provider lyrics engine supporting timestamped LRC lyrics from <strong>LRCLib</strong> and Paxsenix.
                         </p>
@@ -5854,7 +5939,7 @@
                 <div class="at-settings-panel" id="settings-panel-accounts">
                     <div class="card" style="max-width: 650px;">
                         <div class="flex items-center gap-2" style="margin-bottom: 8px;">
-                            <span style="font-size: 24px;">👤</span>
+                            <span style="display:inline-flex; align-items:center;"><svg width="26" height="26" viewBox="0 0 24 24" class="ui-icon"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
                             <h3 style="margin: 0;">User Identity &amp; Accounts</h3>
                         </div>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
@@ -5879,7 +5964,7 @@
 
                         <div class="flex gap-2" style="flex-wrap: wrap;">
                             <button class="btn" style="background: #4285F4; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="openAuthModal()">
-                                <span>🌐</span> Sign In with Google / YouTube Music
+                                Sign In with Google / YouTube Music
                             </button>
                             <button class="secondary" onclick="window.VinylogueAuth && window.VinylogueAuth.logoutActiveAccount()">Sign Out</button>
                         </div>
@@ -5894,7 +5979,7 @@
         <div class="at-modal-dialog" style="max-width:440px; text-align:center;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:20px;">🛰️</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg></span>
                     <h3 style="margin:0; font-size:17px; color:#fff;">Acoustic Song Radar</h3>
                 </div>
                 <button class="player-btn" onclick="closeRadarModal()">✕</button>
@@ -5908,7 +5993,7 @@
                 <div class="radar-ring radar-ring-3"></div>
                 <div class="radar-sweep" id="radar-sweep-anim"></div>
                 <div class="radar-pulse-core" id="radar-core-btn" onclick="startRadarListening()">
-                    🎙️
+                    
                 </div>
             </div>
 
@@ -5941,7 +6026,7 @@
         <div class="at-modal-dialog" style="max-width:480px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:20px;">📥</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
                     <h3 style="margin:0; font-size:17px; color:#fff;">Crate Dig Playlist Importer</h3>
                 </div>
                 <button class="player-btn" onclick="closePlaylistImporterModal()">✕</button>
@@ -5969,7 +6054,7 @@
         <div class="at-modal-dialog" style="max-width:480px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:20px;">📊</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
                     <h3 style="margin:0; font-size:17px; color:#fff;">Your Vinyl Archive DNA</h3>
                 </div>
                 <button class="player-btn" onclick="closeStatsModal()">✕</button>
@@ -5999,10 +6084,10 @@
             <div style="margin-top:14px;">
                 <div style="font-size:13px; font-weight:800; color:#fff; margin-bottom:8px;">Acoustic Vibe DNA</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <span class="badge" style="background:rgba(237,85,100,0.18); color:var(--at-accent); font-size:11px;">🔥 Late Night (38%)</span>
-                    <span class="badge" style="background:rgba(255,107,53,0.18); color:#FF6B35; font-size:11px;">☕ Chill Lofi (26%)</span>
-                    <span class="badge" style="background:rgba(121,40,202,0.18); color:#a855f7; font-size:11px;">🎧 Deep Focus (18%)</span>
-                    <span class="badge" style="background:rgba(6,182,212,0.18); color:#06b6d4; font-size:11px;">⚡ High Energy (18%)</span>
+                    <span class="badge" style="background:rgba(237,85,100,0.18); color:var(--at-accent); font-size:11px;">Late Night (38%)</span>
+                    <span class="badge" style="background:rgba(255,107,53,0.18); color:#FF6B35; font-size:11px;">Chill Lofi (26%)</span>
+                    <span class="badge" style="background:rgba(121,40,202,0.18); color:#a855f7; font-size:11px;"> Deep Focus (18%)</span>
+                    <span class="badge" style="background:rgba(6,182,212,0.18); color:#06b6d4; font-size:11px;"> High Energy (18%)</span>
                 </div>
             </div>
         </div>
@@ -6012,7 +6097,7 @@
                 <div class="at-settings-panel" id="settings-panel-backup">
                     <div class="card" style="max-width: 650px;">
                         <div class="flex items-center gap-2" style="margin-bottom: 8px;">
-                            <span style="font-size: 24px;">💾</span>
+                            <span style="display:inline-flex; align-items:center;"><svg width="26" height="26" viewBox="0 0 24 24" class="ui-icon"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
                             <h3 style="margin: 0;">Vinylogue Backup &amp; Database (.db, .backup)</h3>
                         </div>
                         <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
@@ -6027,10 +6112,10 @@
                                 </div>
                                 <div class="flex gap-2" style="flex-wrap: wrap;">
                                     <button class="btn" style="background: var(--signal); color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="exportBackupFile()">
-                                        <span>📦</span> Generate &amp; Download .backup File
+                                         Generate &amp; Download .backup File
                                     </button>
                                     <button class="secondary" onclick="exportSQLiteDBFile()">
-                                        <span>🗄️</span> Export Raw SQLite .db File
+                                         Export Raw SQLite .db File
                                     </button>
                                 </div>
                             </div>
@@ -6043,7 +6128,7 @@
                                 <input type="file" id="backup-file-input" accept=".backup,.db,.sqlite,.sqlite3" style="display: none;" onchange="handleBackupFileSelect(event)" />
                                 <div class="flex gap-2">
                                     <button class="secondary" onclick="document.getElementById('backup-file-input').click()">
-                                        <span>📂</span> Select &amp; Restore .backup / .db File...
+                                         Select &amp; Restore .backup / .db File...
                                     </button>
                                 </div>
                                 <div id="backup-restore-status" style="margin-top: 10px; font-size: 12px; display: none;"></div>
@@ -6380,7 +6465,11 @@
             const songNameSuffix = isSongActive ? (' (Live: ' + (currentPlayingSong.title || 'Playing') + ')') : '';
             if (statusEl) statusEl.innerText = 'Theme: ' + (currentTheme === 'night' ? 'Night' : 'Paper') + songNameSuffix;
             const iconEl = document.getElementById('theme-icon');
-            if (iconEl) iconEl.innerText = currentTheme === 'night' ? '☀️' : '🌙';
+            if (iconEl) {
+    iconEl.innerHTML = currentTheme === 'night' 
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+}
             const shortText = document.querySelector('.theme-text-short');
             if (shortText) shortText.innerText = currentTheme === 'night' ? 'Paper' : 'Night';
             if (typeof VinylogueDynamicTheme !== 'undefined' && typeof VinylogueDynamicTheme.onThemeToggled === 'function') {
@@ -6397,7 +6486,7 @@
                 const isOpen = drawer.classList.toggle('open');
                 if (btn) {
                     btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-                    btn.innerHTML = isOpen ? '✕' : '☰';
+                    btn.innerHTML = isOpen ? '<svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
                 }
             }
         }
@@ -6409,7 +6498,7 @@
                 drawer.classList.remove('open');
                 if (btn) {
                     btn.setAttribute('aria-expanded', 'false');
-                    btn.innerHTML = '☰';
+                    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
                 }
             }
         }
@@ -6456,9 +6545,9 @@
     <!-- Embedded Docked Stream Player (Plays seamlessly across all views) -->
     <div id="player-stream-dock" class="player-stream-dock dock-closed">
         <div class="player-stream-dock-bar" onclick="togglePlayerDock()">
-            <span id="dock-stream-label">🎵 Stream Active</span>
+            <span id="dock-stream-label"><span class="stream-pulse-dot"></span>Stream Active</span>
             <div class="dock-btns" onclick="event.stopPropagation();">
-                <button type="button" onclick="togglePlayerDock()" title="Minimize / Expand Stream">🗕</button>
+                <button type="button" onclick="togglePlayerDock()" title="Minimize / Expand Stream" style="display:inline-flex; align-items:center; justify-content:center;"><svg width="12" height="12" viewBox="0 0 24 24" class="ui-icon"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
                 <button type="button" onclick="closePlayerDock()" title="Hide Stream Box">✕</button>
             </div>
         </div>
@@ -6476,7 +6565,7 @@
         <div class="player-track-info" onclick="openFullPlayer()" title="Click to open Full Vinylogue Player">
             <div class="player-thumb-wrap" onclick="event.stopPropagation(); togglePlayerDockFromThumb();" title="Click album cover to pop out / hide Video Stream">
                 <img id="bp-thumb" class="player-track-thumb" src="" alt="Album cover" crossorigin="anonymous" />
-                <span class="player-thumb-pip-hint" title="Pop out video stream">🗖</span>
+                <span class="player-thumb-pip-hint" title="Pop out video stream"><svg width="12" height="12" viewBox="0 0 24 24" class="ui-icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg></span>
             </div>
             <div class="player-track-text">
                 <div id="bp-title" class="player-track-title">Select a track</div>
@@ -6570,7 +6659,7 @@
                 <span class="at-full-header-tag" id="at-full-source-tag"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFcAAABICAYAAACDSGkiAAAQAElEQVR4AeyZe7DlVXXnv9/9O+fe2900DRI7zjhE5dktEKQmNWoymYdOqswDNMorqINGkTEzmCgGy9KMjKKpJIwiESU+EJHioWWiQKNMCJX8EUVBJVLoKHEKlEfT0DQ09OPec89vz2ft3/mde+7tc+m+TT+YGvbZaz/WWnuttddee//273fSk48/lAO2bN6Qx0HQGhihP76hjAn86Jjo7yqMG7cFuS3+SdpPDmwbrVt61KP4aI/DBT5kBa3AInIbvsYXbXsLvGUMvnlyjC07wyXbsi1lcs7KC0DDNEcT7LZlex7/kHUXGqN6WnY0DOUhusi33ZKHdTt2iBg0Aj9oLqiQPJiXEGdbtufx2C4420M8o4b2DJFLaKQl8D7LukQPPOvcJTpsKewptlKBOBcGI23vsEUGpFIV/nabFcyeLxbTEfjQhoUjNjpQO4DtEZ6GHONbsOfoLS7qhnN+ac/xzqcs3ns2chf3zdOm4FwjJIBqbA5awFjifkPy/F2i7phDwBKHKcYELHWcxG1BIuJlfhqk2BotFJolm0LPpMSzfHg0jXd1OwfYsF8NaG4ec/Tx4w1vTDtgZ7wak4jcMdhnUXvEA6k8x1g44mAo0GbNBjCkwzNkeIY1sFY2JTBqmt3gqLjEQxnMwW7wYIbZbnCUQ1xhjwKwoQxgyLBIA85iTwqnBizCh2+DinRai/Hsd7x3bkEzC+axM9559HYU43auYo5jIOMZcSzYLitte87AfdTam2rGOnf08La9yxO3d513dFKj+lq8veuyRsfbc+Pm8JqbA0HY4u2n5oWqNrVjom5xi9XBEzDWuYsN+v8Dj/f30ESfde7AkXvOpQOBVGOda7MhBhDh3YCGWwuqxqWGj4dAXCwHDMFrUy6AAXleBddQR4ho5dlQBjBvwJhOOybqOXJjU+BqBNd1rX6/r9nZPvWsZusZ1UC/P616dlqzvW2amW2gF20g6t7MNvh6iK2ByI5iURjr3EW59xMBf/Dpj9vUboRXH8c88djDemLj+gJPbnxQWzdt0DZwWzet15ZH12vrxg3a+ihA/cTGh/TEIw9pSwDtLeAKnbrwbn0ML4RTw5jWyaDG5F12bogbM37nKAaGGU9u26b1Gzfq8a1bcdScUZDHypiPDwktjGUfi6x7M9r82Eb1prcqom42Iq83rX5vO1EbdcAMkTqj/kxPvdleieS67qsmsgtEG8hEe0S+crwazLdurHKQY50bQlqwXbaqHJGTcQywyJ3Xtuz5gA7NzMzow1+8UudcdFGpH3h0o2AkN7wapCKZMA3dsmS7gEaS3eBsj2B3bJq16OFMa1Z80gcanswwSMwgy6YD2HDQ5GOAApySCpjabvgYbleamFquJoEXMKDbbtAjZRpp75VmzTRuvuMuffN7P9BD6x/Tt793p/7+zjvBSjHRekeb9oAdWXJP27c9yRmpRhFV5LCnLF4ND3moPlkJZwUErgCFbdkA9G53SlVnUpEYqp3ZnoLxKSGktDBkRJkaGKKi0fK1dcFl3XfffUyyVq0MSOsfejgojYTgLb0oGplRwopTwEGPfgvj8HDtkGd5WM32efjEThgMIj7lsr3DEmwhvJsWSuApdOpQHO1YhDq3HFmdqWWqiN4Uy2Bhv4K1AGroNNlQAnbq3IyyFpqhEgtJIcmal1q+YY3GMK7P+dXHyDq0seXCaEPjjJk3voiLAmim20gqesBF3WCCytABTkHQXDJbord9RjZ8xdhmVOjLs7PqB9SzLHhf/dxA2BmQw04g51nlctYylgURuiaXL0MJDWRSgipLUDxUPAy15IbIEpTeni4wCJEZBzI99XGqux0lHItdKni2ZdDmHm0M2EM5nLJ16ybmWxcH3H77P+maa6/T5df+ja74yvW65q/X6ctfXqdrv3S9rr32el1FfeU1X9MV135NX4Dvqi+Dh2/9w48UizJGTy1fLacpNR6rwXsAVItkpr0IZYC2LbuBAapxTjgOaHBz9D7R0gPfZ7VpKqByq4aVxqOQVRMdCIIOohFSIqA4HgZUDvW2uKjtgS7jO/ganIa8trkJxHFQIzvatS799Gf0mcu/oM9feZW+eM2XdMXV1+rz1wBXXa3Lvni1Pn/5Nbrs89fos5dfrc994Wp99rKrddkVX9add/2zcqqUqq6mOBIyNmciPQ/0Rq0xKfABaQxtySgPRjzy+Gb92eVX6s3nn69rbv5bHJhxGMQwhqOhjm1GO+EARxSLaw1Xm/WbHtXGzZvh7cP89HN/liMBPayvMtv/v779bTr7rDfpD856i87+/TN11pvfqLe+6Q36/TPfQH06cDLwOr3lzNdBO0X/5azT9Qdnv1Eve+lLWLRa3QmOg04EQS4LNmdhnmuOae0R54Zc5qJbvv893fyd23XvA4/osq/eqA0bN7HyVh+35T4PhgAY43ioiAjxcFj37W/r3Esu0bkXX6Lbf/yTEPW0wMy3N7OdZbNiETtVpZccf5xOfe1rdNrvnqRTX3OiTvndE3Ua9WmvpT75tfq9U0/RGaedojecdppef/IpOv3kk/WaE39LKw/gGMD2yWU4100IOTe1diENnWubVWpgdFyEdwst3m74bBdUxGfNlrl3/YOaJUKdEq+Ufd1xzz1ShA/nq8AFhGNtY3LWhic26WNXXql7fv6gfnrfeq37h9s03ZtFJhJZhFav7aFtLQ4BIzgp8EJPjf643yKkoaM3dCoZcs0DDO8Xm3qBagAvuEpyQo4Bor3uwyfuBVVX3YlwMkSEZgeexoJs8XMDoi1SM4LG08kxsZqonJ3NCrtDlplUjwu8XKvGoFQUB0Wa5WkdTniAxZjuzxZTUrIe3bZFM3VPjlnKDfNSSve1dcvj+B070JnRycmLQ2tljor+7HbqadVc0coRFXZwKwg7a87SCJA6HMskMosrbDjwwF+kqrQ7abedm5l7rGELxpg+d8twWt0ah5MIJiklMVfAxcbGcJwMn9m2FSAm0ifqOJa1uynkTvPikJGbUXzHD+7UJZ/+nC765Gd14SWf0//8xOf00U9epo9derk+eukVuvCTl+vCi8F9/LP6GPCJSz6tn7GLQk5ApzupDi8OYfvu2JTaQSGsBduyG2jpO9QYf++DD+jWH/+Id/MaMm4mSmkQOWyt6KoSUmRTBqDNtmoWIvhsq0odSeCI2D5RnDlecqEjQE2Kfgt2I4sh5SgIPNoK40yvpz7fDnLsIhz81b9Zp6985Tr99Vev1/XXr9M3vv6/dNPX/1Zfv/EmXb/uRn1t3Q366g3X6zpo19G/7oZv6Jv/+E2lqqPYed141U01quZsKYrGFJlZhy0BtmRbTFdLTiFg67btesdHL9H7L/64Lv/GOg6AEFVhWDWUVwUWZ/FHneKuu4OJ3BSyG/6axaqJ3OHg3Wj0p6eVOV7EIlcs0DnnvFV/edFHdOlFf6ZL//JCfeoTF+pSoNQX/4X+6uN/rk99/C90KfWlF/+5PnPpxTrjjFNxTK3KSZOTfEdgi/bZeUsxJ/wTkJYyyGp+mTX54d0/1cZHH9HMtPTTe+7lixIGEYUJo2wjNovDlpo2ORTZLtEGsmTmX3jCsZlFyCBsmAd6PKYuA6NA/CgdwZzl00qMT6lSwpbnrDpYxx69RseuXaNjjj5Ka448Qkcc/iId+aIXas0Rh2vtUUfqGGDtgHbYLx2KRinX1uSyFaqqroS80ENDbYp+Cy0u6oW4FMiFEJNsYY5miSyURWNGkuOsNDcDnKJkVfQdq2ycKGmWJy4BqUw/yeUHWiE76gK5Vs0WtqEDAsiSmaTYbERhtFuIsQGKBM8Qz1HQ40N3gt9CG3YY2xJ1gA0zdsaDN/SFDNvF5irBT1uR4Ek4ddkBKyXmJIvMSmKL2gQOpAqoSY6OaQdEG0h0l5izzASqigt/OHNiQu4AGFd1OgQrDhkYMpPZpvB2Ya0TWuGxzXiLQuIG3FcsE02Bo4qjoc/Ze/f9D+rKW27WTbd9B+dnKA2dxtg8g2ONg5Ur9XkqznClK98zcHAfnVxk1GOlZ7kN9KD3cSJmKePYWPwQmrHbzppavlx1p8tcArt0QJ0Chs61+IGxvYg0VGNQrHiAbcUTGVtkV7LNQidVTCbRFombDuE3VIHpOAnxQbf4JUtMmFIMLpPpw/Xkk0/oY7yefoaH0Uev+pLW3XZbWYbQi9iSsUbRDxBjtscVDMf1ObdvvuXv9YfvPK+Bc8/Tf3vXeTrnXe/WO975bp3zzj9uANwfnfsenXvef9d3v/8DJBgxSMX++GbLTOTMHAdzLkoHRehsYYBiPGMX8M7NHNkt485q4yPhwDoigAnVdU+Zp33NnTHHFpfxVZhXycZAZJcxMQ4gi5mQoeURE+BNqdJDOPch/rXAYm3bNqNbvn2rMovAoLG5xz8O8W8Dc1M496f/5179/MEN+tkDG3QvLyf33/+QHnjgYT24fqM2bHhMDwPRDvo9P7tP//tHPxGeBKzJqQNUdScUqdgcjd2EtHvjsl7wL5+v5SuXS+7rOQevVOIS3ucPvozDxSyrKqmKlZfUx7lxY6Ci1+QMT4auAFCsO6XKYkgV9Zxp0/z9kp7CuTPbt4uAA5I6HE0nv+41+tAH36cPfeC9+vD73qM//ZP36iPnv08f+dCf6MMffL8uoP3B89+rC6Bf8IF366QTXylxfOXU1bIVqyT0UzztPJxBM1mmmDMT8xDGaYCqQ1YepPP/8xt1xqteqbf95u+ow90wcX6ZrW5qxAhpMgJsyoIAQ23TBx8ZbZwMmRUAigODRwUXNgkJVZztIZdxtmXPgVjU3vQ2KRaJ2bhKeu4hz9HxL16j44/hlnDcGq095mi9eO1RWnv0EVq75kgd8+KjdOyao/TLtF+8Zq1WHngwMrs4liBhcbCA+MAeCbwLaAkp7A7AnCWMGrDGPKoq61ePP0Znn3iSDjn4QCKmq6qakHkQuBORx3w7NSNqZd7c+hwXoRAEhFJidFaqaqXkArJ4Na2BfgM4O3ObmFWteABlFkZZKkAFuzIPsdwncqEZwxJCjLwARc1CpAEvTah0yIlOPMyo2HWSnTTFBxqnkKo9kkLvbgkyZ2VlHJomVLkje2BUmSQi6eeAaOKketS5A1ajPebilFTAEMgIY9RcDsfGW104N6v5URUnR9RmjqLE2IRNMXxupGQWYyGOsIQgUioyQuJEvOpy65HAQdkTeaykMgmcFLVt5trAQoUtXcZG+Gf5OFJzjSp4mO0KgpVwXqqSTC14ybIpmbhkZZqt8xS40hfxKmX46IpWeVgp6PQiZwi96RnZSUqV4otVkItDaURd+KIA2j5Nce7g+Lo0hZ3Ludfm1NjSIKVweswlwLbsHaHlHVdj1Tj07uEOOWiV+jy56mKW9PxDDtAkHkjh1E5SOLe8wUUfFVmmTIqJlmhigUCI4VRBQxI3kB53ujhWfnz/z/Xzhx9GTkOu2Q29Wc5b5AQ32KVnWxU3BJXPiiINHE5rsRzOz72PNAAACfVJREFUbmExnsAzs6gCXEyMMno7QN4BM4coNOs//PIJWnPooVox2dWvHHuMTjh8Dc5GhedYxWSKI0dQESHBYrlgbROISYlodOrg7KxEdM30+rrx1m+pxwtCOHbbls0SV8HMuZzbhdFO0gI+I3fFigMZVEkEQkBYYc3/wbDT3I5oGZl502Q+Ql4DmkthdAEVD84RBq2WFuNf8LzV+tO3n61Pvefdev/rf08Eq8xWq3BSAkJ+JtriCIjhLhu/r8CF9DI39NiYmTCNMVVVqeIhWfGwzDDccvttevyJ7RwRs5rZupmgr3EKObNEQMgdB8XOBfSMvO7EpDrINwuEagQxGv1h6yi046OGY4eMxRryl4aUtAdTlZJWr1qlF/7iah24Ypki2rCf6EVJZvI82MK4iLpSBw4wxpjjhArGJheH81G7x5eh3kxPNRHa42P3ffwje9tdP5J4iNWJhVGctc2YpZVoddLkipUa1as9mIbOjckyTwXYlt3AznTZDZ/tAWvUifFJCWdHL8d1ietYHQ4hcgPf6It4lQyf2J6Bt40N4DEkx2LwOrtlyxYidUbKCZ9al627TtuRF4uXKsuaS63chfUcR9NCg7qTU+oQuTzZGuSgRDU2oA6mtm1bdgMDtlLZc7iWl5GFlko5LJBW9sYQ8fQb4aDBAymUtwLtMCrJqQO42BPOLHTHJxUJLIVlh8OFg/s4t9YDvBr/HcdD4o1Ku5VCZkcrVh6ojOwdRbR+GK135JqHcfRa/mhLqan2fGmb1ecoUNYBvCa7W6mqElBpOV+dEtFa4ZyKe7Jlse+Vieqa6KajQAmeTtVVzlZyh7EZqERP//D9uzQdn7okNFAsKZtvCHFsdRhcLWnkUpjTOObRLWVbdgMtr9307YEDM04EWvpobVf6rX/zcq3kL5Mk6wDegn51zXE4TLJDjkqym7bjHZ/tn4l441Tb6uNEm9E8HFNVKeHwn9z7M93D+VvRdpGwY2FbdgOj1Hgzm2SBM/LE63M8y0bpdjOGcohezCej+CHzoJEG9V6rbOugVSv0gTe9Wa//jVfqnWecorWH/Qv01aqZWL+eaSIPvojmhEMz/wSYHeZSCGfWcnEEDy/O75oxT0xv1w233qpE9EssstTIoX7qnDQ1tUKJs7b23p3+3pU+mGWy9TI+lrztpBP1ipccrymiLUiZF4Q+X7xqHlrxkoAbldQhqtkJalK4LbMIccMIussOyZy9s/q773xXDz/0uFKqFDoCmlGLl+aMP2DlQSxHEoX2ZkLDU4vPTKaFlrPtR21bdgMtPeqgRZ3U0FzR4sleJWqcYcWTvy6OpFAkJ3i7HXX4MtXpVLKtcGq/RCsO5UwGqRqbODVU10lXfOsWZeRlh4T5EDa00FCsqeXL4GdbgMASxLkA3WFux+RF9sKQjh3tIKQUObZBBYgZ0txn2WgK5QE0u1WHb75Z5hztdJOWTVSqeFmoWIgUi2CX6YVPM/8kC49yYjBSMi8gCfo//fh+rd/8mBILkrWTVCV1OPszowuEPdp7KY0TbZS3MI6+GG5ujBdjmcPDctihL9CRh71QE5MT6laTWnP4YZrqdtnytSJaI0Jgk91EcTs4cMKxZD2yeaNu++HdRGOF72fZBLllW1Bb8Vd54m1MbUyNC/cdRlnxG0VHP0BQNEjztTa9NKDNr0y3BZpPlcMBLRRdjItJt2MysdfSR2vBvHJqmS4462y99dW/oz88/XSd+u/+vdSf0fT0tGa5Gwd/SkkdIjslKyEY8ZITowHqiOrrvnU73xtqparSYsmpo2XLD0RGUiRjl3Kt0BEQuIVgtEQuMEo0HcAArUFmphwTo7IaTQPyvq2yzLXr+YccpNe/4hU66eW/olWch0mNxaNGZvVwQj/cocRPRFzG2Dh7w+EbNm3WN757uzqdCdnNeMjDnJM0ecBKuTs5xO2LBmobNRY/DLNZUyxnEZiQZA/wstpk2jblAmjpozVcsimBefhBP5wYuoJmJzmZSO3IPPyyzclq7GiiovBQGAe3INoBX//OXdq0fVZ2EuaXMRqkqpos1y8VaQPkLlRoRY4KjLKHvS2M4he20xDhYYtGMW9QU0UepY+2g/a0IfQhBMeGQ6nkKsnRUChLoqNI8UAbcNMNWoD08KZNuu3uf1Z3olu8EYsGg7KTppatUJUquuGuhp/OLubQFjDKHv0WRvHz21g9H7E/e+GQLLY/Z2G4oEqJrd4Buqo8JYOMKYnURA7OolHzyrydl4qbbvuegqnioWjGhmOryUl1l02p5gjKODoWT/soDZ1bJoahUe9Md/DsDFoZTJ9tRYnsFhf16Pjoj0KwNnSFr3DuhBxRzAeduPdmnI9QRcowZ/qZT5I/vPse3XHPg0pc8Zw6jOloGR/C7Y6kmKoXfgADv/dyaNx70ndDslVp2dSUpiYnJEs114HVh/D1qt7OFS3jnCwR3TRkZ4BXY/jwqNj7uuSGG7WNz5Hm5hAfwqtOR5kRkc0iaNgLzN6FZ5RzzVxNhP3SLzxPxx11hDqVVQFv/e1XE4U1fuko2XICLBwbkAe1lcA/uOlR/eNdP9EU17zlyw+AvxKsYvAI0NwHeafOzWXb7bitd2abbdmAPJbVtuwGWgZ6OEMyQXveKWfogrefpb96z7k65gWHymmZJiYmeGBNwJMYq0HidpBdfBeBWc/0ddPtd2jWHVVdBOFwBsObBgAvrX2RQ+O+0LNLOlhCjtI6dry6HevlR63V4atXK8ff9Zyp8eDq85GH9YYPf9JoFr9W5vjIPNhm+WI2MdU4NqekpErJaZf072mm/aN1Z7PIUhgWTklVlyiNHs7krK05T3Nt5YhWGUmWPQfdqtKJv/ZvtYy/cCSrpMJbWvu0aKzeCyqbiCqxOFb6kJ7x5AKOGFUrftGykiulqlLF38muLEdEOsmuZDf9wBncrx9/gn7t2OMU4Z+RUfTsw4eYRlIaaT+jmm2wcSEodhlE4vzMqZKobUvcXQOIY9HT6kNW6dwz36AV3Y7MosWYiHfhZO2HNHSuMc+mBPaDHQOVjX6bekFAx5n6r567WmGwg5si17itn9XnU2SHu+3p/+lVOoDvC2J8FgzBV+q2XRD7rAhbG2X7R3+je1DON6HpEbAKiN6q5St03JqjlVLcEGIQWByZgCNfeKh+86UvFSe0cpBKEY39B3PO3X827JLmcGiHM/fs3/4NPe+5v8D33vhIkzU5ab3sXx+n//GWM7VislKOMxlnh8N3SfBeZMIGy7Ziucvhz1k1qs92odseRT/ttu0d5GaMyOgPO4pBC7TY1rGHvUiX//G79OG3vVlnnfRqXfyOP9JH3vQWrV51sGRJHBExPj5H2pbdAJR9lu1G5/8zkdt4JuGsSt3lk/r1E07Q6a/6jzj7MFXdCrxhCaB6huT/CwAA//+gvjtEAAAABklEQVQDAP3U9hL5sQ+LAAAAAElFTkSuQmCC" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 5px; border-radius: 3px;" alt="Vinylogue" />Now Playing</span>
                 <span class="at-full-header-source">
                     <span id="at-full-header-title">Vinylogue Discovery</span>
-                    <span id="at-sleep-timer-badge" style="display:none; font-size:10px; background:var(--at-accent); color:#fff; padding:1px 6px; border-radius:99px; font-weight:700;">⏱ 30m</span>
+                    <span id="at-sleep-timer-badge" style="display:none; font-size:10px; background:var(--at-accent); color:#fff; padding:1px 6px; border-radius:99px; font-weight:700;"> 30m</span>
                 </span>
             </div>
             <div class="at-full-header-actions">
@@ -6708,7 +6797,7 @@
                 <div id="at-lyrics-track-info" style="font-size:13px; color:var(--at-on-surface-muted);">Track — Artist</div>
                 <div style="margin-top:4px;">
                     <button id="at-lyrics-provider-chip" class="at-lyrics-provider-chip" onclick="openLyricsProviderModal()" title="Change lyrics provider">
-                        <span id="at-lyrics-provider-icon">🎤</span>
+                        <span id="at-lyrics-provider-icon"><svg width="14" height="14" viewBox="0 0 24 24" class="ui-icon"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></span>
                         <span id="at-lyrics-provider-name">BetterLyrics</span>
                         <span id="at-lyrics-provider-type" class="at-lyrics-badge-mini">Word-Synced</span>
                         <span style="font-size:9px; opacity:0.7; margin-left:2px;">▼</span>
@@ -6727,7 +6816,7 @@
         </div>
         <div id="at-lyrics-list" class="at-lyrics-list">
             <!-- Dynamically populated lyrics lines -->
-            <div class="at-lyric-line active">♪ Listening to music on Vinylogue ♪</div>
+            <div class="at-lyric-line active">Listening to music on Vinylogue</div>
         </div>
     </div>
 
@@ -6799,7 +6888,7 @@
                 <div id="at-queue-count" style="font-size:11px; color:var(--at-on-surface-muted);">0 tracks</div>
             </div>
             <div style="display:flex; gap:8px;">
-                <button class="btn secondary small" onclick="shuffleCurrentQueue()" title="Shuffle Upcoming Tracks">🔀 Shuffle</button>
+                <button class="btn secondary small" onclick="shuffleCurrentQueue()" title="Shuffle Upcoming Tracks"> Shuffle</button>
                 <button class="btn secondary small" onclick="addMoreVibesToQueue()" title="Add 5 Similar Tracks">+5 Vibes</button>
                 <button class="player-btn" onclick="toggleQueueDrawer()" title="Close Queue">
                     <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
@@ -6859,7 +6948,7 @@
         <div class="at-modal-dialog" style="max-width: 520px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:20px;">🎛️</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
                     <h3 style="margin:0; font-size:17px; color:#fff;">Hi-Fi Equalizer & Sound Studio</h3>
                 </div>
                 <button class="player-btn" onclick="closeEqModal()">✕</button>
@@ -6869,13 +6958,13 @@
             <!-- Audiophile Presets -->
             <div class="at-pill-grid" style="grid-template-columns: repeat(4, 1fr); margin-top:8px;">
                 <button class="at-pill-btn active" id="at-eq-flat" onclick="setEqualizerPreset('flat')">Flat</button>
-                <button class="at-pill-btn" id="at-eq-bass" onclick="setEqualizerPreset('bass')">🔊 Bass Boost</button>
-                <button class="at-pill-btn" id="at-eq-vocal" onclick="setEqualizerPreset('vocal')">🎤 Vocal Air</button>
-                <button class="at-pill-btn" id="at-eq-lofi" onclick="setEqualizerPreset('lofi')">☕ Chill Lofi</button>
-                <button class="at-pill-btn" id="at-eq-spatial" onclick="setEqualizerPreset('spatial')">🎧 Spatial 3D</button>
-                <button class="at-pill-btn" id="at-eq-vinyl" onclick="setEqualizerPreset('vinyl')">📻 Vinyl Warmth</button>
-                <button class="at-pill-btn" id="at-eq-nightcore" onclick="setEqualizerPreset('nightcore')">⚡ Nightcore</button>
-                <button class="at-pill-btn" id="at-eq-slowed" onclick="setEqualizerPreset('slowed')">🌙 Slowed+Reverb</button>
+                <button class="at-pill-btn" id="at-eq-bass" onclick="setEqualizerPreset('bass')"> Bass Boost</button>
+                <button class="at-pill-btn" id="at-eq-vocal" onclick="setEqualizerPreset('vocal')">Vocal Air</button>
+                <button class="at-pill-btn" id="at-eq-lofi" onclick="setEqualizerPreset('lofi')">Chill Lofi</button>
+                <button class="at-pill-btn" id="at-eq-spatial" onclick="setEqualizerPreset('spatial')"> Spatial 3D</button>
+                <button class="at-pill-btn" id="at-eq-vinyl" onclick="setEqualizerPreset('vinyl')"> Vinyl Warmth</button>
+                <button class="at-pill-btn" id="at-eq-nightcore" onclick="setEqualizerPreset('nightcore')"> Nightcore</button>
+                <button class="at-pill-btn" id="at-eq-slowed" onclick="setEqualizerPreset('slowed')"> Slowed+Reverb</button>
             </div>
 
             <!-- 5-Band Graphic Equalizer -->
@@ -6931,7 +7020,7 @@
                 <button class="player-btn" onclick="closeLocalDropModal()">✕</button>
             </div>
             <div id="at-drop-zone" style="border:2px dashed var(--at-accent); border-radius:16px; padding:32px 16px; background:rgba(237,85,100,0.05); cursor:pointer;" onclick="document.getElementById('at-file-input').click()" ondragover="event.preventDefault(); this.style.background='rgba(237,85,100,0.15)'" ondragleave="this.style.background='rgba(237,85,100,0.05)'" ondrop="handleLocalFileDrop(event)">
-                <div style="font-size:36px; margin-bottom:8px;">📁</div>
+                <div class="empty-state-icon-circle"><svg width="28" height="28" viewBox="0 0 24 24" class="ui-icon"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
                 <div style="font-size:14px; font-weight:700; color:var(--at-on-surface);">Drop Audio Files Here</div>
                 <div style="font-size:12px; color:var(--at-on-surface-muted); margin-top:4px;">Supports MP3, WAV, FLAC, M4A, OGG</div>
                 <input type="file" id="at-file-input" accept="audio/*" multiple style="display:none;" onchange="handleLocalFileInput(event)" />
@@ -6946,7 +7035,7 @@
         <div class="at-modal-dialog" style="max-width: 480px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 20px;">⚡</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
                     <h3 style="margin: 0; color: #fff; font-size: 17px;">Connect with Supabase</h3>
                 </div>
                 <button class="player-btn" onclick="closeSupabaseModal()">✕</button>
@@ -6986,7 +7075,7 @@
             <!-- Header -->
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 38px; height: 38px; border-radius: 50%; background: #d51007; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; box-shadow: 0 4px 14px rgba(213,16,7,0.45);">♫</div>
+                    <div style="width: 38px; height: 38px; border-radius: 50%; background: #d51007; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; box-shadow: 0 4px 14px rgba(213,16,7,0.45);"></div>
                     <div>
                         <h3 style="margin: 0; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: -0.3px;">Last.fm Account</h3>
                         <p style="margin: 2px 0 0; font-size: 11px; color: var(--at-on-surface-muted);">Scrobbling &amp; Now Playing updates</p>
@@ -7067,7 +7156,7 @@
                 <button type="button" onclick="openLastFMOfficialSettings()"
                         style="display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; color: var(--at-on-surface-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.2s;"
                         onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">
-                    <span>⚙</span>
+                    
                     Open Last.fm Connected Applications Settings
                 </button>
 
@@ -7273,7 +7362,7 @@
         <div class="at-modal-dialog" style="max-width: 520px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 22px;">💾</span>
+                    <span style="display:inline-flex; align-items:center;"><svg width="24" height="24" viewBox="0 0 24 24" class="ui-icon"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
                     <div>
                         <h3 style="margin: 0; color: #fff; font-size: 17px; font-weight: 700;">Database &amp; Backup Manager</h3>
                         <p style="margin: 0; font-size: 11px; color: var(--at-on-surface-muted);">Generate Vinylogue-compatible .backup files and .db database snapshots</p>
@@ -7285,17 +7374,17 @@
             <!-- Export Section -->
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--at-outline); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
                 <div style="font-weight: 700; font-size: 13px; color: #fff; display: flex; align-items: center; gap: 6px;">
-                    <span>📤</span> Export Library &amp; History
+                     Export Library &amp; History
                 </div>
                 <p style="font-size: 12px; color: var(--at-on-surface-muted); margin: 0;">
                     Download a complete backup containing your active playlists, scrobble history, playback counting events, lyrics preferences, and saved accounts.
                 </p>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <button class="accent small" style="flex: 1;" onclick="window.VinylogueBackup && window.VinylogueBackup.exportBackupFile()">
-                        📦 Export .backup File
+                        Export .backup File
                     </button>
                     <button class="secondary small" style="flex: 1;" onclick="window.VinylogueBackup && window.VinylogueBackup.exportSQLiteDBFile()">
-                        🗄️ Export vinylogue.db
+                        Export vinylogue.db
                     </button>
                 </div>
             </div>
@@ -7303,7 +7392,7 @@
             <!-- Import / Restore Section -->
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--at-outline); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; text-align: center;">
                 <div style="font-weight: 700; font-size: 13px; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                    <span>📥</span> Restore from .backup or .db
+                     Restore from .backup or .db
                 </div>
                 <p style="font-size: 12px; color: var(--at-on-surface-muted); margin: 0;">
                     Select a Vinylogue <code>.backup</code> or SQLite <code>.db</code> file from your device to restore all history and preferences.
@@ -7328,7 +7417,7 @@
         <div class="at-modal-dialog" style="max-width: 460px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: #EB743B; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #fff; font-weight: bold;">🧠</div>
+                    <div style="width: 32px; height: 32px; border-radius: 50%; background: #EB743B; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #fff; font-weight: bold;"></div>
                     <div>
                         <h3 style="margin: 0; color: #fff; font-size: 17px; font-weight: 700;">Connect ListenBrainz</h3>
                         <p style="margin: 0; font-size: 11px; color: var(--at-on-surface-muted);">Open scrobbling powered by MetaBrainz &amp; MusicBrainz</p>
@@ -7704,7 +7793,7 @@
                 <button class="secondary small" onclick="closeCreatePlaylistModal()" style="padding: 4px 8px;">✕</button>
             </div>
             
-            <input type="text" id="new-playlist-name" placeholder="Playlist Name (e.g. 🔥 Late Night Vibes)" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--paper); color: var(--ink); margin-bottom: 16px; font-size: 15px;">
+            <input type="text" id="new-playlist-name" placeholder="Playlist Name (e.g. Late Night Vibes)" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--paper); color: var(--ink); margin-bottom: 16px; font-size: 15px;">
             
             <div style="margin-bottom: 24px;">
                 <label style="display:flex; align-items:center; gap: 8px; cursor:pointer; margin-bottom: 8px;">
@@ -7729,7 +7818,7 @@
         <div class="modal-content" style="background: var(--paper); color: var(--ink); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 420px; padding: 26px 24px; box-shadow: 0 20px 48px rgba(0,0,0,0.35); position: relative; animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);">
             <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
                 <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(220, 38, 38, 0.12); color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; border: 1px solid rgba(220, 38, 38, 0.25);">
-                    🗑️
+                    
                 </div>
                 <div>
                     <h3 style="margin: 0 0 2px 0; font-size: 18px; font-weight: 700; color: var(--ink);">Delete Playlist</h3>
@@ -7750,7 +7839,7 @@
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" class="secondary" onclick="closeDeletePlaylistModal()" style="padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;">Cancel</button>
                 <button type="button" id="confirm-delete-playlist-btn" onclick="confirmDeletePlaylist()" style="padding: 9px 18px; border-radius: 8px; font-weight: 600; background: #dc2626; color: #ffffff; border: 1px solid #b91c1c; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);">
-                    <span>🗑️</span> Delete Playlist
+                     Delete Playlist
                 </button>
             </div>
         </div>
@@ -7763,7 +7852,7 @@
                 <img id="album-modal-cover" src="" alt="Album Artwork" style="width: 100px; height: 100px; border-radius: 10px; object-fit: cover; box-shadow: 0 6px 18px rgba(0,0,0,0.3); border: 1px solid var(--border); flex-shrink: 0;" />
                 <div style="flex: 1; min-width: 0;">
                     <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--at-accent); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
-                        <span>💿</span> OFFICIAL ALBUM
+                        <span></span> OFFICIAL ALBUM
                     </div>
                     <h2 id="album-modal-title" style="margin: 0 0 4px 0; font-size: 20px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Album Title</h2>
                     <div id="album-modal-artist" style="font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Artist</div>
@@ -11498,7 +11587,7 @@ async function processIngestedModel(ingested, fileName = '') {
   const songCount = currentModel?.songs?.size || 0;
   const eventCount = currentModel?.events?.length || 0;
   const plCount = currentModel?.playlists?.size || 0;
-  const msg = `✨ Library loaded: ${songCount.toLocaleString()} songs, ${plCount} playlists & ${eventCount.toLocaleString()} plays ready!`;
+  const msg = `Library loaded: ${songCount.toLocaleString()} songs, ${plCount} playlists & ${eventCount.toLocaleString()} plays ready!`;
   if (typeof showToast === 'function') showToast(msg);
 }
 
@@ -12101,7 +12190,7 @@ function renderDiscover(stats, model, songVectors) {
   if (!finalRecs.length) {
     listEl.innerHTML = `
       <div style="text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13.5px;">
-        ✨ You have already explored all curated tracks for this vibe! Switch presets above to explore more fresh sounds.
+        You have already explored all curated tracks for this vibe! Switch presets above to explore more fresh sounds.
       </div>`;
     return;
   }
@@ -12122,11 +12211,11 @@ function renderDiscover(stats, model, songVectors) {
             <div style="font-weight: 700; font-size: 16px; color: var(--ink); line-height: 1.3;">${escapedTitle}</div>
             <div style="font-size: 13.5px; color: var(--muted); font-weight: 500; margin-top: 2px;">${escapedArtist}</div>
           </div>
-          <span class="badge" style="background: rgba(237,85,100,0.14); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.28); font-weight: 700; white-space: nowrap; padding: 4px 10px; font-size: 11px;">✨ New Discovery</span>
+          <span class="badge" style="background: rgba(237,85,100,0.14); color: var(--at-accent); border: 1px solid rgba(237,85,100,0.28); font-weight: 700; white-space: nowrap; padding: 4px 10px; font-size: 11px;">NEW DISCOVERY</span>
         </div>
         <p style="font-size: 13.5px; color: var(--muted); margin-bottom: 8px;">${r.explanation || 'Matches your current vibe profile'}</p>
         <div class="flex justify-between items-center" style="flex-wrap: wrap; gap: 10px;">
-          <div style="font-size: 12px; color: var(--signal); font-weight: 700;">⚡ Vibe alignment ${alignmentPct}%</div>
+          <div style="font-size: 12px; color: var(--signal); font-weight: 700;">Vibe alignment ${alignmentPct}%</div>
           <div class="flex gap-2" style="flex-wrap: wrap; align-items: center;">
             <button class="btn primary small" onclick="playDiscoveredTrack('${encodeURIComponent(r.title)}', '${encodeURIComponent(r.artist)}', '${videoId}', '${encodeURIComponent(artwork)}')" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer; padding: 4px 12px;">▶ Play</button>
             <button class="btn secondary small" onclick="addDiscoveredToPlaylist('${encodeURIComponent(r.title)}', '${encodeURIComponent(r.artist)}', '${videoId}', '${encodeURIComponent(artwork)}')" style="display:inline-flex; align-items:center; gap:5px; font-weight:600; cursor:pointer; padding: 4px 10px;">+ Playlist</button>
@@ -13591,7 +13680,7 @@ const VinylogueEmbedGuard = {
     if (iframe) iframe.src = 'about:blank';
 
     if (typeof showToast === 'function') {
-      showToast(`⚠️ Embed restricted by copyright owner. Finding unblocked audio for "${song.title}"...`);
+      showToast(`Embed restricted by copyright owner. Finding unblocked audio for "${song.title}"...`);
     }
 
     // Attempt to resolve an unblocked embed alternative
@@ -14790,7 +14879,7 @@ function showToast(message) {
 
   const toast = document.createElement('div');
   toast.className = 'toast-notification';
-  toast.innerHTML = '<span>⚡</span> <span>' + message + '</span>';
+  toast.innerHTML = '<span></span> <span>' + message + '</span>';
   document.body.appendChild(toast);
 
   setTimeout(() => {
@@ -15802,7 +15891,7 @@ function playSongInBottomPlayer(song, autoplay = true) {
     }
     const dockLabel = document.getElementById('dock-stream-label');
     if (dockLabel) {
-      dockLabel.innerText = '🎵 Playing: ' + (song.title || 'Stream');
+      dockLabel.innerText = '<span class="stream-pulse-dot"></span>Playing: ' + (song.title || 'Stream');
     }
 
     if (song.videoId) {
@@ -16203,7 +16292,7 @@ function toggleLikeCurrentTrack() {
     VinylogueStorage.addLikedSong(currentPlayingSong);
     if (likeBtn) likeBtn.classList.add('active-like');
     if (fullLikeBtn) fullLikeBtn.classList.add('active-like');
-    showToast('Saved to Liked Songs ♥');
+    showToast('Saved to Liked Songs');
   }
 }
 
@@ -16533,7 +16622,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'betterlyrics',
     name: 'BetterLyrics',
-    icon: '🎤',
+    icon: 'MIC',
     defaultType: 'Word-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       const url = `https://lyrics-api.boidu.dev/getLyrics?s=${encodeURIComponent(title)}&a=${encodeURIComponent(artist)}${album ? '&al=' + encodeURIComponent(album) : ''}${duration > 0 ? '&d=' + duration : ''}`;
@@ -16546,7 +16635,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'portato',
     name: 'BetterLyrics (Portato/QQ)',
-    icon: '🐧',
+    icon: 'LRC',
     defaultType: 'Word-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       const url = `https://lyrics-api.boidu.dev/qq/getLyrics?s=${encodeURIComponent(title)}&a=${encodeURIComponent(artist)}${duration > 0 ? '&d=' + duration : ''}`;
@@ -16559,7 +16648,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'youlyplus',
     name: 'YouLyPlus',
-    icon: '✨',
+    icon: 'API',
     defaultType: 'Word-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       const hosts = ['https://lyricsplus.binimum.org', 'https://lyricsplus.prjktla.my.id', 'https://lyricsplus.atomix.one', 'https://lyricsplus-seven.vercel.app'];
@@ -16578,7 +16667,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'lrclib',
     name: 'LrcLib',
-    icon: '⏱️',
+    icon: '',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       const url = `https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
@@ -16595,7 +16684,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'kugou',
     name: 'KuGou',
-    icon: '🐶',
+    icon: 'NET',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16635,7 +16724,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'simpmusic',
     name: 'SimpMusic',
-    icon: '🎵',
+    icon: 'SYNC',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       if (!videoId) return null;
@@ -16658,7 +16747,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'unison',
     name: 'Unison',
-    icon: '🎼',
+    icon: 'RAW',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       if (videoId) {
@@ -16686,7 +16775,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'megalobiz',
     name: 'Megalobiz',
-    icon: '📜',
+    icon: 'TXT',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16713,7 +16802,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'paxsenix',
     name: 'Paxsenix (Auto)',
-    icon: '🌐',
+    icon: 'WEB',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16741,7 +16830,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'paxsenix_applemusic',
     name: 'Paxsenix (Apple Music)',
-    icon: '🍎',
+    icon: 'APPLE',
     defaultType: 'Word-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16759,7 +16848,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'paxsenix_spotify',
     name: 'Paxsenix (Spotify)',
-    icon: '🟢',
+    icon: 'SPOTIFY',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16777,7 +16866,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'paxsenix_musixmatch',
     name: 'Paxsenix (Musixmatch)',
-    icon: '🟠',
+    icon: 'YTM',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       try {
@@ -16795,7 +16884,7 @@ const VINYLOGUE_LYRICS_PROVIDERS = [
   {
     id: 'youtube_subtitle',
     name: 'YouTube Subtitle',
-    icon: '📺',
+    icon: 'VID',
     defaultType: 'Line-Synced',
     fetch: async (title, artist, album, duration, videoId) => {
       if (!videoId) return null;
@@ -16889,7 +16978,7 @@ function getLyricsProviderSettings() {
     return {
       id,
       name: p ? p.name : id,
-      icon: p ? p.icon : '🎤',
+      icon: p ? p.icon : '',
       defaultType: p ? p.defaultType : 'Synced',
       priority: index + 1,
       enabled: !disabled.has(id)
@@ -17098,7 +17187,7 @@ async function searchAllLyricsProviders(song) {
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
-              <span class="at-lyrics-badge ${badgeClass}">${isWord ? '🎤 ' : isLine ? '⏱️ ' : '📄 '}${typeLabel}</span>
+              <span class="at-lyrics-badge ${badgeClass}">${isWord ? 'WORD-SYNC ' : isLine ? 'LINE-SYNC ' : 'STATIC '}${typeLabel}</span>
               ${isCurrent ? '<span style="font-size:11px; color:var(--at-accent); font-weight:800; margin-left:4px;">✓ ACTIVE</span>' : ''}
             </div>
           </div>
@@ -17133,7 +17222,7 @@ function selectLyricsProvider(result, song) {
       type: p ? p.defaultType : 'Synced',
       raw: '',
       parsedLines: [{ time: 0, text: 'Selected ' + (p ? p.name : result) }],
-      icon: p ? p.icon : '🎤'
+      icon: p ? p.icon : ''
     };
   }
   if (!item || !item.parsedLines) return;
@@ -17163,7 +17252,7 @@ function selectLyricsProvider(result, song) {
   closeLyricsProviderModal();
 }
 
-function updateLyricsUIHeaders(providerName, type, icon = '🎤') {
+function updateLyricsUIHeaders(providerName, type, icon = 'SYNC') {
   const nameEl = document.getElementById('at-lyrics-provider-name');
   const typeEl = document.getElementById('at-lyrics-provider-type');
   const iconEl = document.getElementById('at-lyrics-provider-icon');
@@ -17173,7 +17262,7 @@ function updateLyricsUIHeaders(providerName, type, icon = '🎤') {
     typeEl.innerText = type || 'Synced';
     typeEl.className = 'at-lyrics-badge-mini' + (type === 'Word-Synced' ? ' at-lyrics-badge-word' : '');
   }
-  if (iconEl) iconEl.innerText = icon || '🎤';
+  if (iconEl) iconEl.innerText = icon || '';
 }
 
 function renderActiveLyricsToScreen() {
@@ -17181,7 +17270,7 @@ function renderActiveLyricsToScreen() {
   if (!listEl) return;
 
   if (!currentLyrics || !currentLyrics.length) {
-    listEl.innerHTML = '<div class="at-lyric-line active">♪ Listening to music on Vinylogue ♪</div>';
+    listEl.innerHTML = '<div class="at-lyric-line active">Listening to music on Vinylogue</div>';
     return;
   }
 
@@ -17351,7 +17440,7 @@ function loadLyricsForTrack(song) {
       currentLyrics = lines;
       renderActiveLyricsToScreen();
       const pObj = VINYLOGUE_LYRICS_PROVIDERS.find(p => p.name === activeLyricsProvider);
-      updateLyricsUIHeaders(activeLyricsProvider, activeLyricsType, pObj?.icon || '🎤');
+      updateLyricsUIHeaders(activeLyricsProvider, activeLyricsType, pObj?.icon || '');
     }
   });
 }
@@ -17449,7 +17538,7 @@ const VinylogueLyrics = {
     const container = typeof document !== 'undefined' ? document.getElementById('at-lyrics-list') : null;
     if (!container) return;
     if (!cues || cues.length === 0) {
-      container.innerHTML = '<div class="at-lyric-line">♪ Instrumental ♪</div>';
+      container.innerHTML = '<div class="at-lyric-line">Instrumental</div>';
       return;
     }
     let html = '';
@@ -17520,13 +17609,13 @@ function setEqualizerPreset(preset, showNotification = true) {
 
   const names = {
     flat: 'Flat Studio Reference',
-    bass: '🔊 Bass Boost (+7dB)',
-    vocal: '🎤 Vocal Air',
-    lofi: '☕ Chill Lofi Warmth',
-    spatial: '🎧 Spatial 3D Audio',
-    vinyl: '📻 Vinyl Analog Warmth',
-    nightcore: '⚡ Nightcore (+25% tempo)',
-    slowed: '🌙 Slowed + Cathedral Depth'
+    bass: 'Bass Boost (+7dB)',
+    vocal: 'Vocal Air',
+    lofi: 'Lofi Warmth',
+    spatial: 'Spatial 3D Audio',
+    vinyl: 'Vinyl Analog Warmth',
+    nightcore: 'Nightcore (+25% tempo)',
+    slowed: 'Slowed + Cathedral Depth'
   };
 
   if (showNotification && typeof showToast === 'function') {
@@ -17575,14 +17664,14 @@ function toggleVinylCrackle(enabled) {
       filter.connect(gainNode);
       gainNode.connect(vinylAudioContext.destination);
       vinylCrackleNode.start();
-      showToast('📻 Analog Vinyl Crackle: ON');
+      showToast('Analog Vinyl Crackle: ON');
     } else {
       if (vinylCrackleNode) {
         vinylCrackleNode.stop();
         vinylCrackleNode.disconnect();
         vinylCrackleNode = null;
       }
-      showToast('📻 Analog Vinyl Crackle: OFF');
+      showToast('Analog Vinyl Crackle: OFF');
     }
   } catch (err) {
     console.warn('Vinyl crackle effect unavailable:', err);
@@ -17615,7 +17704,7 @@ function startRadarListening() {
   const resultCard = document.getElementById('radar-result-card');
 
   if (resultCard) resultCard.style.display = 'none';
-  if (statusText) statusText.innerText = '📡 Listening & analyzing acoustic frequencies...';
+  if (statusText) statusText.innerText = ' Listening & analyzing acoustic frequencies...';
   if (coreBtn) coreBtn.style.animation = 'at-glow-pulse 0.8s infinite';
   if (sweep) sweep.style.animationDuration = '0.9s';
 
@@ -17631,7 +17720,7 @@ function startRadarListening() {
 
     if (match) {
       currentRadarSong = match;
-      if (statusText) statusText.innerText = '✨ Track Identified!';
+      if (statusText) statusText.innerText = 'Track Identified!';
       if (coreBtn) coreBtn.style.animation = 'none';
       if (sweep) sweep.style.animationDuration = '2.2s';
 
@@ -17742,7 +17831,7 @@ async function processPlaylistImport() {
   if (typeof renderUserPlaylistsView === 'function') renderUserPlaylistsView();
   if (typeof renderUserPlaylistsInLibrary === 'function') renderUserPlaylistsInLibrary();
 
-  showToast('✨ Successfully imported ' + importedTracks.length + ' tracks into "' + playlistName + '"!');
+  showToast('Successfully imported ' + importedTracks.length + ' tracks into "' + playlistName + '"!');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -17992,13 +18081,13 @@ function setSleepTimer(val) {
   }
 
   if (badge) {
-    badge.innerText = `⏱ ${Math.ceil(sleepTimerRemaining / 60)}m`;
+    badge.innerText = ` ${Math.ceil(sleepTimerRemaining / 60)}m`;
     badge.style.display = 'inline-block';
   }
 
   sleepTimerId = setInterval(() => {
     sleepTimerRemaining--;
-    if (badge) badge.innerText = `⏱ ${Math.ceil(sleepTimerRemaining / 60)}m`;
+    if (badge) badge.innerText = ` ${Math.ceil(sleepTimerRemaining / 60)}m`;
     if (sleepTimerRemaining <= 0) {
       clearInterval(sleepTimerId);
       sleepTimerId = null;
@@ -18116,10 +18205,10 @@ function setEqualizerPreset(preset, showNotification = true) {
 
   const presets = {
     flat: 'Flat / Natural Audio',
-    bass: '🔊 Bass Boost (+6dB)',
-    vocal: '🎤 Vocal Clarify',
-    lofi: '☕ Chill Lofi Warmth',
-    spatial: '🎧 Spatial 3D Audio'
+    bass: 'Bass Boost (+6dB)',
+    vocal: 'Vocal Clarify',
+    lofi: 'Lofi Warmth',
+    spatial: 'Spatial 3D Audio'
   };
 
   if (showNotification && typeof showToast === 'function') {
@@ -18290,7 +18379,7 @@ function handleLikeClick(event, el) {
   try {
     const song = JSON.parse(decodeURIComponent(raw));
     VinylogueStorage.addLikedSong(song);
-    el.innerText = '♥ Liked';
+    el.innerText = 'Liked';
     el.classList.add('active');
   } catch (err) {
     console.error('Like error:', err);
@@ -18522,47 +18611,42 @@ const HOMEPAGE_VIBE_PRESETS = {
   'top-vibe': {
     name: 'Top Vibe Matches',
     label: 'Top Vibe Matches',
-    emoji: '🔥',
     vector: { energy: 0.78, tempo: 0.72, darkness: 0.65, lyrical: 0.88, melodic: 0.85, electronic: 0.45, intimacy: 0.60, nostalgia: 0.70 }
   },
   'late-night': {
     name: 'Late Night Vibe',
     label: 'Late Night Vibe',
-    emoji: '🌙',
     vector: { energy: 0.25, tempo: 0.35, darkness: 0.60, lyrical: 0.50, melodic: 0.70, electronic: 0.50, intimacy: 0.85, nostalgia: 0.65 }
   },
   'high-energy': {
     name: 'High Energy',
     label: 'High Energy',
-    emoji: '⚡',
     vector: { energy: 0.90, tempo: 0.85, darkness: 0.40, lyrical: 0.50, melodic: 0.75, electronic: 0.80, intimacy: 0.20, nostalgia: 0.35 }
   },
   'deep-focus': {
     name: 'Deep Focus',
     label: 'Deep Focus',
-    emoji: '🎧',
     vector: { energy: 0.40, tempo: 0.50, darkness: 0.35, lyrical: 0.05, melodic: 0.65, electronic: 0.70, intimacy: 0.60, nostalgia: 0.50 }
   },
   'melancholy': {
     name: 'Melancholy',
     label: 'Melancholy',
-    emoji: '🌧',
     vector: { energy: 0.30, tempo: 0.30, darkness: 0.80, lyrical: 0.85, melodic: 0.70, electronic: 0.20, intimacy: 0.80, nostalgia: 0.80 }
   }
 };
 
 const CATEGORY_META = {
-  'all': { label: 'All Discoveries', emoji: '✨', color: '#ED5564', sub: 'Curated mix of trending YouTube tracks & Vinylogue acoustic discoveries' },
-  'top-vibe': { label: 'Top Vibe Matches', emoji: '🔥', color: '#FF6B35', sub: 'Direct mathematical cosine matches against your personal listening profile' },
-  'late-night': { label: 'Late Night Vibe', emoji: '🌙', color: '#7928CA', sub: 'Subdued energy, nocturnal warmth, and intimate acoustic textures' },
-  'high-energy': { label: 'High Energy', emoji: '⚡', color: '#EF4444', sub: 'Fast tempo, driving percussion, and high-octane punch to power you up' },
-  'deep-focus': { label: 'Deep Focus', emoji: '🎧', color: '#06B6D4', sub: 'Low lyrical distraction, steady tempo, and immersive rhythmic flow' },
-  'melancholy': { label: 'Melancholy', emoji: '🌧', color: '#4A6984', sub: 'Intimate, poetic lyricism, emotional weight, and somber melodies' },
-  'desi-hiphop': { label: 'Desi Hip-Hop', emoji: '🎤', color: '#E63946', sub: 'Underground bars, poetic Urdu/Hindi cadences, and raw DHH anthems' },
-  'melodic-rap': { label: 'Melodic Rap', emoji: '🌊', color: '#9333EA', sub: 'Harmonic flows, emotive 808s, and modern introspective rap' },
-  'rnb': { label: 'R&B & Soul', emoji: '💜', color: '#D946EF', sub: 'Velvety vocals, lush neo-soul chords, and modern R&B grooves' },
-  'synthpop': { label: 'Synthwave', emoji: '⚡', color: '#FF2A7A', sub: 'Retro-futuristic analog arpeggios, cyberpunk basslines, and 80s neon nostalgia' },
-  'indie': { label: 'Indie & Alt', emoji: '🎸', color: '#F59E0B', sub: 'Jangle guitars, poignant lyrics, indie rock grit, and authentic songwriting' }
+  'all': { label: 'All Discoveries', color: '#ED5564', sub: 'Curated mix of trending YouTube tracks & Vinylogue acoustic discoveries' },
+  'top-vibe': { label: 'Top Vibe Matches', color: '#FF6B35', sub: 'Direct mathematical cosine matches against your personal listening profile' },
+  'late-night': { label: 'Late Night Vibe', color: '#7928CA', sub: 'Subdued energy, nocturnal warmth, and intimate acoustic textures' },
+  'high-energy': { label: 'High Energy', color: '#EF4444', sub: 'Fast tempo, driving percussion, and high-octane punch to power you up' },
+  'deep-focus': { label: 'Deep Focus', color: '#06B6D4', sub: 'Low lyrical distraction, steady tempo, and immersive rhythmic flow' },
+  'melancholy': { label: 'Melancholy', color: '#4A6984', sub: 'Intimate, poetic lyricism, emotional weight, and somber melodies' },
+  'desi-hiphop': { label: 'Desi Hip-Hop', color: '#E63946', sub: 'Underground bars, poetic Urdu/Hindi cadences, and raw DHH anthems' },
+  'melodic-rap': { label: 'Melodic Rap', color: '#9333EA', sub: 'Harmonic flows, emotive 808s, and modern introspective rap' },
+  'rnb': { label: 'R&B & Soul', color: '#D946EF', sub: 'Velvety vocals, lush neo-soul chords, and modern R&B grooves' },
+  'synthpop': { label: 'Synthwave', color: '#FF2A7A', sub: 'Retro-futuristic analog arpeggios, cyberpunk basslines, and 80s neon nostalgia' },
+  'indie': { label: 'Indie & Alt', color: '#F59E0B', sub: 'Jangle guitars, poignant lyrics, indie rock grit, and authentic songwriting' }
 };
 
 function computeVectorCosine(a, b) {
@@ -18720,7 +18804,7 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = qpShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">⚡</span> Quick Picks (YouTube &amp; Vinylogue Mix)'
+        ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Quick Picks (YouTube &amp; Vinylogue Mix)'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Quick Picks · ' + meta.label + ' Mix';
     }
     if (subEl) subEl.innerText = meta.sub;
@@ -18732,7 +18816,7 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = sdShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">🎛</span> Speed Dial &amp; Trending Songs'
+        ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Speed Dial &amp; Trending Songs'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Speed Dial · ' + meta.label;
     }
     if (subEl) {
@@ -18748,7 +18832,7 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = fShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">⏳</span> Vinylogue Gems &amp; Deep Cuts'
+        ? '<span style="color:var(--at-accent);"></span> Vinylogue Gems &amp; Deep Cuts'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Deep Cuts · ' + meta.label + ' Acoustic Gems';
     }
     if (subEl) {
@@ -18764,7 +18848,7 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = simShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);">✨</span> Similar to Your Heavy Rotation'
+        ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Similar to Your Heavy Rotation'
         : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Similar · ' + meta.label + ' Recommendations';
     }
     if (subEl) {
@@ -18926,9 +19010,9 @@ function renderYouTubeGrid(allRecs, category) {
       '<div class="yt-card-tags"><span class="yt-badge-match">' + (song.matchPct || '96%') + ' Match</span><span class="badge" style="font-size: 10px; padding: 1px 6px;">' + song.genre + '</span><span class="yt-badge-new">New Discovery</span></div>' +
       '<div class="yt-card-actions" onclick="event.stopPropagation();">' +
       '<button class="secondary small" style="font-size: 11px; padding: 3px 8px; color: #E62117; font-weight: 600;" onclick="event.stopPropagation(); playSongInBottomPlayer(JSON.parse(decodeURIComponent(\'' + songDataJson + '\')), true)">▶ Play</button>' +
-      '<button class="secondary small" style="font-size: 11px; padding: 3px 8px;" onclick="event.stopPropagation(); openVideoModal(\'' + song.videoId + '\', \'' + safeTitle + '\', \'' + safeArtist + '\', \'' + safeGenre + '\', \'' + safeViews + '\')">📺 Video</button>' +
+      '<button class="secondary small" style="font-size: 11px; padding: 3px 8px;" onclick="event.stopPropagation(); openVideoModal(\'' + song.videoId + '\', \'' + safeTitle + '\', \'' + safeArtist + '\', \'' + safeGenre + '\', \'' + safeViews + '\')"> Video</button>' +
       '<a href="' + ytUrl + '" target="_blank" rel="noopener noreferrer" class="btn secondary small" style="font-size: 11px; padding: 3px 8px;" onclick="event.stopPropagation();">↗ YouTube</a>' +
-      '<button class="secondary small" style="font-size: 11px; padding: 3px 8px;" data-song="' + songDataJson + '" onclick="handleLikeClick(event, this)">♥ Like</button>' +
+      '<button class="secondary small" style="font-size: 11px; padding: 3px 8px;" data-song="' + songDataJson + '" onclick="handleLikeClick(event, this)"> Like</button>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -18966,7 +19050,7 @@ function filterHomeCategory(cat, btn) {
   renderYouTubeGrid(rankedRecs, currentHomeCategory);
   initSwipeDeck(rankedRecs);
 
-  const meta = CATEGORY_META[currentHomeCategory] || { label: currentHomeCategory, emoji: '✨' };
+  const meta = CATEGORY_META[currentHomeCategory] || { label: currentHomeCategory, };
   if (typeof showToast === 'function') {
     showToast(meta.emoji ? (meta.emoji + ' Showing ' + meta.label + ' recommendations') : ('Showing ' + meta.label + ' recommendations'));
   }
@@ -19031,7 +19115,7 @@ function renderTopSwipeCard() {
 
   if (swipeCurrentIndex >= swipeDeckItems.length) {
     container.innerHTML = '<div class="swipe-card" style="display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px;">' +
-      '<div style="font-size: 48px; margin-bottom: 16px;">🎉</div>' +
+      '<div style="font-size: 48px; margin-bottom: 16px;"></div>' +
       '<h3 style="margin-bottom: 8px;">All Caught Up!</h3>' +
       '<p class="text-muted" style="margin-bottom: 20px;">You have explored all top unlistened recommendations in this batch.</p>' +
       '<button onclick="resetSwipeDeck()">Re-shuffle Fresh Deck</button>' +
@@ -19276,7 +19360,7 @@ function renderGenreStations(recs) {
         '<div class="yt-card-artist" style="font-size: 12px; margin-bottom: 4px;">' + song.artist + ' ✓</div>' +
         '<div class="flex justify-between items-center" style="margin-top: 6px;">' +
         '<span class="yt-badge-match">' + (song.matchPct || '98% Match') + '</span>' +
-        '<button class="secondary small" style="font-size: 10px; padding: 2px 6px;" data-song="' + songDataJson + '" onclick="handleLikeClick(event, this)">♥ Like</button>' +
+        '<button class="secondary small" style="font-size: 10px; padding: 2px 6px;" data-song="' + songDataJson + '" onclick="handleLikeClick(event, this)"> Like</button>' +
         '</div>' +
         '</div>' +
         '</div>' +
@@ -19468,7 +19552,7 @@ const VinylogueDBStore = {
 
     if (dbFile && dbFile.name) {
       const mb = (dbFile.bytes.length / (1024 * 1024)).toFixed(2);
-      if (nameLabel) nameLabel.innerText = '📁 Stored Database: ' + dbFile.name;
+      if (nameLabel) nameLabel.innerText = ' Stored Database: ' + dbFile.name;
       if (detailLabel) detailLabel.innerText = mb + ' MB · Persisted in browser IndexedDB (Loaded automatically)';
       if (badge) {
         badge.innerText = 'Saved in Browser';
@@ -19477,7 +19561,7 @@ const VinylogueDBStore = {
       }
       if (gateBadge) gateBadge.innerHTML = '● Stored Database Active: <strong>' + dbFile.name + '</strong> stays stored until you clear it.';
     } else if (playlist && playlist.tracks && playlist.tracks.length > 0) {
-      if (nameLabel) nameLabel.innerText = '📋 Stored Playlist: ' + playlist.tracks.length + ' tracks';
+      if (nameLabel) nameLabel.innerText = ' Stored Playlist: ' + playlist.tracks.length + ' tracks';
       if (detailLabel) detailLabel.innerText = 'Persisted in browser storage (Loaded automatically)';
       if (badge) {
         badge.innerText = 'Playlist Saved';
@@ -20394,7 +20478,7 @@ const VinylogueAuth = {
     if (trimmed.startsWith('GOCSPX-')) {
       if (warning) {
         warning.style.display = 'block';
-        warning.innerHTML = '⚠️ <strong>Client Secret detected!</strong> Strings starting with <code>GOCSPX-</code> are Google OAuth Client Secrets. Web apps only use the <strong>Client ID</strong> (ending with <code>.apps.googleusercontent.com</code>). Please copy the Client ID from Google Cloud Console.';
+        warning.innerHTML = '<strong>Client Secret detected!</strong> Strings starting with <code>GOCSPX-</code> are Google OAuth Client Secrets. Web apps only use the <strong>Client ID</strong> (ending with <code>.apps.googleusercontent.com</code>). Please copy the Client ID from Google Cloud Console.';
       }
       if (input) input.style.borderColor = '#ef4444';
     } else {
@@ -20690,7 +20774,7 @@ const VinylogueAuth = {
               </div>
               <div>
                 <div style="font-size:16px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px;">
-                  <span>⚡ YouTube &amp; Vinylogue Mixed Feed</span>
+                  <span> YouTube &amp; Vinylogue Mixed Feed</span>
                   <span style="font-size:11px; padding:2px 8px; border-radius:12px; background:rgba(255,0,0,0.12); color:#FF0000; font-weight:700;">LIVE</span>
                 </div>
                 <div style="font-size:13px; color:var(--muted); margin-top:2px;">
@@ -20706,10 +20790,10 @@ const VinylogueAuth = {
                 <span>⟳ Refresh Feed</span>
               </button>
               <button class="secondary small" onclick="switchView('paste')" style="font-size:12px; font-weight:600; padding:8px 14px; border-radius:20px;">
-                <span>📋 Paste Playlist</span>
+                <span> Paste Playlist</span>
               </button>
               <button class="secondary small" onclick="switchView('overview')" style="font-size:12px; font-weight:600; padding:8px 14px; border-radius:20px;">
-                <span>📁 Upload .db</span>
+                <span> Upload .db</span>
               </button>
             </div>
           </div>
@@ -21045,7 +21129,7 @@ const VinylogueBackup = {
       if (typeof showToast === 'function') showToast('Loading database archive: ' + file.name);
       if (typeof handleFileSelected === 'function') {
         await handleFileSelected(event);
-        setStatus('✅ Successfully loaded ' + file.name);
+        setStatus('Successfully loaded ' + file.name);
       }
       return;
     }
@@ -21066,12 +21150,12 @@ const VinylogueBackup = {
 
         if (data) {
           this.restoreData(data);
-          setStatus('✅ Successfully restored backup from ' + (data.exportedAt || file.name));
+          setStatus('Successfully restored backup from ' + (data.exportedAt || file.name));
           if (typeof showToast === 'function') showToast('Library and settings restored from backup!');
         }
       } catch (err) {
         console.error('Restore error:', err);
-        setStatus('❌ Failed to parse backup file');
+        setStatus('Failed to parse backup file');
       }
     };
     reader.readAsText(file);
@@ -21428,7 +21512,7 @@ function handleMusicSearch(query) {
     });
 
     html += '<div class="at-search-item" style="border-top: 1px solid rgba(255,255,255,0.06); background: rgba(237,85,100,0.05);" onclick="executeMusicSearch(\'' + trimmed.replace(/'/g, "\\'") + '\');">' +
-      '<div style="font-size:16px; padding: 0 10px; color: var(--at-accent);">🔍</div>' +
+      '<div style="display:flex; align-items:center; padding: 0 10px; color: var(--at-accent);"><svg width="16" height="16" viewBox="0 0 24 24" class="ui-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
       '<div class="at-search-item-info">' +
       '<div class="at-search-item-title" style="color: var(--at-accent); font-weight:700;">View All Online Results in Search Screen ↗</div>' +
       '</div>' +
@@ -22013,7 +22097,7 @@ function renderAlbumCards(albums, prefixHtml = '') {
           <div class="yt-play-circle" title="Play Entire Album" onclick="event.stopPropagation(); playEntireAlbum(JSON.parse(decodeURIComponent('${albumDataJson}')))">▶</div>
         </div>
         <div style="position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); color: #ffffff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; letter-spacing: 0.5px; border: 1px solid rgba(255,255,255,0.15);">
-          💿 ALBUM
+          ALBUM
         </div>
         <div class="yt-duration" style="background: rgba(0,0,0,0.85);">${tracksText}</div>
       </div>
@@ -22217,7 +22301,7 @@ function renderSearchScreenResults(query) {
     const libMatches = getLibrarySearchResults(trimmed);
     if (libMatches.length === 0) {
       container.innerHTML = `<div style="grid-column: 1 / -1; padding: 40px; text-align: center; color: var(--muted);">
-        <div style="font-size: 36px; margin-bottom: 8px;">📚</div>
+        <div class="empty-state-icon-circle"><svg width="28" height="28" viewBox="0 0 24 24" class="ui-icon"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
         <div style="font-size: 16px; font-weight: 700; color: var(--ink);">${trimmed ? 'No matching tracks found in your library for "' + trimmed + '"' : 'Your uploaded library is empty'}</div>
         <p style="font-size: 13px; margin-top: 6px;">Upload a .db database on the overview page or switch to "All Results" to discover music online.</p>
       </div>`;
@@ -22245,7 +22329,7 @@ function renderSearchScreenResults(query) {
       if (currentSearchScreenQuery !== trimmed || currentSearchFilter !== 'albums') return;
       if (!albums || albums.length === 0) {
         container.innerHTML = `<div style="grid-column: 1 / -1; padding: 40px; text-align: center; color: var(--muted);">
-          <div style="font-size: 36px; margin-bottom: 8px;">💿</div>
+          <div class="empty-state-icon-circle"><svg width="28" height="28" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div>
           <div style="font-size: 16px; font-weight: 700; color: var(--ink);">No official albums found for "${trimmed}"</div>
           <p style="font-size: 13px; margin-top: 6px;">Try searching by artist name or album title (e.g. "Kanye West", "Kendrick Lamar", "After Hours").</p>
         </div>`;
@@ -22306,7 +22390,7 @@ function renderSearchScreenResults(query) {
 
     if (filtered.length === 0) {
       container.innerHTML = `<div style="grid-column: 1 / -1; padding: 40px; text-align: center; color: var(--muted);">
-        <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
+        <div class="empty-state-icon-circle"><svg width="28" height="28" viewBox="0 0 24 24" class="ui-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
         <div style="font-size: 16px; font-weight: 700; color: var(--ink);">No direct results found for "${trimmed}"</div>
         <p style="font-size: 13px; margin-top: 6px;">Click below to stream "${trimmed}" directly via YouTube search:</p>
         <button class="accent small" style="margin-top: 10px; padding: 8px 18px;" onclick="executeMusicSearch('${trimmed.replace(/'/g, "\\'")}')">▶ Stream "${trimmed}" on YouTube</button>
@@ -22476,7 +22560,7 @@ function shuffleHomeRecommendations(btn) {
     );
   }
   if (typeof showToast === 'function') {
-    showToast('🎲 Shuffled recommendations with fresh discoveries!');
+    showToast('Shuffled recommendations with fresh discoveries!');
   }
 }
 
@@ -22781,7 +22865,7 @@ function renderHistoryPanel() {
   
   const history = getListenHistory();
   if (history.length === 0) {
-    container.innerHTML = '<div style="text-align:center; padding: 40px 20px; color: var(--muted);"><div style="font-size:32px; margin-bottom:12px;">🕐</div><p>No listening history yet.<br>Play a track to start recording.</p></div>';
+    container.innerHTML = '<div style="text-align:center; padding: 40px 20px; color: var(--muted);"><div style="font-size:32px; margin-bottom:12px;"></div><p>No listening history yet.<br>Play a track to start recording.</p></div>';
     return;
   }
   
@@ -22876,7 +22960,7 @@ function renderPlaylistsPanel() {
   if (playlists.length === 0) {
     container.innerHTML = `
       <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; border: 1.5px dashed var(--border); border-radius: 16px; background: rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 8px 0 24px 0;">
-        <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--sleeve); display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid var(--border);">💿</div>
+        <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--sleeve); display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid var(--border);"></div>
         <div style="font-size: 16px; font-weight: 700; color: var(--ink);">No playlists created yet</div>
         <div style="font-size: 13px; color: var(--muted); max-width: 360px; line-height: 1.5;">You haven't created any playlists yet. Start a new custom playlist or import one from YouTube Music below.</div>
         <button class="accent" onclick="openCreatePlaylistModal()" style="margin-top: 6px; padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px;">
@@ -22898,7 +22982,7 @@ function renderPlaylistsPanel() {
       if (tracks[i] && (tracks[i].artwork || tracks[i].thumbnail)) {
         mosaicHtml += `<img src="${tracks[i].artwork || tracks[i].thumbnail}" onerror="this.style.display='none'">`;
       } else {
-        mosaicHtml += `<div class="empty-slot">♪</div>`;
+        mosaicHtml += `<div class="empty-slot"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon" style="stroke:rgba(255,255,255,0.4);"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>`;
       }
     }
     mosaicHtml += '</div>';
@@ -23005,7 +23089,7 @@ function openPlaylistDetail(id) {
     if (t && (t.artwork || t.thumbnail)) {
       mosaicHtml += `<img src="${t.artwork || t.thumbnail}" onerror="this.style.display='none'">`;
     } else {
-      mosaicHtml += `<div class="empty-slot" style="font-size:32px;">♪</div>`;
+      mosaicHtml += `<div class="empty-slot" style="display:flex;align-items:center;justify-content:center;"><svg width="28" height="28" viewBox="0 0 24 24" class="ui-icon" style="stroke:rgba(255,255,255,0.4);"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>`;
     }
   }
   mosaicHtml += '</div>';
@@ -23356,7 +23440,7 @@ const YOUTUBE_CONNECTED_PLAYLISTS = [
   },
   {
     id: 'yt_naam_sujal',
-    name: 'naam sujal 🍂🔥',
+    name: 'naam sujal',
     creator: 'Alistair Valecrest(Theonot)',
     count: 28,
     tracks: [
@@ -23483,7 +23567,7 @@ const YOUTUBE_CONNECTED_PLAYLISTS = [
     name: 'West',
     creator: 'Shoyal Siddiqui',
     count: 301,
-    tracks: [{"title":"WILDFLOWER","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"ocean eyes","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"TV Girl - Lovers Rock","artist":"Somber Sounds","duration":"3:30","videoId":""},{"title":"On & On","artist":"Cartoon, Jéja & Daniel Levi","duration":"3:30","videoId":""},{"title":"we fell in love in october","artist":"Marie Ulven","duration":"3:30","videoId":""},{"title":"Chamber Of Reflection","artist":"Mac DeMarco","duration":"3:30","videoId":""},{"title":"Rock That Body","artist":"The Black Eyed Peas","duration":"3:30","videoId":""},{"title":"I Took A Pill In Ibiza (Seeb Remix)","artist":"Mike Posner","duration":"3:30","videoId":""},{"title":"drivers license (Official Video)","artist":"Olivia Rodrigo","duration":"3:30","videoId":""},{"title":"Strangers","artist":"Kenya Grace","duration":"3:30","videoId":""},{"title":"Toosie Slide","artist":"Drake","duration":"3:30","videoId":""},{"title":"ROCKSTAR (feat. Roddy Ricch)","artist":"DaBaby","duration":"3:30","videoId":""},{"title":"Sadeness - Part i (Official Video)","artist":"Enigma","duration":"3:30","videoId":""},{"title":"Hey There Delilah","artist":"Plain White T's","duration":"3:30","videoId":""},{"title":"Plain Jane (Official Audio)","artist":"A$AP Ferg","duration":"3:30","videoId":""},{"title":"…baby one more time","artist":"The Marías","duration":"3:30","videoId":""},{"title":"Mazzy Star -  Fade Into You","artist":"akann","duration":"3:30","videoId":""},{"title":"Intro (Infected)","artist":"Sickick","duration":"3:30","videoId":""},{"title":"Backyard Boy","artist":"Claire Rosinkranz","duration":"3:30","videoId":""},{"title":"Bodak Yellow","artist":"Cardi B","duration":"3:30","videoId":""},{"title":"I Thought I Saw Your Face Today","artist":"She & Him","duration":"3:30","videoId":""},{"title":"love nwantiti (ah ah ah)","artist":"CKay","duration":"3:30","videoId":""},{"title":"Forever Young","artist":"Alphaville","duration":"3:30","videoId":""},{"title":"Only Love Can Hurt Like This","artist":"Paloma Faith","duration":"3:30","videoId":""},{"title":"Cry","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Sunsetz","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Apocalypse","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Everybody Dies In Their Nightmares","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Don't Matter","artist":"Akon","duration":"3:30","videoId":""},{"title":"You Right (Official Video)","artist":"Doja Cat & The Weeknd","duration":"3:30","videoId":""},{"title":"Yolanda Be Cool & DCUP - We No Speak Americano (Official Video)","artist":"Sweat It Out","duration":"3:30","videoId":""},{"title":"Love Me Again","artist":"John Newman","duration":"3:30","videoId":""},{"title":"Die For You","artist":"Joji","duration":"3:30","videoId":""},{"title":"Riptide","artist":"Vance Joy","duration":"3:30","videoId":""},{"title":"What Makes You Beautiful","artist":"One Direction","duration":"3:30","videoId":""},{"title":"WILDFLOWER (BILLIE BY FINNEAS)","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"Worth It (feat. Kid Ink)","artist":"Fifth Harmony","duration":"3:30","videoId":""},{"title":"Call Me Maybe","artist":"Carly Rae Jepsen","duration":"3:30","videoId":""},{"title":"One Of The Girls","artist":"The Weeknd, JENNIE & Lily-Rose Depp","duration":"3:30","videoId":""},{"title":"Replay","artist":"Iyaz","duration":"3:30","videoId":""},{"title":"Whatcha Say","artist":"Jason Derulo","duration":"3:30","videoId":""},{"title":"Often","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"POPSTAR (feat. Drake)","artist":"DJ Khaled","duration":"3:30","videoId":""},{"title":"Lonely","artist":"Justin Bieber & benny blanco","duration":"3:30","videoId":""},{"title":"Yummy","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Eenie Meenie","artist":"Sean Kingston & Justin Bieber","duration":"3:30","videoId":""},{"title":"One Kiss","artist":"Calvin Harris & Dua Lipa","duration":"3:30","videoId":""},{"title":"Sway","artist":"Michael Bublé","duration":"3:30","videoId":""},{"title":"Never Gonna Give You Up","artist":"Rick Astley","duration":"3:30","videoId":""},{"title":"timmies - tell me why i'm waiting (ft. shiloh)","artist":"Soul remedy","duration":"3:30","videoId":""},{"title":"Sweet Dreams (Are Made of This)","artist":"Eurythmics","duration":"3:30","videoId":""},{"title":"The Nights","artist":"Avicii","duration":"3:30","videoId":""},{"title":"Stressed Out","artist":"twenty one pilots","duration":"3:30","videoId":""},{"title":"Yellow","artist":"Coldplay","duration":"3:30","videoId":""},{"title":"The Less I Know The Better (Audio)","artist":"Tame Impala","duration":"3:30","videoId":""},{"title":"I Love You So","artist":"The Walters","duration":"3:30","videoId":""},{"title":"Freaks","artist":"Surf Curse","duration":"3:30","videoId":""},{"title":"I Ain't Worried","artist":"OneRepublic","duration":"3:30","videoId":""},{"title":"Timber (featuring Ke$ha - Official Video)","artist":"Pitbull & Ke$ha","duration":"3:30","videoId":""},{"title":"Poker Face","artist":"Lady Gaga","duration":"3:30","videoId":""},{"title":"ريكمس حماسي 🔥- Blue (Video Music official)","artist":"منتظر دي جي","duration":"3:30","videoId":""},{"title":"Black Beatles (feat. Gucci Mane)","artist":"Rae Sremmurd","duration":"3:30","videoId":""},{"title":"Him & I","artist":"G-Eazy","duration":"3:30","videoId":""},{"title":"Stand By Me","artist":"Ben E. King","duration":"3:30","videoId":""},{"title":"My Way (2008 Remastered)","artist":"Frank Sinatra","duration":"3:30","videoId":""},{"title":"Put Your Head On My Shoulder","artist":"Paul Anka","duration":"3:30","videoId":""},{"title":"Gimme! Gimme! Gimme! (A Man After Midnight)","artist":"ABBA","duration":"3:30","videoId":""},{"title":"In the Name of Love","artist":"Martin Garrix & Bebe Rexha","duration":"3:30","videoId":""},{"title":"Mask Off (Official Music Video)","artist":"Future","duration":"3:30","videoId":""},{"title":"Skyfall (Official Lyric Video)","artist":"Adele","duration":"3:30","videoId":""},{"title":"Back To Black","artist":"Amy Winehouse","duration":"3:30","videoId":""},{"title":"Somewhere Only We Know","artist":"Keane","duration":"3:30","videoId":""},{"title":"Dark Horse (feat. Juicy J)","artist":"Katy Perry","duration":"3:30","videoId":""},{"title":"Dancin - Krono Remix (Official Video) (feat. Luvli)","artist":"Aaron Smith","duration":"3:30","videoId":""},{"title":"Cheri Cheri Lady","artist":"Modern Talking","duration":"3:30","videoId":""},{"title":"Take on Me","artist":"a-ha","duration":"3:30","videoId":""},{"title":"Look At Me!","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"changes","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"XXXTENTACION - SAD!","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Moonlight","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Jocelyn Flores","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Fat Juicy &... (Radio Edit)","artist":"Sexyy Red & Bruno Mars","duration":"3:30","videoId":""},{"title":"Die With A Smile","artist":"Lady Gaga & Bruno Mars","duration":"3:30","videoId":""},{"title":"Wake Up in the Sky","artist":"Gucci Mane, Kodak Black & Bruno Mars","duration":"3:30","videoId":""},{"title":"APT.","artist":"ROSÉ & Bruno Mars","duration":"3:30","videoId":""},{"title":"The Lazy Song","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Six Days (Remix) (feat. Mos Def)","artist":"DJ Shadow","duration":"3:30","videoId":""},{"title":"Something About You","artist":"Dent May & Eyedress","duration":"3:30","videoId":""},{"title":"Jealous","artist":"Eyedress","duration":"3:30","videoId":""},{"title":"Diet Mountain Dew","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Yeah! (feat. Lil Jon & Ludacris)","artist":"Usher","duration":"3:30","videoId":""},{"title":"No Surprises","artist":"Radiohead","duration":"3:30","videoId":""},{"title":"Margaret (Audio) (feat. Bleachers)","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Summertime Sadness","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Mr Saxobeat (Maan Studio Remix)","artist":"Alexandra Stan","duration":"3:30","videoId":""},{"title":"BAND4BAND","artist":"Central Cee & Lil Baby","duration":"3:30","videoId":""},{"title":"Harleys In Hawaii","artist":"Katy Perry","duration":"3:30","videoId":""},{"title":"Dance Monkey","artist":"Tones And I","duration":"3:30","videoId":""},{"title":"Moonlight","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"It's You","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"Hips Don't Lie (feat. Wyclef Jean)","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Waka Waka","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Whenever, Wherever","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Imagine","artist":"Shiloh Dynasty & Lit Cosmo","duration":"3:30","videoId":""},{"title":"would you be my baby","artist":"Shiloh Dynasty & gsounds99","duration":"3:30","videoId":""},{"title":"Losing Interest","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"youre mine","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Again","artist":"Shiloh Dynasty & Timmies","duration":"3:30","videoId":""},{"title":"Novacaine","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Happy Nation","artist":"Ace of Base","duration":"3:30","videoId":""},{"title":"Watermelon Sugar (Official Video)","artist":"Harry Styles","duration":"3:30","videoId":""},{"title":"As It Was (Official Video)","artist":"Harry Styles","duration":"3:30","videoId":""},{"title":"Daylight (Official Music Video)","artist":"David Kushner","duration":"3:30","videoId":""},{"title":"Everyday Normal Guy 2","artist":"Jon Lajoie / Wolfie’s Just Fine","duration":"3:30","videoId":""},{"title":"Golden Brown","artist":"The Stranglers","duration":"3:30","videoId":""},{"title":"yung kai - blue (official music video)","artist":"yung kai","duration":"3:30","videoId":""},{"title":"Turn Down for What","artist":"DJ Snake & Lil Jon","duration":"3:30","videoId":""},{"title":"Sailor Song","artist":"Gigi Perez","duration":"3:30","videoId":""},{"title":"Let Me Love You (feat. Justin Bieber)","artist":"DJ Snake","duration":"3:30","videoId":""},{"title":"Animals","artist":"Martin Garrix","duration":"3:30","videoId":""},{"title":"Mild High Club - Homage (Lyrics)","artist":"InvertOG","duration":"3:30","videoId":""},{"title":"ROXANNE (Official Video)","artist":"Arizona Zervas","duration":"3:30","videoId":""},{"title":"90sFlav - Call me","artist":"Mr Microverse","duration":"3:30","videoId":""},{"title":"Million Ways","artist":"HRVY","duration":"3:30","videoId":""},{"title":"How Long","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"Havana (Audio) (feat. Young Thug)","artist":"Camila Cabello","duration":"3:30","videoId":""},{"title":"Cheap Thrills","artist":"Sia","duration":"3:30","videoId":""},{"title":"I'm Good (Blue)","artist":"David Guetta & Bebe Rexha","duration":"3:30","videoId":""},{"title":"Criminal","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Dum Dee Dum (JiKay Remix)","artist":"Keys N Krates","duration":"3:30","videoId":""},{"title":"Get Low","artist":"DJ Snake & Dillon Francis","duration":"3:30","videoId":""},{"title":"The Riddle (Radio Edit Mix)","artist":"Marvin & Prezioso","duration":"3:30","videoId":""},{"title":"SAINt JHN - \"Roses\" Imanbek Remix (Official Audio)","artist":"SAINt JHN","duration":"3:30","videoId":""},{"title":"Jericho","artist":"Iniko","duration":"3:30","videoId":""},{"title":"Bizzey - Traag ft. Jozo & Kraantje Pappie (prod. Ramiks & Bizzey)","artist":"noahsarklabel","duration":"3:30","videoId":""},{"title":"Dum Dee Dum","artist":"Keys N Krates","duration":"3:30","videoId":""},{"title":"I'll Keep You Safe","artist":"sagun & Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Love Nwantiti (Acoustic Version)","artist":"CKay","duration":"3:30","videoId":""},{"title":"Dance With the Devil","artist":"Immortal Technique","duration":"3:30","videoId":""},{"title":"Soul Tied | Official Lyric Video","artist":"Ashley Singh","duration":"3:30","videoId":""},{"title":"Duvet","artist":"bôa","duration":"3:30","videoId":""},{"title":"The Marías, no one noticed (slowed)","artist":"Rafael Cristo","duration":"3:30","videoId":""},{"title":"Noizy - Follow You (She Never Come Back) SLOWED","artist":"ObbyMax","duration":"3:30","videoId":""},{"title":"The Lost Soul Down X Lost Soul","artist":"NBSPLV","duration":"3:30","videoId":""},{"title":"Sunset Lover","artist":"Petit Biscuit","duration":"3:30","videoId":""},{"title":"The Winner Takes It All","artist":"ABBA","duration":"3:30","videoId":""},{"title":"Angeleyes","artist":"ABBA","duration":"3:30","videoId":""},{"title":"Alone","artist":"Alan Walker","duration":"3:30","videoId":""},{"title":"Something Going On (Kompa Gouyad Extended Mix) (feat. Gellokeyzz, G-Mixx, DJ Benjimix & GaeGae)","artist":"Kaysha","duration":"3:30","videoId":""},{"title":"Ladyfingers","artist":"Herb Alpert & The Tijuana Brass","duration":"3:30","videoId":""},{"title":"Faded","artist":"Alan Walker","duration":"3:30","videoId":""},{"title":"Cradles","artist":"Sub Urban","duration":"3:30","videoId":""},{"title":"Alone","artist":"Marshmello","duration":"3:30","videoId":""},{"title":"I Bet on Losing Dogs","artist":"Mitski","duration":"3:30","videoId":""},{"title":"sapientdream - Pastlives (lyrics)","artist":"TheGoodVibe","duration":"3:30","videoId":""},{"title":"505","artist":"Arctic Monkeys","duration":"3:30","videoId":""},{"title":"telepatía","artist":"Kali Uchis","duration":"3:30","videoId":""},{"title":"Careless Whisper","artist":"George Michael","duration":"3:30","videoId":""},{"title":"Stereo Love (Extended Mix)","artist":"Edward Maya & Vika Jigulina","duration":"3:30","videoId":""},{"title":"Hate Me (Official Video)","artist":"Ellie Goulding & Juice WRLD","duration":"3:30","videoId":""},{"title":"One Less Lonely Girl","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Never Say Never (feat. Jaden)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Under The Influence (Official Video)","artist":"Chris Brown","duration":"3:30","videoId":""},{"title":"FRIENDS","artist":"Marshmello & Anne-Marie","duration":"3:30","videoId":""},{"title":"Heartbreak Anniversary (Official Music Video)","artist":"GIVĒON","duration":"3:30","videoId":""},{"title":"3:15 (Breathe)","artist":"Russ","duration":"3:30","videoId":""},{"title":"Psycho, Pt. 2","artist":"Russ","duration":"3:30","videoId":""},{"title":"Hope","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Peaches (feat. Daniel Caesar & Giveon)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Waka Waka (Esto es Africa) [Cancion Oficial de la Copa Mundial de la FIFA (TM) Sudafrica 2010] (feat. Freshlyground)","artist":"Shakira","duration":"3:30","videoId":""},{"title":"lovely","artist":"Billie Eilish & Khalid","duration":"3:30","videoId":""},{"title":"Closer (feat. Halsey)","artist":"The Chainsmokers","duration":"3:30","videoId":""},{"title":"Blinding Lights (Official Video)","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"Criminal","artist":"Natti Natasha & Ozuna","duration":"3:30","videoId":""},{"title":"Touch Tight","artist":"Lithe","duration":"3:30","videoId":""},{"title":"My Love Mine All Mine (Official Video)","artist":"Mitski","duration":"3:30","videoId":""},{"title":"Arctic Monkeys - I Wanna Be Yours (Lyrics)","artist":"Escape Lyrics","duration":"3:30","videoId":""},{"title":"End of Beginning","artist":"Djo","duration":"3:30","videoId":""},{"title":"Lean On (feat. DJ Snake)","artist":"Major Lazer, Diplo & MØ","duration":"3:30","videoId":""},{"title":"Don't Let Me Down (Official Video) (feat. Daya)","artist":"The Chainsmokers","duration":"3:30","videoId":""},{"title":"I Wanna Love You","artist":"Akon","duration":"3:30","videoId":""},{"title":"Paint The Town Red","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Duncan Laurence - Arcade (Lyrics) ft. FLETCHER","artist":"7clouds","duration":"3:30","videoId":""},{"title":"Attention","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"We Don't Talk Anymore (feat. Selena Gomez)","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"Count on Me","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Until I Found You","artist":"Stephen Sanchez","duration":"3:30","videoId":""},{"title":"Here With Me","artist":"d4vd","duration":"3:30","videoId":""},{"title":"I'm The One (feat. Justin Bieber, Quavo, Chance the Rapper & Lil Wayne)","artist":"DJ Khaled","duration":"3:30","videoId":""},{"title":"Dandelions (Audio)","artist":"Ruth B.","duration":"3:30","videoId":""},{"title":"Dusk Till Dawn (feat. Sia)","artist":"ZAYN","duration":"3:30","videoId":""},{"title":"What Do You Mean?","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Memories","artist":"Maroon 5","duration":"3:30","videoId":""},{"title":"At My Worst (feat. Kehlani)","artist":"Pink Sweat$","duration":"3:30","videoId":""},{"title":"I Like Me Better","artist":"Lauv","duration":"3:30","videoId":""},{"title":"Sorry","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Talking to the Moon (Acoustic Piano)","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Moonlight (Lyric Video)","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"Havana (Official Video) (feat. Young Thug)","artist":"Camila Cabello","duration":"3:30","videoId":""},{"title":"Callin' U: Tamally Maak","artist":"Elyanna","duration":"3:30","videoId":""},{"title":"7 Years","artist":"Lukas Graham","duration":"3:30","videoId":""},{"title":"Train Wreck","artist":"James Arthur","duration":"3:30","videoId":""},{"title":"Never Let You Go","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"One Time","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"One Less Lonely Girl","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Temperature (VIDEO video version with Breakout Outro)","artist":"Sean Paul","duration":"3:30","videoId":""},{"title":"Sugar & Brownies","artist":"DHARIA","duration":"3:30","videoId":""},{"title":"Never Say Never (Single Version) (feat. Jaden)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Traag (feat. Kraantje Pappie & Jozo)","artist":"Bizzey","duration":"3:30","videoId":""},{"title":"Taki Taki ft. Selena Gomez, Ozuna, Cardi B (Official Music Video)","artist":"DJ Snake","duration":"3:30","videoId":""},{"title":"Axel F","artist":"Crazy Frog","duration":"3:30","videoId":""},{"title":"Agora Hills","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Tourner dans le vide","artist":"Indila","duration":"3:30","videoId":""},{"title":"Stereo Love (Remastered Version)","artist":"Edward Maya & Vika Jigulina","duration":"3:30","videoId":""},{"title":"double take","artist":"Dhruv","duration":"3:30","videoId":""},{"title":"Kiss Me More (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Not Like Us","artist":"Kendrick Lamar","duration":"3:30","videoId":""},{"title":"Oops!...I Did It Again (Official HD Video)","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Imagine Dragons - Believer (Music video remix) I Adobe Make The Cut","artist":"LesAsFrenchies","duration":"3:30","videoId":""},{"title":"Señorita","artist":"Shawn Mendes & Camila Cabello","duration":"3:30","videoId":""},{"title":"...Baby One More Time (Official Video)","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Toxic","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Low (feat. T-Pain)","artist":"Flo Rida","duration":"3:30","videoId":""},{"title":"Rap God","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Rihanna - Diamonds","artist":"LatinHype","duration":"3:30","videoId":""},{"title":"Bilionera (Radio Edit)","artist":"Otilia","duration":"3:30","videoId":""},{"title":"Animals","artist":"Maroon 5","duration":"3:30","videoId":""},{"title":"STAY (Official Video)","artist":"The Kid LAROI & Justin Bieber","duration":"3:30","videoId":""},{"title":"Baby (feat. Ludacris)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Safari","artist":"Serena","duration":"3:30","videoId":""},{"title":"Broken Angel (feat. Helena)","artist":"Arash","duration":"3:30","videoId":""},{"title":"Old Town Road (feat. Billy Ray Cyrus)","artist":"Lil Nas X","duration":"3:30","videoId":""},{"title":"Somebody That I Used To Know (feat. Kimbra)","artist":"Gotye","duration":"3:30","videoId":""},{"title":"Swalla (feat. Nicki Minaj & Ty Dolla $ign)","artist":"Jason Derulo","duration":"3:30","videoId":""},{"title":"Shape of You","artist":"Ed Sheeran","duration":"3:30","videoId":""},{"title":"Thunder","artist":"Imagine Dragons","duration":"3:30","videoId":""},{"title":"Mi Gente ft. Beyoncé","artist":"J Balvin & Willy William","duration":"3:30","videoId":""},{"title":"Get You The Moon (Instrumental) (feat. Snøw)","artist":"Kina","duration":"3:30","videoId":""},{"title":"HIGHEST IN THE ROOM (Official Music Video)","artist":"Travis Scott","duration":"3:30","videoId":""},{"title":"Gangnam Style","artist":"Psy","duration":"3:30","videoId":""},{"title":"Love Me Like You Do (Official Video)","artist":"Ellie Goulding","duration":"3:30","videoId":""},{"title":"Cheap Thrills (feat. Sean Paul)","artist":"Sia","duration":"3:30","videoId":""},{"title":"Alors on danse","artist":"Stromae","duration":"3:30","videoId":""},{"title":"See You Again (feat. Charlie Puth)","artist":"Wiz Khalifa","duration":"3:30","videoId":""},{"title":"Panda","artist":"Desiigner","duration":"3:30","videoId":""},{"title":"Måneskin - Beggin' (Visualizer)","artist":"Lost Elephant","duration":"3:30","videoId":""},{"title":"Ride It","artist":"Jay Sean","duration":"3:30","videoId":""},{"title":"Detstvo","artist":"Rauf & Faik","duration":"3:30","videoId":""},{"title":"Say It Right","artist":"Nelly Furtado","duration":"3:30","videoId":""},{"title":"the remedy for a broken heart (why am I so in love)","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Hymn for the Weekend","artist":"Coldplay","duration":"3:30","videoId":""},{"title":"BIRDS OF A FEATHER","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"MONTERO (Call Me By Your Name) (Official Video)","artist":"Lil Nas X","duration":"3:30","videoId":""},{"title":"The Box","artist":"Roddy Ricch","duration":"3:30","videoId":""},{"title":"Can We Kiss Forever? (Official Video) (feat. Adriana Proenza)","artist":"Kina","duration":"3:30","videoId":""},{"title":"On The Floor (Official Music Video)","artist":"Jennifer Lopez & Pitbull","duration":"3:30","videoId":""},{"title":"Levitating (feat. DaBaby)","artist":"Dua Lipa","duration":"3:30","videoId":""},{"title":"Let Me Down Slowly","artist":"Alec Benjamin","duration":"3:30","videoId":""},{"title":"Falling","artist":"Trevor Daniel","duration":"3:30","videoId":""},{"title":"Take Me To Church","artist":"Hozier","duration":"3:30","videoId":""},{"title":"Another Love","artist":"Tom Odell","duration":"3:30","videoId":""},{"title":"Candy Shop (Official Music Video) (feat. Olivia)","artist":"50 Cent","duration":"3:30","videoId":""},{"title":"Hippie Sabotage - Devil Eyes","artist":"Scooby","duration":"3:30","videoId":""},{"title":"Need to Know (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Drake - One Dance (Lyrics) ft. Wizkid & Kyla","artist":"Billion Stars","duration":"3:30","videoId":""},{"title":"death bed (coffee for your head) (feat. beabadoobee)","artist":"Powfu","duration":"3:30","videoId":""},{"title":"Woman (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Someone You Loved","artist":"Lewis Capaldi","duration":"3:30","videoId":""},{"title":"Despacito","artist":"Luis Fonsi & Daddy Yankee","duration":"3:30","videoId":""},{"title":"Let Her Go","artist":"Passenger","duration":"3:30","videoId":""},{"title":"u're mine","artist":"Kina","duration":"3:30","videoId":""},{"title":"Fall Back","artist":"Lithe","duration":"3:30","videoId":""},{"title":"Sunflower","artist":"Post Malone & Swae Lee","duration":"3:30","videoId":""},{"title":"The Real Slim Shady (Official Video - Clean Version)","artist":"Eminem","duration":"3:30","videoId":""},{"title":"In Da Club","artist":"50 Cent","duration":"3:30","videoId":""},{"title":"XXXTENTACION - Jocelyn Flores (Lyrics)","artist":"Isaiyah","duration":"3:30","videoId":""},{"title":"Runaway","artist":"AURORA","duration":"3:30","videoId":""},{"title":"Post Malone & XXXTENTACION – Beautiful Girl (Lyrics) 🎵","artist":"ZilMusic","duration":"3:30","videoId":""},{"title":"Skechers","artist":"DripReport","duration":"3:30","videoId":""},{"title":"I'll Keep You Safe","artist":"Shiloh Dynasty & sagun","duration":"3:30","videoId":""},{"title":"Mockingbird","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Coolio \"Gangsta's Paradise\" 09/05/95 - \"Late Night With Conan O'Brien\"","artist":"Conan O'Brien","duration":"3:30","videoId":""},{"title":"Without Me","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Future - Mask Off (Aesthetic Remix)","artist":"TrapMusicHDTV","duration":"3:30","videoId":""},{"title":"Smack That (feat. Eminem)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Starboy ft. Daft Punk (Official Video) (feat. Daft Punk)","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"rockstar (Official Music Video) (feat. 21 Savage)","artist":"Post Malone","duration":"3:30","videoId":""},{"title":"Heat Waves","artist":"Glass Animals","duration":"3:30","videoId":""},{"title":"SLOW DANCING IN THE DARK","artist":"Joji","duration":"3:30","videoId":""},{"title":"Chill Bill (feat. Spooks & J. Davi$)","artist":"Rob $tone","duration":"3:30","videoId":""},{"title":"Sweater Weather","artist":"The Neighbourhood","duration":"3:30","videoId":""},{"title":"Right Now (Na Na Na)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Lonely (Official Music Video)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Thrift Shop (feat. Wanz)","artist":"Macklemore","duration":"3:30","videoId":""},{"title":"Tokyo Drift - Six Days (4K)","artist":"Samdroid","duration":"3:30","videoId":""},{"title":"Glimpse of Us","artist":"Joji","duration":"3:30","videoId":""},{"title":"All The Stars","artist":"Kendrick Lamar & SZA","duration":"3:30","videoId":""},{"title":"Yung Lean ♦ Ginseng Strip 2002 ♦","artist":"Yung Lean","duration":"3:30","videoId":""},{"title":"Timeless","artist":"The Weeknd & Playboi Carti","duration":"3:30","videoId":""},{"title":"No Idea","artist":"Don Toliver","duration":"3:30","videoId":""}]
+    tracks: [{"title":"WILDFLOWER","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"ocean eyes","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"TV Girl - Lovers Rock","artist":"Somber Sounds","duration":"3:30","videoId":""},{"title":"On & On","artist":"Cartoon, Jéja & Daniel Levi","duration":"3:30","videoId":""},{"title":"we fell in love in october","artist":"Marie Ulven","duration":"3:30","videoId":""},{"title":"Chamber Of Reflection","artist":"Mac DeMarco","duration":"3:30","videoId":""},{"title":"Rock That Body","artist":"The Black Eyed Peas","duration":"3:30","videoId":""},{"title":"I Took A Pill In Ibiza (Seeb Remix)","artist":"Mike Posner","duration":"3:30","videoId":""},{"title":"drivers license (Official Video)","artist":"Olivia Rodrigo","duration":"3:30","videoId":""},{"title":"Strangers","artist":"Kenya Grace","duration":"3:30","videoId":""},{"title":"Toosie Slide","artist":"Drake","duration":"3:30","videoId":""},{"title":"ROCKSTAR (feat. Roddy Ricch)","artist":"DaBaby","duration":"3:30","videoId":""},{"title":"Sadeness - Part i (Official Video)","artist":"Enigma","duration":"3:30","videoId":""},{"title":"Hey There Delilah","artist":"Plain White T's","duration":"3:30","videoId":""},{"title":"Plain Jane (Official Audio)","artist":"A$AP Ferg","duration":"3:30","videoId":""},{"title":"…baby one more time","artist":"The Marías","duration":"3:30","videoId":""},{"title":"Mazzy Star -  Fade Into You","artist":"akann","duration":"3:30","videoId":""},{"title":"Intro (Infected)","artist":"Sickick","duration":"3:30","videoId":""},{"title":"Backyard Boy","artist":"Claire Rosinkranz","duration":"3:30","videoId":""},{"title":"Bodak Yellow","artist":"Cardi B","duration":"3:30","videoId":""},{"title":"I Thought I Saw Your Face Today","artist":"She & Him","duration":"3:30","videoId":""},{"title":"love nwantiti (ah ah ah)","artist":"CKay","duration":"3:30","videoId":""},{"title":"Forever Young","artist":"Alphaville","duration":"3:30","videoId":""},{"title":"Only Love Can Hurt Like This","artist":"Paloma Faith","duration":"3:30","videoId":""},{"title":"Cry","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Sunsetz","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Apocalypse","artist":"Cigarettes After Sex","duration":"3:30","videoId":""},{"title":"Everybody Dies In Their Nightmares","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Don't Matter","artist":"Akon","duration":"3:30","videoId":""},{"title":"You Right (Official Video)","artist":"Doja Cat & The Weeknd","duration":"3:30","videoId":""},{"title":"Yolanda Be Cool & DCUP - We No Speak Americano (Official Video)","artist":"Sweat It Out","duration":"3:30","videoId":""},{"title":"Love Me Again","artist":"John Newman","duration":"3:30","videoId":""},{"title":"Die For You","artist":"Joji","duration":"3:30","videoId":""},{"title":"Riptide","artist":"Vance Joy","duration":"3:30","videoId":""},{"title":"What Makes You Beautiful","artist":"One Direction","duration":"3:30","videoId":""},{"title":"WILDFLOWER (BILLIE BY FINNEAS)","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"Worth It (feat. Kid Ink)","artist":"Fifth Harmony","duration":"3:30","videoId":""},{"title":"Call Me Maybe","artist":"Carly Rae Jepsen","duration":"3:30","videoId":""},{"title":"One Of The Girls","artist":"The Weeknd, JENNIE & Lily-Rose Depp","duration":"3:30","videoId":""},{"title":"Replay","artist":"Iyaz","duration":"3:30","videoId":""},{"title":"Whatcha Say","artist":"Jason Derulo","duration":"3:30","videoId":""},{"title":"Often","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"POPSTAR (feat. Drake)","artist":"DJ Khaled","duration":"3:30","videoId":""},{"title":"Lonely","artist":"Justin Bieber & benny blanco","duration":"3:30","videoId":""},{"title":"Yummy","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Eenie Meenie","artist":"Sean Kingston & Justin Bieber","duration":"3:30","videoId":""},{"title":"One Kiss","artist":"Calvin Harris & Dua Lipa","duration":"3:30","videoId":""},{"title":"Sway","artist":"Michael Bublé","duration":"3:30","videoId":""},{"title":"Never Gonna Give You Up","artist":"Rick Astley","duration":"3:30","videoId":""},{"title":"timmies - tell me why i'm waiting (ft. shiloh)","artist":"Soul remedy","duration":"3:30","videoId":""},{"title":"Sweet Dreams (Are Made of This)","artist":"Eurythmics","duration":"3:30","videoId":""},{"title":"The Nights","artist":"Avicii","duration":"3:30","videoId":""},{"title":"Stressed Out","artist":"twenty one pilots","duration":"3:30","videoId":""},{"title":"Yellow","artist":"Coldplay","duration":"3:30","videoId":""},{"title":"The Less I Know The Better (Audio)","artist":"Tame Impala","duration":"3:30","videoId":""},{"title":"I Love You So","artist":"The Walters","duration":"3:30","videoId":""},{"title":"Freaks","artist":"Surf Curse","duration":"3:30","videoId":""},{"title":"I Ain't Worried","artist":"OneRepublic","duration":"3:30","videoId":""},{"title":"Timber (featuring Ke$ha - Official Video)","artist":"Pitbull & Ke$ha","duration":"3:30","videoId":""},{"title":"Poker Face","artist":"Lady Gaga","duration":"3:30","videoId":""},{"title":"ريكمس حماسي - Blue (Video Music official)","artist":"منتظر دي جي","duration":"3:30","videoId":""},{"title":"Black Beatles (feat. Gucci Mane)","artist":"Rae Sremmurd","duration":"3:30","videoId":""},{"title":"Him & I","artist":"G-Eazy","duration":"3:30","videoId":""},{"title":"Stand By Me","artist":"Ben E. King","duration":"3:30","videoId":""},{"title":"My Way (2008 Remastered)","artist":"Frank Sinatra","duration":"3:30","videoId":""},{"title":"Put Your Head On My Shoulder","artist":"Paul Anka","duration":"3:30","videoId":""},{"title":"Gimme! Gimme! Gimme! (A Man After Midnight)","artist":"ABBA","duration":"3:30","videoId":""},{"title":"In the Name of Love","artist":"Martin Garrix & Bebe Rexha","duration":"3:30","videoId":""},{"title":"Mask Off (Official Music Video)","artist":"Future","duration":"3:30","videoId":""},{"title":"Skyfall (Official Lyric Video)","artist":"Adele","duration":"3:30","videoId":""},{"title":"Back To Black","artist":"Amy Winehouse","duration":"3:30","videoId":""},{"title":"Somewhere Only We Know","artist":"Keane","duration":"3:30","videoId":""},{"title":"Dark Horse (feat. Juicy J)","artist":"Katy Perry","duration":"3:30","videoId":""},{"title":"Dancin - Krono Remix (Official Video) (feat. Luvli)","artist":"Aaron Smith","duration":"3:30","videoId":""},{"title":"Cheri Cheri Lady","artist":"Modern Talking","duration":"3:30","videoId":""},{"title":"Take on Me","artist":"a-ha","duration":"3:30","videoId":""},{"title":"Look At Me!","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"changes","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"XXXTENTACION - SAD!","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Moonlight","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Jocelyn Flores","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Fat Juicy &... (Radio Edit)","artist":"Sexyy Red & Bruno Mars","duration":"3:30","videoId":""},{"title":"Die With A Smile","artist":"Lady Gaga & Bruno Mars","duration":"3:30","videoId":""},{"title":"Wake Up in the Sky","artist":"Gucci Mane, Kodak Black & Bruno Mars","duration":"3:30","videoId":""},{"title":"APT.","artist":"ROSÉ & Bruno Mars","duration":"3:30","videoId":""},{"title":"The Lazy Song","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Six Days (Remix) (feat. Mos Def)","artist":"DJ Shadow","duration":"3:30","videoId":""},{"title":"Something About You","artist":"Dent May & Eyedress","duration":"3:30","videoId":""},{"title":"Jealous","artist":"Eyedress","duration":"3:30","videoId":""},{"title":"Diet Mountain Dew","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Yeah! (feat. Lil Jon & Ludacris)","artist":"Usher","duration":"3:30","videoId":""},{"title":"No Surprises","artist":"Radiohead","duration":"3:30","videoId":""},{"title":"Margaret (Audio) (feat. Bleachers)","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Summertime Sadness","artist":"Lana Del Rey","duration":"3:30","videoId":""},{"title":"Mr Saxobeat (Maan Studio Remix)","artist":"Alexandra Stan","duration":"3:30","videoId":""},{"title":"BAND4BAND","artist":"Central Cee & Lil Baby","duration":"3:30","videoId":""},{"title":"Harleys In Hawaii","artist":"Katy Perry","duration":"3:30","videoId":""},{"title":"Dance Monkey","artist":"Tones And I","duration":"3:30","videoId":""},{"title":"Moonlight","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"It's You","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"Hips Don't Lie (feat. Wyclef Jean)","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Waka Waka","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Whenever, Wherever","artist":"Shakira","duration":"3:30","videoId":""},{"title":"Imagine","artist":"Shiloh Dynasty & Lit Cosmo","duration":"3:30","videoId":""},{"title":"would you be my baby","artist":"Shiloh Dynasty & gsounds99","duration":"3:30","videoId":""},{"title":"Losing Interest","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"youre mine","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Again","artist":"Shiloh Dynasty & Timmies","duration":"3:30","videoId":""},{"title":"Novacaine","artist":"Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Happy Nation","artist":"Ace of Base","duration":"3:30","videoId":""},{"title":"Watermelon Sugar (Official Video)","artist":"Harry Styles","duration":"3:30","videoId":""},{"title":"As It Was (Official Video)","artist":"Harry Styles","duration":"3:30","videoId":""},{"title":"Daylight (Official Music Video)","artist":"David Kushner","duration":"3:30","videoId":""},{"title":"Everyday Normal Guy 2","artist":"Jon Lajoie / Wolfie’s Just Fine","duration":"3:30","videoId":""},{"title":"Golden Brown","artist":"The Stranglers","duration":"3:30","videoId":""},{"title":"yung kai - blue (official music video)","artist":"yung kai","duration":"3:30","videoId":""},{"title":"Turn Down for What","artist":"DJ Snake & Lil Jon","duration":"3:30","videoId":""},{"title":"Sailor Song","artist":"Gigi Perez","duration":"3:30","videoId":""},{"title":"Let Me Love You (feat. Justin Bieber)","artist":"DJ Snake","duration":"3:30","videoId":""},{"title":"Animals","artist":"Martin Garrix","duration":"3:30","videoId":""},{"title":"Mild High Club - Homage (Lyrics)","artist":"InvertOG","duration":"3:30","videoId":""},{"title":"ROXANNE (Official Video)","artist":"Arizona Zervas","duration":"3:30","videoId":""},{"title":"90sFlav - Call me","artist":"Mr Microverse","duration":"3:30","videoId":""},{"title":"Million Ways","artist":"HRVY","duration":"3:30","videoId":""},{"title":"How Long","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"Havana (Audio) (feat. Young Thug)","artist":"Camila Cabello","duration":"3:30","videoId":""},{"title":"Cheap Thrills","artist":"Sia","duration":"3:30","videoId":""},{"title":"I'm Good (Blue)","artist":"David Guetta & Bebe Rexha","duration":"3:30","videoId":""},{"title":"Criminal","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Dum Dee Dum (JiKay Remix)","artist":"Keys N Krates","duration":"3:30","videoId":""},{"title":"Get Low","artist":"DJ Snake & Dillon Francis","duration":"3:30","videoId":""},{"title":"The Riddle (Radio Edit Mix)","artist":"Marvin & Prezioso","duration":"3:30","videoId":""},{"title":"SAINt JHN - \"Roses\" Imanbek Remix (Official Audio)","artist":"SAINt JHN","duration":"3:30","videoId":""},{"title":"Jericho","artist":"Iniko","duration":"3:30","videoId":""},{"title":"Bizzey - Traag ft. Jozo & Kraantje Pappie (prod. Ramiks & Bizzey)","artist":"noahsarklabel","duration":"3:30","videoId":""},{"title":"Dum Dee Dum","artist":"Keys N Krates","duration":"3:30","videoId":""},{"title":"I'll Keep You Safe","artist":"sagun & Shiloh Dynasty","duration":"3:30","videoId":""},{"title":"Love Nwantiti (Acoustic Version)","artist":"CKay","duration":"3:30","videoId":""},{"title":"Dance With the Devil","artist":"Immortal Technique","duration":"3:30","videoId":""},{"title":"Soul Tied | Official Lyric Video","artist":"Ashley Singh","duration":"3:30","videoId":""},{"title":"Duvet","artist":"bôa","duration":"3:30","videoId":""},{"title":"The Marías, no one noticed (slowed)","artist":"Rafael Cristo","duration":"3:30","videoId":""},{"title":"Noizy - Follow You (She Never Come Back) SLOWED","artist":"ObbyMax","duration":"3:30","videoId":""},{"title":"The Lost Soul Down X Lost Soul","artist":"NBSPLV","duration":"3:30","videoId":""},{"title":"Sunset Lover","artist":"Petit Biscuit","duration":"3:30","videoId":""},{"title":"The Winner Takes It All","artist":"ABBA","duration":"3:30","videoId":""},{"title":"Angeleyes","artist":"ABBA","duration":"3:30","videoId":""},{"title":"Alone","artist":"Alan Walker","duration":"3:30","videoId":""},{"title":"Something Going On (Kompa Gouyad Extended Mix) (feat. Gellokeyzz, G-Mixx, DJ Benjimix & GaeGae)","artist":"Kaysha","duration":"3:30","videoId":""},{"title":"Ladyfingers","artist":"Herb Alpert & The Tijuana Brass","duration":"3:30","videoId":""},{"title":"Faded","artist":"Alan Walker","duration":"3:30","videoId":""},{"title":"Cradles","artist":"Sub Urban","duration":"3:30","videoId":""},{"title":"Alone","artist":"Marshmello","duration":"3:30","videoId":""},{"title":"I Bet on Losing Dogs","artist":"Mitski","duration":"3:30","videoId":""},{"title":"sapientdream - Pastlives (lyrics)","artist":"TheGoodVibe","duration":"3:30","videoId":""},{"title":"505","artist":"Arctic Monkeys","duration":"3:30","videoId":""},{"title":"telepatía","artist":"Kali Uchis","duration":"3:30","videoId":""},{"title":"Careless Whisper","artist":"George Michael","duration":"3:30","videoId":""},{"title":"Stereo Love (Extended Mix)","artist":"Edward Maya & Vika Jigulina","duration":"3:30","videoId":""},{"title":"Hate Me (Official Video)","artist":"Ellie Goulding & Juice WRLD","duration":"3:30","videoId":""},{"title":"One Less Lonely Girl","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Never Say Never (feat. Jaden)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Under The Influence (Official Video)","artist":"Chris Brown","duration":"3:30","videoId":""},{"title":"FRIENDS","artist":"Marshmello & Anne-Marie","duration":"3:30","videoId":""},{"title":"Heartbreak Anniversary (Official Music Video)","artist":"GIVĒON","duration":"3:30","videoId":""},{"title":"3:15 (Breathe)","artist":"Russ","duration":"3:30","videoId":""},{"title":"Psycho, Pt. 2","artist":"Russ","duration":"3:30","videoId":""},{"title":"Hope","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Peaches (feat. Daniel Caesar & Giveon)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Waka Waka (Esto es Africa) [Cancion Oficial de la Copa Mundial de la FIFA (TM) Sudafrica 2010] (feat. Freshlyground)","artist":"Shakira","duration":"3:30","videoId":""},{"title":"lovely","artist":"Billie Eilish & Khalid","duration":"3:30","videoId":""},{"title":"Closer (feat. Halsey)","artist":"The Chainsmokers","duration":"3:30","videoId":""},{"title":"Blinding Lights (Official Video)","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"Criminal","artist":"Natti Natasha & Ozuna","duration":"3:30","videoId":""},{"title":"Touch Tight","artist":"Lithe","duration":"3:30","videoId":""},{"title":"My Love Mine All Mine (Official Video)","artist":"Mitski","duration":"3:30","videoId":""},{"title":"Arctic Monkeys - I Wanna Be Yours (Lyrics)","artist":"Escape Lyrics","duration":"3:30","videoId":""},{"title":"End of Beginning","artist":"Djo","duration":"3:30","videoId":""},{"title":"Lean On (feat. DJ Snake)","artist":"Major Lazer, Diplo & MØ","duration":"3:30","videoId":""},{"title":"Don't Let Me Down (Official Video) (feat. Daya)","artist":"The Chainsmokers","duration":"3:30","videoId":""},{"title":"I Wanna Love You","artist":"Akon","duration":"3:30","videoId":""},{"title":"Paint The Town Red","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Duncan Laurence - Arcade (Lyrics) ft. FLETCHER","artist":"7clouds","duration":"3:30","videoId":""},{"title":"Attention","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"We Don't Talk Anymore (feat. Selena Gomez)","artist":"Charlie Puth","duration":"3:30","videoId":""},{"title":"Count on Me","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Until I Found You","artist":"Stephen Sanchez","duration":"3:30","videoId":""},{"title":"Here With Me","artist":"d4vd","duration":"3:30","videoId":""},{"title":"I'm The One (feat. Justin Bieber, Quavo, Chance the Rapper & Lil Wayne)","artist":"DJ Khaled","duration":"3:30","videoId":""},{"title":"Dandelions (Audio)","artist":"Ruth B.","duration":"3:30","videoId":""},{"title":"Dusk Till Dawn (feat. Sia)","artist":"ZAYN","duration":"3:30","videoId":""},{"title":"What Do You Mean?","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Memories","artist":"Maroon 5","duration":"3:30","videoId":""},{"title":"At My Worst (feat. Kehlani)","artist":"Pink Sweat$","duration":"3:30","videoId":""},{"title":"I Like Me Better","artist":"Lauv","duration":"3:30","videoId":""},{"title":"Sorry","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Talking to the Moon (Acoustic Piano)","artist":"Bruno Mars","duration":"3:30","videoId":""},{"title":"Moonlight (Lyric Video)","artist":"Ali Gatie","duration":"3:30","videoId":""},{"title":"Havana (Official Video) (feat. Young Thug)","artist":"Camila Cabello","duration":"3:30","videoId":""},{"title":"Callin' U: Tamally Maak","artist":"Elyanna","duration":"3:30","videoId":""},{"title":"7 Years","artist":"Lukas Graham","duration":"3:30","videoId":""},{"title":"Train Wreck","artist":"James Arthur","duration":"3:30","videoId":""},{"title":"Never Let You Go","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"One Time","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"One Less Lonely Girl","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Temperature (VIDEO video version with Breakout Outro)","artist":"Sean Paul","duration":"3:30","videoId":""},{"title":"Sugar & Brownies","artist":"DHARIA","duration":"3:30","videoId":""},{"title":"Never Say Never (Single Version) (feat. Jaden)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Traag (feat. Kraantje Pappie & Jozo)","artist":"Bizzey","duration":"3:30","videoId":""},{"title":"Taki Taki ft. Selena Gomez, Ozuna, Cardi B (Official Music Video)","artist":"DJ Snake","duration":"3:30","videoId":""},{"title":"Axel F","artist":"Crazy Frog","duration":"3:30","videoId":""},{"title":"Agora Hills","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Tourner dans le vide","artist":"Indila","duration":"3:30","videoId":""},{"title":"Stereo Love (Remastered Version)","artist":"Edward Maya & Vika Jigulina","duration":"3:30","videoId":""},{"title":"double take","artist":"Dhruv","duration":"3:30","videoId":""},{"title":"Kiss Me More (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Not Like Us","artist":"Kendrick Lamar","duration":"3:30","videoId":""},{"title":"Oops!...I Did It Again (Official HD Video)","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Imagine Dragons - Believer (Music video remix) I Adobe Make The Cut","artist":"LesAsFrenchies","duration":"3:30","videoId":""},{"title":"Señorita","artist":"Shawn Mendes & Camila Cabello","duration":"3:30","videoId":""},{"title":"...Baby One More Time (Official Video)","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Toxic","artist":"Britney Spears","duration":"3:30","videoId":""},{"title":"Low (feat. T-Pain)","artist":"Flo Rida","duration":"3:30","videoId":""},{"title":"Rap God","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Rihanna - Diamonds","artist":"LatinHype","duration":"3:30","videoId":""},{"title":"Bilionera (Radio Edit)","artist":"Otilia","duration":"3:30","videoId":""},{"title":"Animals","artist":"Maroon 5","duration":"3:30","videoId":""},{"title":"STAY (Official Video)","artist":"The Kid LAROI & Justin Bieber","duration":"3:30","videoId":""},{"title":"Baby (feat. Ludacris)","artist":"Justin Bieber","duration":"3:30","videoId":""},{"title":"Safari","artist":"Serena","duration":"3:30","videoId":""},{"title":"Broken Angel (feat. Helena)","artist":"Arash","duration":"3:30","videoId":""},{"title":"Old Town Road (feat. Billy Ray Cyrus)","artist":"Lil Nas X","duration":"3:30","videoId":""},{"title":"Somebody That I Used To Know (feat. Kimbra)","artist":"Gotye","duration":"3:30","videoId":""},{"title":"Swalla (feat. Nicki Minaj & Ty Dolla $ign)","artist":"Jason Derulo","duration":"3:30","videoId":""},{"title":"Shape of You","artist":"Ed Sheeran","duration":"3:30","videoId":""},{"title":"Thunder","artist":"Imagine Dragons","duration":"3:30","videoId":""},{"title":"Mi Gente ft. Beyoncé","artist":"J Balvin & Willy William","duration":"3:30","videoId":""},{"title":"Get You The Moon (Instrumental) (feat. Snøw)","artist":"Kina","duration":"3:30","videoId":""},{"title":"HIGHEST IN THE ROOM (Official Music Video)","artist":"Travis Scott","duration":"3:30","videoId":""},{"title":"Gangnam Style","artist":"Psy","duration":"3:30","videoId":""},{"title":"Love Me Like You Do (Official Video)","artist":"Ellie Goulding","duration":"3:30","videoId":""},{"title":"Cheap Thrills (feat. Sean Paul)","artist":"Sia","duration":"3:30","videoId":""},{"title":"Alors on danse","artist":"Stromae","duration":"3:30","videoId":""},{"title":"See You Again (feat. Charlie Puth)","artist":"Wiz Khalifa","duration":"3:30","videoId":""},{"title":"Panda","artist":"Desiigner","duration":"3:30","videoId":""},{"title":"Måneskin - Beggin' (Visualizer)","artist":"Lost Elephant","duration":"3:30","videoId":""},{"title":"Ride It","artist":"Jay Sean","duration":"3:30","videoId":""},{"title":"Detstvo","artist":"Rauf & Faik","duration":"3:30","videoId":""},{"title":"Say It Right","artist":"Nelly Furtado","duration":"3:30","videoId":""},{"title":"the remedy for a broken heart (why am I so in love)","artist":"XXXTENTACION","duration":"3:30","videoId":""},{"title":"Hymn for the Weekend","artist":"Coldplay","duration":"3:30","videoId":""},{"title":"BIRDS OF A FEATHER","artist":"Billie Eilish","duration":"3:30","videoId":""},{"title":"MONTERO (Call Me By Your Name) (Official Video)","artist":"Lil Nas X","duration":"3:30","videoId":""},{"title":"The Box","artist":"Roddy Ricch","duration":"3:30","videoId":""},{"title":"Can We Kiss Forever? (Official Video) (feat. Adriana Proenza)","artist":"Kina","duration":"3:30","videoId":""},{"title":"On The Floor (Official Music Video)","artist":"Jennifer Lopez & Pitbull","duration":"3:30","videoId":""},{"title":"Levitating (feat. DaBaby)","artist":"Dua Lipa","duration":"3:30","videoId":""},{"title":"Let Me Down Slowly","artist":"Alec Benjamin","duration":"3:30","videoId":""},{"title":"Falling","artist":"Trevor Daniel","duration":"3:30","videoId":""},{"title":"Take Me To Church","artist":"Hozier","duration":"3:30","videoId":""},{"title":"Another Love","artist":"Tom Odell","duration":"3:30","videoId":""},{"title":"Candy Shop (Official Music Video) (feat. Olivia)","artist":"50 Cent","duration":"3:30","videoId":""},{"title":"Hippie Sabotage - Devil Eyes","artist":"Scooby","duration":"3:30","videoId":""},{"title":"Need to Know (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Drake - One Dance (Lyrics) ft. Wizkid & Kyla","artist":"Billion Stars","duration":"3:30","videoId":""},{"title":"death bed (coffee for your head) (feat. beabadoobee)","artist":"Powfu","duration":"3:30","videoId":""},{"title":"Woman (Official Video)","artist":"Doja Cat","duration":"3:30","videoId":""},{"title":"Someone You Loved","artist":"Lewis Capaldi","duration":"3:30","videoId":""},{"title":"Despacito","artist":"Luis Fonsi & Daddy Yankee","duration":"3:30","videoId":""},{"title":"Let Her Go","artist":"Passenger","duration":"3:30","videoId":""},{"title":"u're mine","artist":"Kina","duration":"3:30","videoId":""},{"title":"Fall Back","artist":"Lithe","duration":"3:30","videoId":""},{"title":"Sunflower","artist":"Post Malone & Swae Lee","duration":"3:30","videoId":""},{"title":"The Real Slim Shady (Official Video - Clean Version)","artist":"Eminem","duration":"3:30","videoId":""},{"title":"In Da Club","artist":"50 Cent","duration":"3:30","videoId":""},{"title":"XXXTENTACION - Jocelyn Flores (Lyrics)","artist":"Isaiyah","duration":"3:30","videoId":""},{"title":"Runaway","artist":"AURORA","duration":"3:30","videoId":""},{"title":"Post Malone & XXXTENTACION – Beautiful Girl (Lyrics) ","artist":"ZilMusic","duration":"3:30","videoId":""},{"title":"Skechers","artist":"DripReport","duration":"3:30","videoId":""},{"title":"I'll Keep You Safe","artist":"Shiloh Dynasty & sagun","duration":"3:30","videoId":""},{"title":"Mockingbird","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Coolio \"Gangsta's Paradise\" 09/05/95 - \"Late Night With Conan O'Brien\"","artist":"Conan O'Brien","duration":"3:30","videoId":""},{"title":"Without Me","artist":"Eminem","duration":"3:30","videoId":""},{"title":"Future - Mask Off (Aesthetic Remix)","artist":"TrapMusicHDTV","duration":"3:30","videoId":""},{"title":"Smack That (feat. Eminem)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Starboy ft. Daft Punk (Official Video) (feat. Daft Punk)","artist":"The Weeknd","duration":"3:30","videoId":""},{"title":"rockstar (Official Music Video) (feat. 21 Savage)","artist":"Post Malone","duration":"3:30","videoId":""},{"title":"Heat Waves","artist":"Glass Animals","duration":"3:30","videoId":""},{"title":"SLOW DANCING IN THE DARK","artist":"Joji","duration":"3:30","videoId":""},{"title":"Chill Bill (feat. Spooks & J. Davi$)","artist":"Rob $tone","duration":"3:30","videoId":""},{"title":"Sweater Weather","artist":"The Neighbourhood","duration":"3:30","videoId":""},{"title":"Right Now (Na Na Na)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Lonely (Official Music Video)","artist":"Akon","duration":"3:30","videoId":""},{"title":"Thrift Shop (feat. Wanz)","artist":"Macklemore","duration":"3:30","videoId":""},{"title":"Tokyo Drift - Six Days (4K)","artist":"Samdroid","duration":"3:30","videoId":""},{"title":"Glimpse of Us","artist":"Joji","duration":"3:30","videoId":""},{"title":"All The Stars","artist":"Kendrick Lamar & SZA","duration":"3:30","videoId":""},{"title":"Yung Lean  Ginseng Strip 2002 ","artist":"Yung Lean","duration":"3:30","videoId":""},{"title":"Timeless","artist":"The Weeknd & Playboi Carti","duration":"3:30","videoId":""},{"title":"No Idea","artist":"Don Toliver","duration":"3:30","videoId":""}]
   },
   {
     id: 'yt_paradox',
@@ -23541,7 +23625,7 @@ function renderYouTubeImportList() {
       <div style="display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--paper); transition: background 0.2s;" onmouseover="this.style.background='var(--surface-hover)'" onmouseout="this.style.background='var(--paper)'">
         <div style="display:flex; align-items:center; gap: 12px; min-width: 0; flex: 1;">
           <div style="width: 38px; height: 38px; border-radius: 6px; background: var(--sleeve); display:flex; align-items:center; justify-content:center; font-size: 18px; flex-shrink: 0;">
-            🎵
+            
           </div>
           <div style="min-width: 0; flex: 1;">
             <div style="font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${yt.name}</div>
@@ -23618,7 +23702,7 @@ function renderGateSyncedPlaylists() {
   playlists.forEach(pl => {
     html += `
       <div style="display:flex; align-items:center; gap: 12px; padding: 12px; background: var(--paper); border: 1px solid var(--border); border-radius: 8px; min-width: 200px;">
-        <div style="font-size: 24px;">🎵</div>
+        <div class="empty-state-icon-circle" style="width:48px;height:48px;"><svg width="22" height="22" viewBox="0 0 24 24" class="ui-icon"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
         <div style="flex:1;">
           <div style="font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;">${pl.name}</div>
           <div style="font-size: 11px; color: var(--muted);">${(pl.tracks||[]).length} songs</div>
@@ -23899,39 +23983,39 @@ if (window.Capacitor && window.Capacitor.Plugins) {
   </div>
   <div class="more-sheet-grid">
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('overview');">
-      <span class="more-sheet-icon">📊</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
       <span>Overview</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('genres');">
-      <span class="more-sheet-icon">🎸</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
       <span>Genres</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('time');">
-      <span class="more-sheet-icon">⏳</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
       <span>Time &amp; Eras</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('artists');">
-      <span class="more-sheet-icon">🎙️</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></span>
       <span>Artists</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('habits');">
-      <span class="more-sheet-icon">📈</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
       <span>Habits</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('paste');">
-      <span class="more-sheet-icon">📋</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg></span>
       <span>Paste / Import</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('export');">
-      <span class="more-sheet-icon">📤</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
       <span>Export</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); switchView('settings');">
-      <span class="more-sheet-icon">⚙️</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
       <span>Settings</span>
     </button>
     <button class="more-sheet-item" onclick="toggleMoreSheet(false); openBackupRestoreModal();">
-      <span class="more-sheet-icon">🔄</span>
+      <span class="more-sheet-icon"><svg width="18" height="18" viewBox="0 0 24 24" class="ui-icon"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span>
       <span>Backup &amp; Restore</span>
     </button>
   </div>

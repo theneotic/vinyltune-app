@@ -63,7 +63,7 @@ jobs:
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.4-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.5-release.apk
           fi
           ls -la build-output/
 
@@ -78,18 +78,18 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.4
-          name: "Vinylogue v2.1.4 (Android Release)"
+          tag_name: v2.1.5
+          name: "Vinylogue v2.1.5 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.4
+            ## Vinylogue for Android — v2.1.5
 
             Luxury 8-theme background suite, animated mechanical tonearm, acoustic song radar, playlist importer, and 5-band sound studio.
 
             ### Downloads
-            - **[Vinylogue-v2.1.4-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.4/Vinylogue-v2.1.4-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.4/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.5-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.5/Vinylogue-v2.1.5-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.5/vinylogue-release.apk)** (Standard release link)
 
-            ### Key Enhancements in v2.1.4:
+            ### Key Enhancements in v2.1.5:
             - **Acoustic Song Radar (Music Recognition)**: Real-time frequency analyzer with radar sonar display that identifies songs playing in your environment.
             - **8 Luxury Player Background Styles**: Dynamic Ambient Glow, Frosted Glass Blur, Liquid Gradient Mesh, AMOLED Obsidian, Vinyl Crate Studio, Glacial Aurora Nord, Crimson Velvet Lounge, and Warm Analog Tube Amp.
             - **Mechanical Vinyl Tonearm**: Authentic tonearm assembly with brushed gold headshell and red stylus indicator that pivots onto the 33-RPM record during playback.
