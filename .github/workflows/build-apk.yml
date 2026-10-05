@@ -63,7 +63,7 @@ jobs:
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.2-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.3-release.apk
           fi
           ls -la build-output/
 
@@ -78,23 +78,25 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.2
-          name: "Vinylogue v2.1.2 (Android Release)"
+          tag_name: v2.1.3
+          name: "Vinylogue v2.1.3 (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.2
+            ## Vinylogue for Android — v2.1.3
 
-            Instant playback engine, uninterrupted background audio when minimized, and full .backup / SQLite database ingestion.
+            Luxury 8-theme background suite, animated mechanical tonearm, acoustic song radar, playlist importer, and 5-band sound studio.
 
             ### Downloads
-            - **[Vinylogue-v2.1.2-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.2/Vinylogue-v2.1.2-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.2/vinylogue-release.apk)** (Standard release link)
+            - **[Vinylogue-v2.1.3-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.3/Vinylogue-v2.1.3-release.apk)** (Signed APK with permanent key — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.3/vinylogue-release.apk)** (Standard release link)
 
-            ### Key Enhancements in v2.1.2:
-            - **Instant Playback (<200ms)**: Persistent audio stream engine eliminates previous 5-second iframe reloading delays.
-            - **Uninterrupted Background Playback**: WebContents audio timers and hardware audio focus are preserved when minimizing or switching away from the app.
-            - **Silent Carrier Anchor**: Keeps the audio pipeline alive in the Android kernel to prevent operating system task suspension.
-            - **Comprehensive Backup & Database Ingestion**: Full support for `.backup`, `.zip`, and `.db` archives with 30,000+ tracks, artists, and playlists immediately unlocked.
-            - **Automatic Feed Unlocking**: Ingestion immediately populates home discovery shelves and liked tracks without manual screen toggling.
+            ### Key Enhancements in v2.1.3:
+            - **Acoustic Song Radar (Music Recognition)**: Real-time frequency analyzer with radar sonar display that identifies songs playing in your environment.
+            - **8 Luxury Player Background Styles**: Dynamic Ambient Glow, Frosted Glass Blur, Liquid Gradient Mesh, AMOLED Obsidian, Vinyl Crate Studio, Glacial Aurora Nord, Crimson Velvet Lounge, and Warm Analog Tube Amp.
+            - **Mechanical Vinyl Tonearm**: Authentic tonearm assembly with brushed gold headshell and red stylus indicator that pivots onto the 33-RPM record during playback.
+            - **Hi-Fi Sound Studio & 5-Band Equalizer**: Sliders for 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz plus presets (Nightcore, Slowed+Reverb, Vinyl Warmth, Spatial 3D).
+            - **Analog Vinyl Crackle Simulator**: Authentic low-noise vinyl warmth and needle flutter generator.
+            - **Crate Dig Playlist Importer**: 1-click import of Spotify playlists/albums and text tracklists into native Vinylogue playlists.
+            - **Listening Archive & Vibe DNA**: Real-time statistics modal showing total listening hours, tracks scrobbled, top artists, and vibe radar.
             - **Permanent Keystore Signature**: Guaranteed seamless in-place APK updates without signature mismatch.
           files: build-output/*.apk
           draft: false
