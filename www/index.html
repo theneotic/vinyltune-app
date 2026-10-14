@@ -11931,6 +11931,15 @@ let userSettings = { ...DEFAULT_SETTINGS };
 
 // --- UI EVENT HANDLERS ---
 
+function dismissHomeGate() {
+  const gate = document.getElementById('at-home-gate');
+  if (gate) {
+    gate.style.opacity = '0';
+    gate.style.transform = 'translateY(-6px)';
+    setTimeout(() => { gate.style.display = 'none'; }, 220);
+  }
+}
+
 async function handleFileSelected(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
