@@ -21415,39 +21415,22 @@ const VinylogueAuth = {
         shelves.style.display = 'block';
       }
 
-      // Transform home gate banner for connected Google / YouTube Music user
+      // Transform home gate banner for connected Google / YouTube Music user (Sleek Micro-Tab)
       const gate = document.getElementById('at-home-gate');
-      if (gate) {
+      const isDismissed = localStorage.getItem('vinylogue_dismissed_rec_gate') === 'true';
+      if (gate && !isDismissed) {
         gate.style.display = 'block';
         gate.innerHTML = `
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-            <div style="display:flex; align-items:center; gap:14px;">
-              <div style="width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg, #FF0000 0%, #FF5E3A 100%); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(255,0,0,0.25); flex-shrink:0;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="#ffffff"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-              </div>
-              <div>
-                <div style="font-size:16px; font-weight:800; color:var(--text); display:flex; align-items:center; gap:8px;">
-                  <span> YouTube &amp; Vinylogue Mixed Feed</span>
-                  <span style="font-size:11px; padding:2px 8px; border-radius:12px; background:rgba(255,0,0,0.12); color:#FF0000; font-weight:700;">LIVE</span>
-                </div>
-                <div style="font-size:13px; color:var(--muted); margin-top:2px;">
-                  Personalized music feed active for <strong>${user.name || 'Google User'}</strong>. Blending trending YouTube music hits with Vinylogue acoustic discoveries.
-                </div>
-              </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="stream-pulse-dot" style="background:#FF0000; box-shadow:0 0 8px #FF0000;"></span>
+              <strong style="font-size:12px; font-weight:700; color:var(--text);">YouTube &amp; Vinylogue Mix</strong>
+              <span style="font-size:11px; color:var(--muted);">${user.name ? '· ' + user.name : '· Active'}</span>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button class="btn" onclick="playAllQuickPicks()" style="background:#FF0000; color:#fff; border:none; padding:8px 16px; font-size:12px; font-weight:700; border-radius:20px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(255,0,0,0.3);">
-                <span>▶ Play All Mix</span>
-              </button>
-              <button class="secondary small" onclick="window.refreshMergedFeed && window.refreshMergedFeed()" style="font-size:12px; font-weight:600; padding:8px 14px; border-radius:20px;">
-                <span>⟳ Refresh Feed</span>
-              </button>
-              <button class="secondary small" onclick="switchView('paste')" style="font-size:12px; font-weight:600; padding:8px 14px; border-radius:20px;">
-                <span> Paste Playlist</span>
-              </button>
-              <button class="secondary small" onclick="switchView('overview')" style="font-size:12px; font-weight:600; padding:8px 14px; border-radius:20px;">
-                <span> Upload .db</span>
-              </button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="btn" onclick="playAllQuickPicks()" style="background:#FF0000; color:#fff; border:none; padding:4px 10px; font-size:11px; font-weight:700; border-radius:12px; cursor:pointer;">▶ Play Mix</button>
+              <button class="secondary small" onclick="window.refreshMergedFeed && window.refreshMergedFeed()" style="padding:4px 8px; font-size:11px; border-radius:12px;" title="Refresh feed">⟳</button>
+              <button onclick="dismissHomeGate()" style="background:none; border:none; color:var(--muted); font-size:14px; cursor:pointer; padding:2px 6px; border-radius:4px; line-height:1;" title="Dismiss">✕</button>
             </div>
           </div>
         `;
