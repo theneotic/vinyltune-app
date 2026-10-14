@@ -16353,35 +16353,11 @@ function initPersistentYTPlayer() {
               if (localAudioElement && !localAudioElement.paused) {
                 localAudioElement.pause();
               }
+              VinylogueBgAudioSession.pause(currentPlayingSong);
             } else {
-              // Auto-pause guard: YouTube embed pauses when app is minimized, screen is locked, or home button is tapped.
-              console.log('[Vinylogue Stream] Autopause detected in background, transferring to native background audio stream...');
-              if (currentPlayingSong) {
-                ensureLocalAudio();
-                if (currentPlayingSong.audioStreamUrl) {
-                  if (localAudioElement.src !== currentPlayingSong.audioStreamUrl) {
-                    localAudioElement.src = currentPlayingSong.audioStreamUrl;
-                    localAudioElement.currentTime = playerElapsedSeconds;
-                  }
-                  localAudioElement.play().catch(() => {});
-                } else if (currentPlayingSong.videoId) {
-                  VinylogueAudioStreamEngine.resolveStreamUrl(currentPlayingSong.videoId).then(url => {
-                    if (url && !userExplicitlyPaused && isPlayerPlaying && localAudioElement) {
-                      currentPlayingSong.audioStreamUrl = url;
-                      if (localAudioElement.src !== url) {
-                        localAudioElement.src = url;
-                        localAudioElement.currentTime = playerElapsedSeconds;
-                      }
-                      localAudioElement.play().catch(() => {});
-                    }
-                  });
-                }
-              }
-              setTimeout(() => {
-                if (!userExplicitlyPaused && ytPlayer && typeof ytPlayer.playVideo === 'function') {
-                  try { ytPlayer.playVideo(); } catch (_) {}
-                }
-              }, 120);
+              // Cleanly update UI state without triggering aggressive pause-play stutter loops
+              updatePlayPauseButtonUI(false);
+              updateFullPlayPauseBtn();
             }
           }
         },
