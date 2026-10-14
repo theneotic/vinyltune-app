@@ -19462,7 +19462,7 @@ function renderVinylogueShelves(allRecs, category) {
   // Update shelf headers
   const qpShelf = document.getElementById('at-quick-picks-shelf');
   const targetLabel = meta.label || 'Vibe';
-  const pulseDot = '<span class="stream-pulse-dot" style="background:' + (meta.color || 'var(--at-accent)') + '; box-shadow:0 0 8px ' + (meta.color || 'var(--at-accent)') + ';"></span>';
+  const pulseDot = '<span class="stream-pulse-dot" style="background:' + (meta.color || 'var(--at-accent)') + '; box-shadow:0 0 10px ' + (meta.color || 'var(--at-accent)') + '; flex-shrink:0;"></span>';
   const prefix = targetLabel.toLowerCase().startsWith('top') ? targetLabel : ('Top ' + targetLabel);
 
   if (qpShelf) {
