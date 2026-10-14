@@ -19451,13 +19451,16 @@ function renderVinylogueShelves(allRecs, category) {
 
   // Update shelf headers
   const qpShelf = document.getElementById('at-quick-picks-shelf');
+  const targetLabel = meta.label || 'Vibe';
+  const pulseDot = '<span class="stream-pulse-dot" style="background:' + (meta.color || 'var(--at-accent)') + '; box-shadow:0 0 8px ' + (meta.color || 'var(--at-accent)') + ';"></span>';
+
   if (qpShelf) {
     const titleEl = qpShelf.querySelector('.at-shelf-title');
     const subEl = qpShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
         ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Quick Picks (YouTube &amp; Vinylogue Mix)'
-        : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Quick Picks · ' + meta.label + ' Mix';
+        : pulseDot + ' Quick Picks · ' + targetLabel + ' Mix';
     }
     if (subEl) subEl.innerText = meta.sub;
   }
@@ -19469,12 +19472,12 @@ function renderVinylogueShelves(allRecs, category) {
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
         ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Speed Dial &amp; Trending Songs'
-        : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Speed Dial · ' + meta.label;
+        : pulseDot + ' Speed Dial · ' + targetLabel;
     }
     if (subEl) {
       subEl.innerText = cat === 'all'
         ? 'Top songs from YouTube Music and Vinylogue for 1-tap rapid playback'
-        : 'Top ' + meta.label + ' tracks from YouTube & Vinylogue for 1-tap playback';
+        : 'Top ' + targetLabel + ' tracks from YouTube & Vinylogue for 1-tap playback';
     }
   }
 
@@ -19484,13 +19487,13 @@ function renderVinylogueShelves(allRecs, category) {
     const subEl = fShelf.querySelector('.at-shelf-subtitle');
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
-        ? '<span style="color:var(--at-accent);"></span> Vinylogue Gems &amp; Deep Cuts'
-        : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Deep Cuts · ' + meta.label + ' Acoustic Gems';
+        ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Vinylogue Gems &amp; Deep Cuts'
+        : pulseDot + ' Deep Cuts · ' + targetLabel + ' Acoustic Gems';
     }
     if (subEl) {
       subEl.innerText = cat === 'all'
         ? "Gems from the Vinylogue acoustic catalog you'll fall in love with"
-        : 'Hidden ' + meta.label + ' acoustic gems tailored to your listening habits';
+        : 'Hidden ' + targetLabel + ' acoustic gems tailored to your listening habits';
     }
   }
 
@@ -19501,12 +19504,12 @@ function renderVinylogueShelves(allRecs, category) {
     if (titleEl) {
       titleEl.innerHTML = cat === 'all'
         ? '<span class="stream-pulse-dot" style="background:var(--at-accent); box-shadow:0 0 8px var(--at-accent);"></span> Similar to Your Heavy Rotation'
-        : '<span style="color:var(--at-accent);">' + meta.emoji + '</span> Similar · ' + meta.label + ' Recommendations';
+        : pulseDot + ' Similar · ' + targetLabel + ' Recommendations';
     }
     if (subEl) {
       subEl.innerText = cat === 'all'
         ? 'Acoustic matches and YouTube trending discoveries tailored to you'
-        : 'Acoustic and trending ' + meta.label + ' discoveries matching your taste';
+        : 'Acoustic and trending ' + targetLabel + ' discoveries matching your taste';
     }
   }
 
