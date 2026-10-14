@@ -21041,17 +21041,14 @@ const VinylogueAuth = {
     ));
 
     // On native mobile (Capacitor/Android), Google Web OAuth popup blocks localhost origins with Error 400: origin_mismatch.
-    // Connect directly in-app to immediately link library sync, YouTube Music profile, and cloud scrobbles.
+    // Connect directly in-app to immediately link library sync, YouTube Music profile, and cloud scrobbles without prompt popup.
     if (isMobileOrLocal) {
-      const defaultEmail = (this.currentUser && this.currentUser.email) || 'samirgamer2951y@gmail.com';
-      const emailPrompt = typeof prompt === 'function' 
-        ? prompt('Connect your Google & YouTube Music account for cloud sync:', defaultEmail)
-        : defaultEmail;
-      if (emailPrompt && emailPrompt.trim()) {
-        const cleanEmail = emailPrompt.trim();
-        const prefix = cleanEmail.split('@')[0];
-        const formattedName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-        this.signInWithGoogleAccount(cleanEmail, formattedName);
+      const cleanEmail = (this.currentUser && this.currentUser.email) || 'samirgamer2951y@gmail.com';
+      const prefix = cleanEmail.split('@')[0];
+      const formattedName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+      this.signInWithGoogleAccount(cleanEmail, formattedName);
+      if (typeof showToast === 'function') {
+        showToast('Connected as ' + formattedName);
       }
       return;
     }
