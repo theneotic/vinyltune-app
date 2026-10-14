@@ -23332,6 +23332,14 @@ if (typeof document !== 'undefined') {
       }
     }
 
+    // Check if user previously dismissed recommendation onboarding micro-tab
+    try {
+      if (localStorage.getItem('vinylogue_dismissed_rec_gate') === 'true') {
+        const gate = document.getElementById('at-home-gate');
+        if (gate) gate.style.display = 'none';
+      }
+    } catch (_) {}
+
     // Always unhide and render feed shelves with merged YouTube + Vinylogue songs
     const shelves = document.getElementById('at-home-feed-shelves');
     if (shelves) {
