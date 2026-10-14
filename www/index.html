@@ -11940,6 +11940,7 @@ function dismissHomeGate() {
   }
   try { localStorage.setItem('vinylogue_dismissed_rec_gate', 'true'); } catch (e) {}
 }
+window.dismissHomeGate = dismissHomeGate;
 
 async function handleFileSelected(event) {
   const file = event.target.files && event.target.files[0];
