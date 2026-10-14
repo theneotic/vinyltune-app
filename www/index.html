@@ -11938,6 +11938,7 @@ function dismissHomeGate() {
     gate.style.transform = 'translateY(-6px)';
     setTimeout(() => { gate.style.display = 'none'; }, 220);
   }
+  try { localStorage.setItem('vinylogue_dismissed_rec_gate', 'true'); } catch (e) {}
 }
 
 async function handleFileSelected(event) {
