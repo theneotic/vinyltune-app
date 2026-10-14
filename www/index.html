@@ -4936,24 +4936,13 @@
                         </div>
                         <button onclick="dismissHomeGate()" style="background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 4px; line-height: 1; transition: color 0.15s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--muted)'" title="Dismiss card">✕</button>
                     </div>
-                    <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">
-                        <div style="flex: 1; min-width: 260px;">
-                            <p style="color: var(--muted); font-size: 14px; margin-bottom: 14px; line-height: 1.6;">
-                                Tailored recommendations and shelves are calculated from your actual listening history. Connect your library by uploading a <code>.db</code> file or fetching an online playlist to unlock your custom Quick Picks, Speed Dial, and unlistened discoveries.
-                            </p>
-                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button class="accent" onclick="document.getElementById('db-file-input').click()"> Upload .db Database</button>
-                                <button class="secondary" onclick="switchView('paste')">Fetch / Paste Playlist</button>
-                                <button class="secondary" onclick="loadSampleDemo()">Try Sample Demo Archive</button>
-                            </div>
-                            <div id="at-gate-storage-status" style="margin-top: 12px; font-size: 12px; color: var(--signal); font-weight: 500;">
-                                ● Browser storage active: your uploaded .db or playlist will stay saved in this browser until you remove it.
-                            </div>
-                        
-                            <div id="at-gate-synced-playlists" style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; overflow-x: auto; padding-bottom: 8px;">
-                                <!-- Synced playlists injected here -->
-                            </div>
-</div>
+                    <p style="color: var(--muted); font-size: 11px; margin: 0 0 8px 0; line-height: 1.4;">
+                        Upload a listening database (<code>.db</code>) or import a playlist to calculate personalized acoustic quick picks &amp; discovery shelves.
+                    </p>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                        <button class="accent" onclick="document.getElementById('db-file-input').click()"> Upload .db Database</button>
+                        <button class="secondary" onclick="switchView('paste')">Fetch / Paste Playlist</button>
+                        <button class="secondary" onclick="loadSampleDemo()">Try Sample Demo Archive</button>
                     </div>
                 </div>
                 <!-- YouTube Category Filter Pills -->
