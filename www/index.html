@@ -21062,7 +21062,7 @@ const VinylogueAuth = {
       const formattedName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
       this.signInWithGoogleAccount(cleanEmail, formattedName);
       if (typeof showToast === 'function') {
-        showToast('Connected as ' + formattedName);
+        showToast('Connected as ' + formattedName + ' · Synced');
       }
       return;
     }
