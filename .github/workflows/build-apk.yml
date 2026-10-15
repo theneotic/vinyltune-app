@@ -58,12 +58,19 @@ jobs:
           KEY_ALIAS: vinylogue
           KEY_PASSWORD: vinylogue123
 
+      - name: Extract App Version
+        id: get_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "tag_name=v$VERSION" >> $GITHUB_OUTPUT
+
       - name: Stage Output APKs
         run: |
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/Vinylogue-v2.1.8-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk "build-output/Vinylogue-v${{ env.APP_VERSION }}-release.apk"
           fi
           ls -la build-output/
 
@@ -78,23 +85,16 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.8
-          name: "Vinylogue v2.1.8 (Android Release)"
+          tag_name: v${{ env.APP_VERSION }}
+          name: "Vinylogue v${{ env.APP_VERSION }} (Android Release)"
           body: |
-            ## Vinylogue for Android — v2.1.8
+            ## Vinylogue for Android — v${{ env.APP_VERSION }}
 
-            Continuous background audio engine with native `ContinuousPlaybackWebView`, zero-stutter backgrounding, continuous audio focus arbitration, and offline downloads vault.
+            Universal release with ArchiveTune GlobalLog diagnostics, in-app Logcat viewer, Web Audio RMS silence detection in Acoustic Radar, and external downloader intent integration.
 
             ### Downloads
-            - **[Vinylogue-v2.1.8-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.8/Vinylogue-v2.1.8-release.apk)** (Signed APK with permanent key — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v2.1.8/vinylogue-release.apk)** (Standard release link)
-
-            ### Key Enhancements in v2.1.8:
-            - **ContinuousPlaybackWebView Native Engine**: Overrides Android Chromium window visibility and focus dispatchers (`onWindowVisibilityChanged`, `dispatchWindowVisibilityChanged`, `onWindowFocusChanged`), preventing media decoders and JS timers from freezing when swiping home or turning off the screen.
-            - **Zero Stutter Loop Fix**: Eliminated recursive 120ms pause-play fighting loop and dead scraper fallbacks for smooth uninterrupted background playback.
-            - **Continuous Audio Focus**: Foreground audio focus arbitration with `AUDIOFOCUS_GAIN` and `keepMediaRunning()` across pause, stop, and focus-lost events.
-            - **MediaSessionCompat & Lock Screen Controls**: Full playback state synchronization (`STATE_PLAYING`), album art, track metadata, and hardware/headphone button control.
-            - **In-App Song Download Engine**: High-fidelity Opus/MP3 offline downloads with batch manager and long-press multi-select.
+            - **[Vinylogue-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v${{ env.APP_VERSION }}/Vinylogue-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
+            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v${{ env.APP_VERSION }}/vinylogue-release.apk)** (Standard release link)
           files: build-output/*.apk
           draft: false
           prerelease: false
