@@ -22,6 +22,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.theneotic.vinylogue.data.remote.auth.GoogleAuthManager
+import com.theneotic.vinylogue.data.remote.auth.SpotifyAuthManager
+import com.theneotic.vinylogue.data.remote.lyrics.SyncedLyricsManager
+import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 
 @CapacitorPlugin(name = "VinylogueNative")
@@ -32,6 +37,9 @@ class VinylogueNativePlugin : Plugin() {
     private lateinit var logcatRepo: LogcatRepository
     private lateinit var backupEngine: BackupEngine
     private lateinit var scrobbleManager: OfflineScrobbleManager
+    private lateinit var googleAuthManager: GoogleAuthManager
+    private lateinit var spotifyAuthManager: SpotifyAuthManager
+    private lateinit var lyricsManager: SyncedLyricsManager
 
     override fun load() {
         super.load()
@@ -39,7 +47,10 @@ class VinylogueNativePlugin : Plugin() {
         logcatRepo = LogcatRepository(context)
         backupEngine = BackupEngine(context)
         scrobbleManager = OfflineScrobbleManager(database.songDao(), database.scrobbleDao())
-        GlobalLog.append(android.util.Log.INFO, "VinylogueNative", "Vinylogue native bridge plugin loaded.")
+        googleAuthManager = GoogleAuthManager(context)
+        spotifyAuthManager = SpotifyAuthManager(context)
+        lyricsManager = SyncedLyricsManager(context)
+        GlobalLog.append(android.util.Log.INFO, "VinylogueNative", "Vinylogue native bridge plugin loaded with Google, Spotify & AudioFX engines.")
     }
 
     private fun ensurePlaybackServiceStarted() {
@@ -405,5 +416,222 @@ class VinylogueNativePlugin : Plugin() {
             }
             call.resolve(JSObject().apply { put("scrobbles", array) })
         }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Google & YouTube Music Authentication
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun launchGoogleLogin(call: PluginCall) {
+        val act = activity
+        if (act == null) {
+            call.reject("Activity context not available")
+            return
+        }
+        googleAuthManager.launchLoginDialog(act) { success, accountJson ->
+            val ret = JSObject()
+            val keys = accountJson.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                ret.put(k, accountJson.get(k))
+            }
+            ret.put("success", success)
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun getGoogleAccount(call: PluginCall) {
+        val accountJson = googleAuthManager.getAccountInfo()
+        val ret = JSObject()
+        val keys = accountJson.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            ret.put(k, accountJson.get(k))
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun logoutGoogle(call: PluginCall) {
+        googleAuthManager.logout()
+        call.resolve(JSObject().apply { put("success", true) })
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Spotify Authentication & Library Integration
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun launchSpotifyLogin(call: PluginCall) {
+        val act = activity
+        if (act == null) {
+            call.reject("Activity context not available")
+            return
+        }
+        spotifyAuthManager.launchLoginDialog(act) { success, accountJson ->
+            val ret = JSObject()
+            val keys = accountJson.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = accountJson.get(k)
+                if (v is JSONArray) {
+                    val arr = JSArray()
+                    for (i in 0 until v.length()) {
+                        val item = v.getJSONObject(i)
+                        val itemObj = JSObject()
+                        val itemKeys = item.keys()
+                        while (itemKeys.hasNext()) {
+                            val ik = itemKeys.next()
+                            itemObj.put(ik, item.get(ik))
+                        }
+                        arr.put(itemObj)
+                    }
+                    ret.put(k, arr)
+                } else {
+                    ret.put(k, v)
+                }
+            }
+            ret.put("success", success)
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun getSpotifyAccount(call: PluginCall) {
+        val accountJson = spotifyAuthManager.getAccountInfo()
+        val ret = JSObject()
+        val keys = accountJson.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = accountJson.get(k)
+            if (v is JSONArray) {
+                val arr = JSArray()
+                for (i in 0 until v.length()) {
+                    val item = v.getJSONObject(i)
+                    val itemObj = JSObject()
+                    val itemKeys = item.keys()
+                    while (itemKeys.hasNext()) {
+                        val ik = itemKeys.next()
+                        itemObj.put(ik, item.get(ik))
+                    }
+                    arr.put(itemObj)
+                }
+                ret.put(k, arr)
+            } else {
+                ret.put(k, v)
+            }
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun getSpotifyPlaylists(call: PluginCall) {
+        pluginScope.launch {
+            try {
+                val playlists = spotifyAuthManager.fetchSpotifyPlaylists()
+                val arr = JSArray()
+                for (i in 0 until playlists.length()) {
+                    val p = playlists.getJSONObject(i)
+                    val obj = JSObject()
+                    val keys = p.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        obj.put(k, p.get(k))
+                    }
+                    arr.put(obj)
+                }
+                call.resolve(JSObject().apply { put("playlists", arr) })
+            } catch (e: Exception) {
+                call.reject("Failed to fetch Spotify playlists: ${e.message}")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun importSpotifyPlaylist(call: PluginCall) {
+        val playlistId = call.getString("playlistId")
+        if (playlistId.isNullOrBlank()) {
+            call.reject("playlistId is required")
+            return
+        }
+        pluginScope.launch {
+            try {
+                val tracks = spotifyAuthManager.getPlaylistTracks(playlistId)
+                val arr = JSArray()
+                for (i in 0 until tracks.length()) {
+                    val t = tracks.getJSONObject(i)
+                    val obj = JSObject()
+                    val keys = t.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        obj.put(k, t.get(k))
+                    }
+                    arr.put(obj)
+                }
+                call.resolve(JSObject().apply {
+                    put("playlistId", playlistId)
+                    put("tracksCount", tracks.length())
+                    put("tracks", arr)
+                })
+            } catch (e: Exception) {
+                call.reject("Failed to import Spotify playlist: ${e.message}")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun logoutSpotify(call: PluginCall) {
+        spotifyAuthManager.logout()
+        call.resolve(JSObject().apply { put("success", true) })
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Synced LRC Lyrics & Audio Enhancements
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun getSyncedLyrics(call: PluginCall) {
+        val title = call.getString("title") ?: ""
+        val artist = call.getString("artist") ?: ""
+        val durationSec = call.getInt("durationSec", 0) ?: 0
+
+        pluginScope.launch {
+            try {
+                val lyricsJson = lyricsManager.getLyrics(title, artist, durationSec)
+                val ret = JSObject()
+                ret.put("hasSynced", lyricsJson.optBoolean("hasSynced", false))
+                ret.put("plain", lyricsJson.optString("plain", ""))
+                ret.put("trackName", lyricsJson.optString("trackName", title))
+                ret.put("artistName", lyricsJson.optString("artistName", artist))
+
+                val linesJson = lyricsJson.optJSONArray("lines") ?: JSONArray()
+                val linesArr = JSArray()
+                for (i in 0 until linesJson.length()) {
+                    val line = linesJson.getJSONObject(i)
+                    linesArr.put(JSObject().apply {
+                        put("timeMs", line.optLong("timeMs", 0L))
+                        put("text", line.optString("text", ""))
+                    })
+                }
+                ret.put("lines", linesArr)
+                call.resolve(ret)
+            } catch (e: Exception) {
+                call.reject("Failed to fetch lyrics: ${e.message}")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setEqualizerPreset(call: PluginCall) {
+        val preset = call.getString("preset", "vintage_vinyl") ?: "vintage_vinyl"
+        VinyloguePlaybackService.instance?.setEqualizerPreset(preset)
+        GlobalLog.append(android.util.Log.INFO, "AudioFX", "Active equalizer preset: $preset")
+        call.resolve(JSObject().apply { put("preset", preset) })
+    }
+
+    @PluginMethod
+    fun setPlaybackSpeed(call: PluginCall) {
+        val speed = call.getDouble("speed", 1.0)?.toFloat() ?: 1.0f
+        VinyloguePlaybackService.instance?.setPlaybackSpeed(speed)
+        call.resolve(JSObject().apply { put("speed", speed.toDouble()) })
     }
 }

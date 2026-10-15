@@ -170,8 +170,83 @@
       const plugin = getPlugin();
       if (!plugin) throw new Error('Native plugin not available');
       return await plugin.restoreBackup({ filePath: filePath });
+    },
+
+    // ── Google Account Sign-In & YouTube Music Integration ──
+    launchGoogleLogin: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false, reason: 'plugin_unavailable' };
+      return await plugin.launchGoogleLogin();
+    },
+
+    getGoogleAccount: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { isLoggedIn: false };
+      return await plugin.getGoogleAccount();
+    },
+
+    logoutGoogle: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.logoutGoogle();
+    },
+
+    // ── Spotify Account Sign-In & Library Integration ──
+    launchSpotifyLogin: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false, reason: 'plugin_unavailable' };
+      return await plugin.launchSpotifyLogin();
+    },
+
+    getSpotifyAccount: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { isLoggedIn: false };
+      return await plugin.getSpotifyAccount();
+    },
+
+    getSpotifyPlaylists: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { playlists: [] };
+      return await plugin.getSpotifyPlaylists();
+    },
+
+    importSpotifyPlaylist: async function (playlistId) {
+      const plugin = getPlugin();
+      if (!plugin) return { tracksCount: 0, tracks: [] };
+      return await plugin.importSpotifyPlaylist({ playlistId: playlistId });
+    },
+
+    logoutSpotify: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.logoutSpotify();
+    },
+
+    // ── Live Synced LRC Lyrics ──
+    getSyncedLyrics: async function (title, artist, durationSec) {
+      const plugin = getPlugin();
+      if (!plugin) return { hasSynced: false, lines: [] };
+      return await plugin.getSyncedLyrics({
+        title: title || '',
+        artist: artist || '',
+        durationSec: Math.floor(durationSec || 0)
+      });
+    },
+
+    // ── Audio FX & Hardware Presets ──
+    setEqualizerPreset: async function (preset) {
+      const plugin = getPlugin();
+      if (!plugin) return { preset: preset };
+      return await plugin.setEqualizerPreset({ preset: preset });
+    },
+
+    setPlaybackSpeed: async function (speed) {
+      const plugin = getPlugin();
+      if (!plugin) return { speed: speed };
+      return await plugin.setPlaybackSpeed({ speed: parseFloat(speed) || 1.0 });
     }
   };
 
   return VinylogueNative;
 });
+
