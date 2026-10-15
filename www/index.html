@@ -6573,6 +6573,91 @@
         window.GlobalLog = GlobalLog;
         GlobalLog.i('App', 'Vinylogue initialized with ArchiveTune GlobalLog logging engine.');
 
+        // ═══════════════════════════════════════════════════════
+        // Logcat Modal Controller (Search, Filter, Export, Auto-scroll)
+        // ═══════════════════════════════════════════════════════
+        let logcatSelectedLevel = 'ALL';
+        let logcatSearchQuery = '';
+        let logcatUnsubscribe = null;
+        let logcatAutoScroll = true;
+
+        function openLogcatModal() {
+            const modal = document.getElementById('at-logcat-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+
+            renderLogcatEntries();
+
+            if (logcatUnsubscribe) {
+                logcatUnsubscribe();
+            }
+            logcatUnsubscribe = GlobalLog.subscribe((newEntry, allEntries) => {
+                const modal = document.getElementById('at-logcat-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    if (newEntry && matchesLogcatFilter(newEntry)) {
+                        appendSingleLogcatEntry(newEntry);
+                    } else if (!newEntry) {
+                        renderLogcatEntries();
+                    }
+                    updateLogcatSubtitle(allEntries.length);
+                }
+            });
+
+            // Focus & jump to latest
+            setTimeout(() => {
+                jumpToLatestLogs();
+            }, 60);
+        }
+
+        function closeLogcatModal() {
+            const modal = document.getElementById('at-logcat-modal');
+            if (modal) modal.classList.add('hidden');
+            if (logcatUnsubscribe) {
+                logcatUnsubscribe();
+                logcatUnsubscribe = null;
+            }
+        }
+
+        function handleLogcatBackdropClick(event) {
+            if (event.target && event.target.id === 'at-logcat-modal') {
+                closeLogcatModal();
+            }
+        }
+
+        function updateLogcatSubtitle(count) {
+            const subtitle = document.getElementById('logcat-subtitle');
+            if (subtitle) {
+                subtitle.textContent = `ArchiveTune GlobalLog • ${count} entries recorded`;
+            }
+        }
+
+        function toggleLogcatPause() {
+            const current = GlobalLog.getPaused();
+            GlobalLog.setPaused(!current);
+            const badge = document.getElementById('logcat-status-badge');
+            const icon = document.getElementById('logcat-pause-icon');
+            const text = document.getElementById('logcat-pause-text');
+
+            if (!current) {
+                if (badge) {
+                    badge.textContent = 'STREAM PAUSED';
+                    badge.style.background = 'rgba(245, 158, 11, 0.2)';
+                    badge.style.color = '#f59e0b';
+                }
+                if (icon) icon.textContent = '▶';
+                if (text) text.textContent = 'Resume';
+            } else {
+                if (badge) {
+                    badge.textContent = 'LIVE STREAM';
+                    badge.style.background = 'rgba(56, 189, 248, 0.15)';
+                    badge.style.color = '#38bdf8';
+                }
+                if (icon) icon.textContent = '⏸';
+                if (text) text.textContent = 'Pause';
+                renderLogcatEntries();
+            }
+        }
+
         // Global UI state
         let currentTheme = 'paper';
         let currentView = 'home';
