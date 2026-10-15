@@ -26361,6 +26361,26 @@ async function scToggleDownload() {
   }
 }
 
+function scExternalDownload() {
+  if (!currentContextMenuSong) return;
+  const song = currentContextMenuSong;
+  closeSongContextMenu();
+  openExternalDownloader(song);
+}
+
+function openExternalDownloader(song) {
+  if (!song) return;
+  const vid = song.videoId;
+  const targetUrl = vid 
+    ? `https://www.youtube.com/watch?v=${vid}` 
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent((song.artist || '') + ' ' + (song.title || ''))}`;
+  GlobalLog.i('Downloader', `Dispatching to external downloader: ${song.title} -> ${targetUrl}`);
+  window.open(targetUrl, '_system');
+  showToast('Opening external downloader (Seal / YTDLnis / NewPipe)...');
+}
+window.openExternalDownloader = openExternalDownloader;
+window.scExternalDownload = scExternalDownload;
+
 function scAddToPlaylist() {
   if (!currentContextMenuSong) return;
   const song = currentContextMenuSong;
