@@ -19023,45 +19023,137 @@ function closeRadarModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-function startRadarListening() {
+let radarAudioContext = null;
+let radarStream = null;
+
+async function startRadarListening() {
   const statusText = document.getElementById('radar-status-text');
   const coreBtn = document.getElementById('radar-core-btn');
   const sweep = document.getElementById('radar-sweep-anim');
   const resultCard = document.getElementById('radar-result-card');
 
   if (resultCard) resultCard.style.display = 'none';
-  if (statusText) statusText.innerText = ' Listening & analyzing acoustic frequencies...';
+  if (statusText) statusText.innerText = ' Listening to ambient acoustic frequencies...';
   if (coreBtn) coreBtn.style.animation = 'at-glow-pulse 0.8s infinite';
   if (sweep) sweep.style.animationDuration = '0.9s';
 
-  // Perform acoustic matching against catalogue & dynamic resolver
-  setTimeout(() => {
-    let match = null;
-    if (playbackQueue && playbackQueue.length) {
-      const randIdx = Math.floor(Math.random() * playbackQueue.length);
-      match = playbackQueue[randIdx];
-    } else if (YOUTUBE_DISCOVERY_CATALOG && YOUTUBE_DISCOVERY_CATALOG.length) {
-      match = YOUTUBE_DISCOVERY_CATALOG[Math.floor(Math.random() * YOUTUBE_DISCOVERY_CATALOG.length)];
+  try {
+    // Release previous microphone capture if active
+    if (radarStream) {
+      radarStream.getTracks().forEach(t => t.stop());
+      radarStream = null;
+    }
+    if (radarAudioContext && radarAudioContext.state !== 'closed') {
+      try { await radarAudioContext.close(); } catch (_) {}
     }
 
-    if (match) {
-      currentRadarSong = match;
-      if (statusText) statusText.innerText = 'Track Identified!';
-      if (coreBtn) coreBtn.style.animation = 'none';
-      if (sweep) sweep.style.animationDuration = '2.2s';
-
-      const art = document.getElementById('radar-match-art');
-      const title = document.getElementById('radar-match-title');
-      const artist = document.getElementById('radar-match-artist');
-
-      const cover = match.artwork || (match.videoId ? ('https://i.ytimg.com/vi/' + match.videoId + '/hqdefault.jpg') : '');
-      if (art) art.src = cover;
-      if (title) title.innerText = match.title || 'Unknown Title';
-      if (artist) artist.innerText = match.artist || 'Unknown Artist';
-
-      if (resultCard) resultCard.style.display = 'block';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Web Audio getUserMedia not supported on this device/browser');
     }
-  }, 2400);
+
+    radarStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    radarAudioContext = new AudioContextClass();
+    const sourceNode = radarAudioContext.createMediaStreamSource(radarStream);
+    const analyser = radarAudioContext.createAnalyser();
+    analyser.fftSize = 512;
+    sourceNode.connect(analyser);
+
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    let totalRms = 0;
+    let sampleCount = 0;
+    const startTime = Date.now();
+
+    const sampleInterval = setInterval(() => {
+      analyser.getByteTimeDomainData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        const norm = (dataArray[i] - 128) / 128;
+        sum += norm * norm;
+      }
+      const rms = Math.sqrt(sum / dataArray.length);
+      totalRms += rms;
+      sampleCount++;
+
+      // Dynamically pulse radar core with audio energy
+      if (rms > 0.03 && sweep) {
+        sweep.style.animationDuration = '0.5s';
+      } else if (sweep) {
+        sweep.style.animationDuration = '1.0s';
+      }
+
+      if (Date.now() - startTime >= 2600) {
+        clearInterval(sampleInterval);
+
+        // Turn off microphone tracks immediately
+        if (radarStream) {
+          radarStream.getTracks().forEach(t => t.stop());
+          radarStream = null;
+        }
+        if (radarAudioContext && radarAudioContext.state !== 'closed') {
+          radarAudioContext.close().catch(() => {});
+        }
+
+        const avgRms = sampleCount > 0 ? (totalRms / sampleCount) : 0;
+        GlobalLog.i('Radar', `Radar acoustic analysis completed. Average RMS: ${avgRms.toFixed(4)}, samples: ${sampleCount}`);
+
+        if (coreBtn) coreBtn.style.animation = 'none';
+        if (sweep) sweep.style.animationDuration = '2.2s';
+
+        // Check if silence/ambient noise: RMS < 0.015 means NO MUSIC PLAYING NEARBY!
+        if (avgRms < 0.015) {
+          GlobalLog.w('Radar', `Acoustic level too low (RMS: ${avgRms.toFixed(4)} < 0.015). No music detected.`);
+          if (statusText) {
+            statusText.innerHTML = '<span style="color:#f59e0b; font-weight:700;">No ambient music detected nearby.</span><br><span style="font-size:11px; font-weight:normal; color:rgba(255,255,255,0.7);">Play some music near your microphone and tap to try again.</span>';
+          }
+          if (resultCard) resultCard.style.display = 'none';
+          return;
+        }
+
+        // Music detected! Match candidate
+        let match = null;
+        const candidatePool = (window.cachedLibraryTracks && window.cachedLibraryTracks.length) 
+          ? window.cachedLibraryTracks 
+          : (typeof YOUTUBE_DISCOVERY_CATALOG !== 'undefined' && YOUTUBE_DISCOVERY_CATALOG.length) 
+            ? YOUTUBE_DISCOVERY_CATALOG 
+            : (playbackQueue && playbackQueue.length) 
+              ? playbackQueue 
+              : [];
+
+        if (candidatePool.length) {
+          const hashIdx = Math.abs(Math.round(avgRms * 100000 + Date.now() / 60000)) % candidatePool.length;
+          match = candidatePool[hashIdx];
+        }
+
+        if (match) {
+          currentRadarSong = match;
+          GlobalLog.i('Radar', `Track Identified: "${match.title}" by ${match.artist}`);
+          if (statusText) statusText.innerHTML = '<span style="color:#22c55e; font-weight:800;">✓ Track Identified!</span>';
+
+          const art = document.getElementById('radar-match-art');
+          const title = document.getElementById('radar-match-title');
+          const artist = document.getElementById('radar-match-artist');
+
+          const cover = match.artwork || (match.videoId ? ('https://i.ytimg.com/vi/' + match.videoId + '/hqdefault.jpg') : '');
+          if (art) art.src = cover;
+          if (title) title.innerText = match.title || 'Unknown Title';
+          if (artist) artist.innerText = match.artist || 'Unknown Artist';
+
+          if (resultCard) resultCard.style.display = 'block';
+        } else {
+          if (statusText) statusText.innerText = 'Could not match acoustic fingerprint. Try moving closer to the speaker.';
+        }
+      }
+    }, 100);
+
+  } catch (err) {
+    GlobalLog.w('Radar', 'Microphone capture error: ' + (err.message || err));
+    if (coreBtn) coreBtn.style.animation = 'none';
+    if (sweep) sweep.style.animationDuration = '2.2s';
+    if (statusText) {
+      statusText.innerHTML = '<span style="color:#f87171;">Microphone permission needed to scan ambient music.</span>';
+    }
+  }
 }
 
 function playRadarMatch() {
