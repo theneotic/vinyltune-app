@@ -6768,6 +6768,30 @@
             }
         }
 
+        function handleLogcatScroll(container) {
+            if (!container) return;
+            const isAtBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 50;
+            const fab = document.getElementById('logcat-jump-latest-fab');
+
+            if (!isAtBottom) {
+                logcatAutoScroll = false;
+                if (fab) fab.style.display = 'inline-flex';
+            } else {
+                logcatAutoScroll = true;
+                if (fab) fab.style.display = 'none';
+            }
+        }
+
+        function jumpToLatestLogs() {
+            const container = document.getElementById('logcat-entries-container');
+            const fab = document.getElementById('logcat-jump-latest-fab');
+            if (container) {
+                container.scrollTop = container.scrollHeight;
+            }
+            logcatAutoScroll = true;
+            if (fab) fab.style.display = 'none';
+        }
+
         function clearLogcatLogs() {
             GlobalLog.clear();
             renderLogcatEntries();
