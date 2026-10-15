@@ -3453,6 +3453,82 @@
             text-overflow: ellipsis;
         }
 
+        /* ── ArchiveTune In-App Logcat Styles ── */
+        .logcat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 99px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .logcat-chip:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        .logcat-chip.active {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.4);
+            color: #fff;
+        }
+        .lvl-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #000;
+            line-height: 1;
+        }
+        .lvl-v { background: #8E8E93; color: #fff; }
+        .lvl-d { background: #38bdf8; color: #000; }
+        .lvl-i { background: #4ade80; color: #000; }
+        .lvl-w { background: #facc15; color: #000; }
+        .lvl-e { background: #f87171; color: #fff; }
+
+        .at-logcat-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            word-break: break-all;
+        }
+        .at-logcat-row:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .at-logcat-ts {
+            color: rgba(255, 255, 255, 0.4);
+            flex-shrink: 0;
+            font-size: 10.5px;
+        }
+        .at-logcat-tag {
+            font-weight: 700;
+            flex-shrink: 0;
+            color: #a5b4fc;
+        }
+        .at-logcat-msg {
+            flex: 1;
+            white-space: pre-wrap;
+            color: #f3f4f6;
+        }
+        .at-logcat-msg.msg-e { color: #fca5a5; }
+        .at-logcat-msg.msg-w { color: #fde047; }
+        .at-logcat-msg.msg-d { color: #bae6fd; }
+
         /* Equalizer Wave Bars in Queue */
         .at-eq-bars {
             display: flex;
