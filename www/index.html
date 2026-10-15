@@ -6874,6 +6874,19 @@
                 .replace(/'/g, '&#39;');
         }
 
+        // Global hotkey Ctrl+Shift+L to toggle Logcat
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'L' || e.key === 'l')) {
+                e.preventDefault();
+                const modal = document.getElementById('at-logcat-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    closeLogcatModal();
+                } else {
+                    openLogcatModal();
+                }
+            }
+        });
+
         // Global UI state
         let currentTheme = 'paper';
         let currentView = 'home';
@@ -6883,6 +6896,7 @@
         function closeAnyOpenModal() {
             // 1. Specific modals with clean-up functions
             const modals = [
+                { id: 'at-logcat-modal', close: () => closeLogcatModal() },
                 { id: 'song-context-sheet', close: () => closeSongContextMenu() },
                 { id: 'batch-add-playlist-modal', close: () => closeBatchPlaylistModal() },
                 { id: 'at-auth-modal', close: () => closeAuthModal() },
