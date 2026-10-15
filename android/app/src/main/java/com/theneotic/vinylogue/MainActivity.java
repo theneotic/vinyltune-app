@@ -14,6 +14,8 @@ import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
+import com.theneotic.vinylogue.core.logcat.GlobalLogTree;
+import timber.log.Timber;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +28,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BackgroundAudioPlugin.class);
+        registerPlugin(VinylogueNativePlugin.class);
+        try {
+            Timber.plant(new GlobalLogTree());
+        } catch (Exception ignored) {}
         super.onCreate(savedInstanceState);
 
         try {
