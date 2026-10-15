@@ -7010,6 +7010,9 @@
             if (document.body && document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
 
             initEmptyTabStates(viewId);
+            if (viewId === 'downloads' && typeof renderDownloadedSongsView === 'function') {
+                renderDownloadedSongsView();
+            }
             closeMobileMenu();
         }
 
