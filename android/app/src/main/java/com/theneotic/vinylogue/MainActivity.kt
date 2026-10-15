@@ -14,6 +14,12 @@ import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.getcapacitor.BridgeActivity
+import androidx.activity.compose.setContent
+import com.theneotic.vinylogue.core.database.VinylogueDatabase
+import com.theneotic.vinylogue.core.download.VinylogueDownloadManager
+import com.theneotic.vinylogue.core.recognition.AcousticMusicRecognitionEngine
+import com.theneotic.vinylogue.data.remote.auth.YouTubeSyncManager
+import com.theneotic.vinylogue.ui.VinylogueApp
 import com.theneotic.vinylogue.core.logcat.GlobalLogTree
 import timber.log.Timber
 
@@ -36,16 +42,20 @@ class MainActivity : BridgeActivity() {
 
         super.onCreate(savedInstanceState)
 
-        try {
-            val webView: WebView? = bridge?.webView
-            webView?.let {
-                val settings: WebSettings = it.settings
-                settings.mediaPlaybackRequiresUserGesture = false
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.databaseEnabled = true
-            }
-        } catch (ignored: Exception) {}
+        // Native Kotlin & Jetpack Compose Flagship Experience
+        val database = VinylogueDatabase.getInstance(this)
+        val downloadManager = VinylogueDownloadManager(this, database)
+        val syncManager = YouTubeSyncManager(this, database)
+        val recognitionEngine = AcousticMusicRecognitionEngine(this, database)
+
+        setContent {
+            VinylogueApp(
+                database = database,
+                downloadManager = downloadManager,
+                syncManager = syncManager,
+                recognitionEngine = recognitionEngine
+            )
+        }
 
         requestAppPermissions()
         requestContinuousAudioFocus()

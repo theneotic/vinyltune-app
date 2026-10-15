@@ -659,14 +659,14 @@ class VinylogueNativePlugin : Plugin() {
             call.reject("Activity context unavailable")
             return
         }
-        googleAuthManager.launchLoginDialog(activity) { result ->
+        googleAuthManager.launchLoginDialog(activity) { success, info ->
             val ret = JSObject()
-            ret.put("success", result.isLoggedIn)
-            ret.put("userName", result.userName)
-            ret.put("userEmail", result.userEmail)
-            ret.put("userAvatar", result.userAvatar)
-            ret.put("visitorData", result.visitorData)
-            ret.put("dataSyncId", result.dataSyncId)
+            ret.put("success", success)
+            ret.put("userName", info.optString("userName", ""))
+            ret.put("userEmail", info.optString("userEmail", ""))
+            ret.put("userAvatar", info.optString("userAvatar", ""))
+            ret.put("visitorData", googleAuthManager.getVisitorData() ?: "")
+            ret.put("dataSyncId", googleAuthManager.getDataSyncId() ?: "")
             call.resolve(ret)
         }
     }
@@ -675,13 +675,13 @@ class VinylogueNativePlugin : Plugin() {
     fun getYouTubeAccount(call: PluginCall) {
         pluginScope.launch {
             val account = database.youtubeAccountDao().getActiveAccount()
-            val state = googleAuthManager.getAuthState()
+            val info = googleAuthManager.getAccountInfo()
             val ret = JSObject().apply {
-                put("isLoggedIn", state.isLoggedIn || account != null)
-                put("name", account?.name ?: state.userName ?: "Guest Listener")
-                put("email", account?.email ?: state.userEmail ?: "")
+                put("isLoggedIn", info.optBoolean("isLoggedIn") || account != null)
+                put("name", account?.name ?: info.optString("userName", "Guest Listener"))
+                put("email", account?.email ?: info.optString("userEmail", ""))
                 put("channelHandle", account?.channelHandle ?: "")
-                put("avatarUrl", account?.avatarUrl ?: state.userAvatar ?: "")
+                put("avatarUrl", account?.avatarUrl ?: info.optString("userAvatar", ""))
                 put("lastSyncedAt", account?.lastSyncedAt ?: 0L)
             }
             call.resolve(ret)
@@ -699,10 +699,9 @@ class VinylogueNativePlugin : Plugin() {
 
     @PluginMethod
     fun syncYouTubeLibrary(call: PluginCall) {
-        val state = googleAuthManager.getAuthState()
-        val cookies = call.getString("cookies", state.cookies ?: "") ?: (state.cookies ?: "")
-        val visitorData = call.getString("visitorData", state.visitorData)
-        val dataSyncId = call.getString("dataSyncId", state.dataSyncId)
+        val cookies = call.getString("cookies", googleAuthManager.getCookies() ?: "") ?: (googleAuthManager.getCookies() ?: "")
+        val visitorData = call.getString("visitorData", googleAuthManager.getVisitorData())
+        val dataSyncId = call.getString("dataSyncId", googleAuthManager.getDataSyncId())
 
         if (cookies.isBlank()) {
             call.reject("Login session required to sync YouTube library")
