@@ -244,9 +244,131 @@
       const plugin = getPlugin();
       if (!plugin) return { speed: speed };
       return await plugin.setPlaybackSpeed({ speed: parseFloat(speed) || 1.0 });
+    },
+
+    // ── YouTube Music Auth & Sync ──
+    loginYouTubeMusic: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.loginYouTubeMusic();
+    },
+
+    getYouTubeAccount: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { isLoggedIn: false, name: 'Guest Listener' };
+      return await plugin.getYouTubeAccount();
+    },
+
+    logoutYouTubeMusic: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.logoutYouTubeMusic();
+    },
+
+    syncYouTubeLibrary: async function (options) {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.syncYouTubeLibrary(options || {});
+    },
+
+    // ── Offline Downloads ──
+    startDownload: async function (track) {
+      const plugin = getPlugin();
+      if (!plugin) return { status: 'FAILED' };
+      return await plugin.startDownload({
+        songId: String(track.id || track.songId),
+        audioUrl: track.url || track.audioUrl || '',
+        title: track.title || 'Unknown Track',
+        artist: track.artist || track.artistName || 'Unknown Artist',
+        album: track.album || track.albumTitle || '',
+        coverUrl: track.coverUrl || track.artwork || ''
+      });
+    },
+
+    pauseDownload: async function (songId) {
+      const plugin = getPlugin();
+      if (!plugin) return { status: 'FAILED' };
+      return await plugin.pauseDownload({ songId: String(songId) });
+    },
+
+    removeDownload: async function (songId) {
+      const plugin = getPlugin();
+      if (!plugin) return { status: 'FAILED' };
+      return await plugin.removeDownload({ songId: String(songId) });
+    },
+
+    getDownloads: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { downloads: [] };
+      return await plugin.getDownloads();
+    },
+
+    getStorageUsage: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { totalBytes: 0, totalMb: 0, totalTracks: 0 };
+      return await plugin.getStorageUsage();
+    },
+
+    clearDownloads: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.clearDownloads();
+    },
+
+    // ── Acoustic Music Recognition (Microphone Fingerprint) ──
+    startMusicRecognition: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { matched: false };
+      return await plugin.startMusicRecognition();
+    },
+
+    stopMusicRecognition: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { stopped: true };
+      return await plugin.stopMusicRecognition();
+    },
+
+    getRecentRecognitions: async function (limit) {
+      const plugin = getPlugin();
+      if (!plugin) return { recognitions: [] };
+      return await plugin.getRecentRecognitions({ limit: limit || 20 });
+    },
+
+    // ── Listening Stats & Analytics ──
+    getListeningStats: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { totalPlayTimeMs: 0, totalHours: 0, totalPlaybacks: 0, topSongs: [], topArtists: [] };
+      return await plugin.getListeningStats();
+    },
+
+    // ── Appearance & Customization ──
+    getAppearanceSettings: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { dynamicThemeEnabled: true, amoledPureBlack: true, accentColor: '#D4AF37', playerBackdropMode: 'atmospheric_blur', layoutDensity: 'expressive' };
+      return await plugin.getAppearanceSettings();
+    },
+
+    saveAppearanceSettings: async function (settings) {
+      const plugin = getPlugin();
+      if (!plugin) return { success: false };
+      return await plugin.saveAppearanceSettings(settings || {});
+    },
+
+    // ── Sleep Timer ──
+    setSleepTimer: async function (minutes) {
+      const plugin = getPlugin();
+      if (!plugin) return { minutes: 0, status: 'cancelled' };
+      return await plugin.setSleepTimer({ minutes: parseInt(minutes, 10) || 0 });
+    },
+
+    getSleepTimerRemaining: async function () {
+      const plugin = getPlugin();
+      if (!plugin) return { remainingMs: 0, remainingMinutes: 0, isActive: false };
+      return await plugin.getSleepTimerRemaining();
     }
   };
 
   return VinylogueNative;
 });
+
 

@@ -135,3 +135,75 @@ data class ScrobbleQueueEntity(
     val durationSec: Int,
     val retryCount: Int = 0
 )
+
+@Entity(
+    tableName = "downloads",
+    indices = [
+        Index(value = ["status"]),
+        Index(value = ["downloadedAt"])
+    ]
+)
+data class DownloadEntity(
+    @PrimaryKey val songId: String,
+    val title: String,
+    val artistName: String,
+    val albumTitle: String? = null,
+    val coverUrl: String? = null,
+    val audioUrl: String,
+    val localFilePath: String? = null,
+    val status: String = "COMPLETED", // PENDING, DOWNLOADING, COMPLETED, FAILED, PAUSED
+    val progress: Float = 1.0f,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val downloadedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "youtube_accounts")
+data class YouTubeAccountEntity(
+    @PrimaryKey val email: String,
+    val name: String,
+    val channelHandle: String? = null,
+    val avatarUrl: String? = null,
+    val cookie: String? = null,
+    val dataSyncId: String? = null,
+    val visitorData: String? = null,
+    val isActive: Boolean = true,
+    val lastSyncedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "music_recognitions",
+    indices = [Index(value = ["recognizedAt"])]
+)
+data class MusicRecognitionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackTitle: String,
+    val artistName: String,
+    val albumTitle: String? = null,
+    val coverUrl: String? = null,
+    val audioUrl: String? = null,
+    val recognizedAt: Long = System.currentTimeMillis(),
+    val confidence: Float = 1.0f
+)
+
+@Entity(tableName = "appearance_config")
+data class AppearanceConfigEntity(
+    @PrimaryKey val id: String = "default",
+    val dynamicThemeEnabled: Boolean = true,
+    val amoledPureBlack: Boolean = true,
+    val accentColor: String = "#D4AF37",
+    val playerBackdropMode: String = "atmospheric_blur",
+    val layoutDensity: String = "expressive"
+)
+
+@Entity(
+    tableName = "daily_stats",
+    indices = [Index(value = ["date"])]
+)
+data class DailyStatEntity(
+    @PrimaryKey val date: String, // YYYY-MM-DD
+    val totalPlayMs: Long = 0L,
+    val trackCount: Int = 0,
+    val topGenre: String? = null
+)
+

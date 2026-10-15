@@ -85,10 +85,13 @@ class VinyloguePlaybackService : MediaSessionService() {
         }
     }
 
+    private var currentTitle: String = "Vinylogue"
+    private var currentArtist: String = "Turntable Ready"
+
     private fun startForegroundNotification() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Vinylogue")
-            .setContentText("Turntable ready")
+            .setContentTitle(currentTitle)
+            .setContentText(currentArtist)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -97,22 +100,34 @@ class VinyloguePlaybackService : MediaSessionService() {
         startForeground(NOTIFICATION_ID, notification)
     }
 
-    fun playStream(url: String, title: String, artist: String) {
+    fun playStream(url: String, title: String, artist: String, coverUrl: String? = null, localFilePath: String? = null) {
+        currentTitle = title
+        currentArtist = artist
+        val targetUri = if (!localFilePath.isNullOrBlank() && java.io.File(localFilePath).exists()) {
+            android.net.Uri.fromFile(java.io.File(localFilePath))
+        } else {
+            android.net.Uri.parse(url)
+        }
+
         val mediaItem = MediaItem.Builder()
-            .setUri(url)
+            .setUri(targetUri)
             .setMediaId(url)
             .build()
+
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
         exoPlayer.play()
+        startForegroundNotification()
     }
 
     fun pause() {
         exoPlayer.pause()
+        startForegroundNotification()
     }
 
     fun resume() {
         exoPlayer.play()
+        startForegroundNotification()
     }
 
     fun seekTo(positionMs: Long) {
@@ -141,12 +156,48 @@ class VinyloguePlaybackService : MediaSessionService() {
         exoPlayer.setPlaybackSpeed(speed.coerceIn(0.5f, 2.0f))
     }
 
+    // Sleep Timer Engine
+    private var sleepTimerJob: Job? = null
+    private var sleepTimerTargetMs: Long = 0L
+
+    fun setSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        if (minutes <= 0) return
+        sleepTimerTargetMs = System.currentTimeMillis() + (minutes * 60 * 1000L)
+        sleepTimerJob = serviceScope.launch {
+            delay(minutes * 60 * 1000L)
+            // Gentle fade out volume before pausing
+            var vol = 1.0f
+            while (vol > 0.05f) {
+                vol -= 0.1f
+                exoPlayer.volume = vol
+                delay(100)
+            }
+            pause()
+            exoPlayer.volume = 1.0f
+            sleepTimerTargetMs = 0L
+        }
+    }
+
+    fun getSleepTimerRemainingMs(): Long {
+        if (sleepTimerTargetMs <= 0L) return 0L
+        val rem = sleepTimerTargetMs - System.currentTimeMillis()
+        return if (rem > 0) rem else 0L
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        sleepTimerTargetMs = 0L
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
 
     override fun onDestroy() {
         instance = null
+        cancelSleepTimer()
         serviceScope.cancel()
         equalizerManager?.release()
         mediaSession?.run {
@@ -157,3 +208,4 @@ class VinyloguePlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
+

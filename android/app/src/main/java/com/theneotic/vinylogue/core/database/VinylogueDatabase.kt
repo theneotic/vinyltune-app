@@ -15,9 +15,14 @@ import com.theneotic.vinylogue.core.database.entity.*
         PlaylistSongCrossRef::class,
         TagEntity::class,
         SongTagCrossRef::class,
-        ScrobbleQueueEntity::class
+        ScrobbleQueueEntity::class,
+        DownloadEntity::class,
+        YouTubeAccountEntity::class,
+        MusicRecognitionEntity::class,
+        AppearanceConfigEntity::class,
+        DailyStatEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class VinylogueDatabase : RoomDatabase() {
@@ -26,6 +31,12 @@ abstract class VinylogueDatabase : RoomDatabase() {
     abstract fun playbackEventDao(): PlaybackEventDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun scrobbleDao(): ScrobbleDao
+    abstract fun downloadDao(): DownloadDao
+    abstract fun youtubeAccountDao(): YouTubeAccountDao
+    abstract fun musicRecognitionDao(): MusicRecognitionDao
+    abstract fun appearanceConfigDao(): AppearanceConfigDao
+    abstract fun statsDao(): StatsDao
+
 
     companion object {
         @Volatile

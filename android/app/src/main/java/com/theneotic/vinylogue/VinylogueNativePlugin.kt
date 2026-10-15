@@ -40,6 +40,9 @@ class VinylogueNativePlugin : Plugin() {
     private lateinit var googleAuthManager: GoogleAuthManager
     private lateinit var spotifyAuthManager: SpotifyAuthManager
     private lateinit var lyricsManager: SyncedLyricsManager
+    private lateinit var downloadManager: com.theneotic.vinylogue.core.download.VinylogueDownloadManager
+    private lateinit var youtubeSyncManager: com.theneotic.vinylogue.data.remote.auth.YouTubeSyncManager
+    private lateinit var recognitionEngine: com.theneotic.vinylogue.core.recognition.AcousticMusicRecognitionEngine
 
     override fun load() {
         super.load()
@@ -50,8 +53,12 @@ class VinylogueNativePlugin : Plugin() {
         googleAuthManager = GoogleAuthManager(context)
         spotifyAuthManager = SpotifyAuthManager(context)
         lyricsManager = SyncedLyricsManager(context)
-        GlobalLog.append(android.util.Log.INFO, "VinylogueNative", "Vinylogue native bridge plugin loaded with Google, Spotify & AudioFX engines.")
+        downloadManager = com.theneotic.vinylogue.core.download.VinylogueDownloadManager(context, database)
+        youtubeSyncManager = com.theneotic.vinylogue.data.remote.auth.YouTubeSyncManager(context, database)
+        recognitionEngine = com.theneotic.vinylogue.core.recognition.AcousticMusicRecognitionEngine(context, database)
+        GlobalLog.append(android.util.Log.INFO, "VinylogueNative", "Vinylogue native bridge plugin loaded with YouTube Music, Offline Downloads & Acoustic Recognition.")
     }
+
 
     private fun ensurePlaybackServiceStarted() {
         val ctx = context
@@ -74,11 +81,17 @@ class VinylogueNativePlugin : Plugin() {
         }
         val title = call.getString("title", "Unknown Track") ?: "Unknown Track"
         val artist = call.getString("artist", "Unknown Artist") ?: "Unknown Artist"
+        val coverUrl = call.getString("coverUrl")
+        val songId = call.getString("songId") ?: ""
 
         ensurePlaybackServiceStarted()
 
         pluginScope.launch {
-            // Wait slightly for service instance if starting up
+            // Check for offline cached file
+            val offlinePath = if (songId.isNotBlank()) {
+                downloadManager.getOfflineTrackPath(songId)
+            } else null
+
             var attempts = 0
             while (VinyloguePlaybackService.instance == null && attempts < 10) {
                 kotlinx.coroutines.delay(50)
@@ -86,12 +99,13 @@ class VinylogueNativePlugin : Plugin() {
             }
             val service = VinyloguePlaybackService.instance
             if (service != null) {
-                service.playStream(url, title, artist)
-                GlobalLog.append(android.util.Log.INFO, "Playback", "Started playing: $title by $artist")
+                service.playStream(url, title, artist, coverUrl, offlinePath)
+                GlobalLog.append(android.util.Log.INFO, "Playback", "Started playing: $title by $artist (Offline: ${offlinePath != null})")
                 val ret = JSObject().apply {
                     put("status", "playing")
                     put("title", title)
                     put("artist", artist)
+                    put("isOffline", offlinePath != null)
                 }
                 call.resolve(ret)
             } else {
@@ -99,6 +113,7 @@ class VinylogueNativePlugin : Plugin() {
             }
         }
     }
+
 
     @PluginMethod
     fun pauseTrack(call: PluginCall) {
@@ -634,4 +649,323 @@ class VinylogueNativePlugin : Plugin() {
         VinyloguePlaybackService.instance?.setPlaybackSpeed(speed)
         call.resolve(JSObject().apply { put("speed", speed.toDouble()) })
     }
+
+    // ══════════════════════════════════════════════════════════════
+    // YouTube Music Authentication & Sync Engine
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun loginYouTubeMusic(call: PluginCall) {
+        val activity = activity ?: run {
+            call.reject("Activity context unavailable")
+            return
+        }
+        googleAuthManager.launchLoginDialog(activity) { result ->
+            val ret = JSObject()
+            ret.put("success", result.isLoggedIn)
+            ret.put("userName", result.userName)
+            ret.put("userEmail", result.userEmail)
+            ret.put("userAvatar", result.userAvatar)
+            ret.put("visitorData", result.visitorData)
+            ret.put("dataSyncId", result.dataSyncId)
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun getYouTubeAccount(call: PluginCall) {
+        pluginScope.launch {
+            val account = database.youtubeAccountDao().getActiveAccount()
+            val state = googleAuthManager.getAuthState()
+            val ret = JSObject().apply {
+                put("isLoggedIn", state.isLoggedIn || account != null)
+                put("name", account?.name ?: state.userName ?: "Guest Listener")
+                put("email", account?.email ?: state.userEmail ?: "")
+                put("channelHandle", account?.channelHandle ?: "")
+                put("avatarUrl", account?.avatarUrl ?: state.userAvatar ?: "")
+                put("lastSyncedAt", account?.lastSyncedAt ?: 0L)
+            }
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun logoutYouTubeMusic(call: PluginCall) {
+        pluginScope.launch {
+            googleAuthManager.logout()
+            database.youtubeAccountDao().clearAccounts()
+            call.resolve(JSObject().apply { put("success", true) })
+        }
+    }
+
+    @PluginMethod
+    fun syncYouTubeLibrary(call: PluginCall) {
+        val state = googleAuthManager.getAuthState()
+        val cookies = call.getString("cookies", state.cookies ?: "") ?: (state.cookies ?: "")
+        val visitorData = call.getString("visitorData", state.visitorData)
+        val dataSyncId = call.getString("dataSyncId", state.dataSyncId)
+
+        if (cookies.isBlank()) {
+            call.reject("Login session required to sync YouTube library")
+            return
+        }
+
+        pluginScope.launch {
+            val result = youtubeSyncManager.syncLibrary(cookies, visitorData, dataSyncId)
+            result.onSuccess { summary ->
+                val ret = JSObject().apply {
+                    put("success", true)
+                    put("accountName", summary.accountName)
+                    put("accountEmail", summary.accountEmail)
+                    put("likedSongsSynced", summary.likedSongsSynced)
+                    put("playlistsSynced", summary.playlistsSynced)
+                }
+                call.resolve(ret)
+            }.onFailure { err ->
+                call.reject("Sync failed: ${err.message}")
+            }
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Offline Music Download Engine
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun startDownload(call: PluginCall) {
+        val songId = call.getString("songId")
+        val audioUrl = call.getString("audioUrl")
+        val title = call.getString("title", "Unknown Track") ?: "Unknown Track"
+        val artist = call.getString("artist", "Unknown Artist") ?: "Unknown Artist"
+        val album = call.getString("album")
+        val coverUrl = call.getString("coverUrl")
+
+        if (songId.isNullOrBlank() || audioUrl.isNullOrBlank()) {
+            call.reject("songId and audioUrl are required")
+            return
+        }
+
+        downloadManager.startDownload(songId, audioUrl, title, artist, album, coverUrl)
+        call.resolve(JSObject().apply {
+            put("status", "DOWNLOADING")
+            put("songId", songId)
+        })
+    }
+
+    @PluginMethod
+    fun pauseDownload(call: PluginCall) {
+        val songId = call.getString("songId") ?: return call.reject("songId required")
+        downloadManager.pauseDownload(songId)
+        call.resolve(JSObject().apply { put("status", "PAUSED") })
+    }
+
+    @PluginMethod
+    fun removeDownload(call: PluginCall) {
+        val songId = call.getString("songId") ?: return call.reject("songId required")
+        downloadManager.removeDownload(songId)
+        call.resolve(JSObject().apply { put("status", "REMOVED") })
+    }
+
+    @PluginMethod
+    fun getDownloads(call: PluginCall) {
+        pluginScope.launch {
+            val downloads = downloadManager.getDownloads()
+            val arr = JSArray()
+            for (d in downloads) {
+                arr.put(JSObject().apply {
+                    put("songId", d.songId)
+                    put("title", d.title)
+                    put("artistName", d.artistName)
+                    put("albumTitle", d.albumTitle ?: "")
+                    put("coverUrl", d.coverUrl ?: "")
+                    put("audioUrl", d.audioUrl)
+                    put("localFilePath", d.localFilePath ?: "")
+                    put("status", d.status)
+                    put("progress", d.progress.toDouble())
+                    put("downloadedBytes", d.downloadedBytes)
+                    put("totalBytes", d.totalBytes)
+                    put("downloadedAt", d.downloadedAt)
+                })
+            }
+            call.resolve(JSObject().apply { put("downloads", arr) })
+        }
+    }
+
+    @PluginMethod
+    fun getStorageUsage(call: PluginCall) {
+        pluginScope.launch {
+            val usage = downloadManager.getStorageUsage()
+            val ret = JSObject().apply {
+                put("totalBytes", usage.totalBytes)
+                put("totalMb", (usage.totalBytes / (1024.0 * 1024.0)))
+                put("totalTracks", usage.totalTracks)
+                put("directoryPath", usage.directoryPath)
+            }
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun clearDownloads(call: PluginCall) {
+        pluginScope.launch {
+            downloadManager.clearAllDownloads()
+            call.resolve(JSObject().apply { put("success", true) })
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Acoustic Music Recognition (Microphone Fingerprinting)
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun startMusicRecognition(call: PluginCall) {
+        recognitionEngine.startListening { result ->
+            if (result != null) {
+                val ret = JSObject().apply {
+                    put("matched", true)
+                    put("title", result.title)
+                    put("artist", result.artist)
+                    put("album", result.album ?: "")
+                    put("coverUrl", result.coverUrl ?: "")
+                    put("confidence", result.confidence.toDouble())
+                }
+                call.resolve(ret)
+            } else {
+                call.resolve(JSObject().apply { put("matched", false) })
+            }
+        }
+    }
+
+    @PluginMethod
+    fun stopMusicRecognition(call: PluginCall) {
+        recognitionEngine.stopListening()
+        call.resolve(JSObject().apply { put("stopped", true) })
+    }
+
+    @PluginMethod
+    fun getRecentRecognitions(call: PluginCall) {
+        pluginScope.launch {
+            val limit = call.getInt("limit", 20) ?: 20
+            val list = database.musicRecognitionDao().getRecentRecognitions(limit)
+            val arr = JSArray()
+            for (r in list) {
+                arr.put(JSObject().apply {
+                    put("id", r.id)
+                    put("title", r.trackTitle)
+                    put("artist", r.artistName)
+                    put("album", r.albumTitle ?: "")
+                    put("coverUrl", r.coverUrl ?: "")
+                    put("recognizedAt", r.recognizedAt)
+                    put("confidence", r.confidence.toDouble())
+                })
+            }
+            call.resolve(JSObject().apply { put("recognitions", arr) })
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Listening Stats & Analytics
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun getListeningStats(call: PluginCall) {
+        pluginScope.launch {
+            val totalPlayTimeMs = database.statsDao().getTotalPlayTimeMs() ?: 0L
+            val totalPlaybackCount = database.statsDao().getTotalPlaybackCount()
+            val topSongs = database.statsDao().getTopPlayedSongs(10)
+            val topArtists = database.statsDao().getTopArtists(5)
+
+            val songsArr = JSArray()
+            for (s in topSongs) {
+                songsArr.put(JSObject().apply {
+                    put("songId", s.songId)
+                    put("title", s.title)
+                    put("artist", s.artistName)
+                    put("coverUrl", s.coverUrl ?: "")
+                    put("playCount", s.playCount)
+                    put("totalPlayTimeMs", s.totalPlayTimeMs)
+                })
+            }
+
+            val artistsArr = JSArray()
+            for (a in topArtists) {
+                artistsArr.put(JSObject().apply {
+                    put("artistName", a.artistName)
+                    put("totalPlays", a.totalPlays)
+                    put("totalTimeMs", a.totalTime)
+                })
+            }
+
+            val ret = JSObject().apply {
+                put("totalPlayTimeMs", totalPlayTimeMs)
+                put("totalHours", (totalPlayTimeMs / (1000.0 * 60 * 60)))
+                put("totalPlaybacks", totalPlaybackCount)
+                put("topSongs", songsArr)
+                put("topArtists", artistsArr)
+            }
+            call.resolve(ret)
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Appearance & Customization Studio
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun getAppearanceSettings(call: PluginCall) {
+        pluginScope.launch {
+            val config = database.appearanceConfigDao().getConfig()
+                ?: com.theneotic.vinylogue.core.database.entity.AppearanceConfigEntity()
+            val ret = JSObject().apply {
+                put("dynamicThemeEnabled", config.dynamicThemeEnabled)
+                put("amoledPureBlack", config.amoledPureBlack)
+                put("accentColor", config.accentColor)
+                put("playerBackdropMode", config.playerBackdropMode)
+                put("layoutDensity", config.layoutDensity)
+            }
+            call.resolve(ret)
+        }
+    }
+
+    @PluginMethod
+    fun saveAppearanceSettings(call: PluginCall) {
+        val dynamicTheme = call.getBoolean("dynamicThemeEnabled", true) ?: true
+        val amoled = call.getBoolean("amoledPureBlack", true) ?: true
+        val accent = call.getString("accentColor", "#D4AF37") ?: "#D4AF37"
+        val backdrop = call.getString("playerBackdropMode", "atmospheric_blur") ?: "atmospheric_blur"
+        val density = call.getString("layoutDensity", "expressive") ?: "expressive"
+
+        pluginScope.launch {
+            database.appearanceConfigDao().saveConfig(
+                com.theneotic.vinylogue.core.database.entity.AppearanceConfigEntity(
+                    id = "default",
+                    dynamicThemeEnabled = dynamicTheme,
+                    amoledPureBlack = amoled,
+                    accentColor = accent,
+                    playerBackdropMode = backdrop,
+                    layoutDensity = density
+                )
+            )
+            call.resolve(JSObject().apply { put("success", true) })
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Sleep Timer Controls
+    // ══════════════════════════════════════════════════════════════
+    @PluginMethod
+    fun setSleepTimer(call: PluginCall) {
+        val minutes = call.getInt("minutes", 0) ?: 0
+        VinyloguePlaybackService.instance?.setSleepTimer(minutes)
+        call.resolve(JSObject().apply {
+            put("minutes", minutes)
+            put("status", if (minutes > 0) "scheduled" else "cancelled")
+        })
+    }
+
+    @PluginMethod
+    fun getSleepTimerRemaining(call: PluginCall) {
+        val remainingMs = VinyloguePlaybackService.instance?.getSleepTimerRemainingMs() ?: 0L
+        call.resolve(JSObject().apply {
+            put("remainingMs", remainingMs)
+            put("remainingMinutes", (remainingMs / 60000L).toInt())
+            put("isActive", remainingMs > 0L)
+        })
+    }
 }
+

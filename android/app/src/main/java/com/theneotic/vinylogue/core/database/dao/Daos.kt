@@ -84,3 +84,76 @@ interface ScrobbleDao {
     @Delete
     suspend fun removeScrobble(scrobble: ScrobbleQueueEntity)
 }
+
+@Dao
+interface DownloadDao {
+    @Query("SELECT * FROM downloads ORDER BY downloadedAt DESC")
+    fun observeDownloads(): Flow<List<DownloadEntity>>
+
+    @Query("SELECT * FROM downloads ORDER BY downloadedAt DESC")
+    suspend fun getDownloads(): List<DownloadEntity>
+
+    @Query("SELECT * FROM downloads WHERE songId = :songId LIMIT 1")
+    suspend fun getDownload(songId: String): DownloadEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDownload(download: DownloadEntity)
+
+    @Query("DELETE FROM downloads WHERE songId = :songId")
+    suspend fun deleteDownload(songId: String)
+
+    @Query("UPDATE downloads SET status = :status, progress = :progress, downloadedBytes = :downloadedBytes, totalBytes = :totalBytes, localFilePath = :localFilePath WHERE songId = :songId")
+    suspend fun updateProgress(songId: String, status: String, progress: Float, downloadedBytes: Long, totalBytes: Long, localFilePath: String?)
+}
+
+@Dao
+interface YouTubeAccountDao {
+    @Query("SELECT * FROM youtube_accounts WHERE isActive = 1 LIMIT 1")
+    suspend fun getActiveAccount(): YouTubeAccountEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAccount(account: YouTubeAccountEntity)
+
+    @Query("DELETE FROM youtube_accounts")
+    suspend fun clearAccounts()
+}
+
+@Dao
+interface MusicRecognitionDao {
+    @Query("SELECT * FROM music_recognitions ORDER BY recognizedAt DESC LIMIT :limit")
+    suspend fun getRecentRecognitions(limit: Int): List<MusicRecognitionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecognition(rec: MusicRecognitionEntity)
+}
+
+@Dao
+interface AppearanceConfigDao {
+    @Query("SELECT * FROM appearance_config WHERE id = 'default' LIMIT 1")
+    suspend fun getConfig(): AppearanceConfigEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveConfig(config: AppearanceConfigEntity)
+}
+
+@Dao
+interface StatsDao {
+    @Query("SELECT SUM(totalPlayTimeMs) FROM songs")
+    suspend fun getTotalPlayTimeMs(): Long?
+
+    @Query("SELECT COUNT(*) FROM playback_events")
+    suspend fun getTotalPlaybackCount(): Int
+
+    @Query("SELECT * FROM songs ORDER BY playCount DESC LIMIT :limit")
+    suspend fun getTopPlayedSongs(limit: Int): List<SongEntity>
+
+    @Query("SELECT artistName, SUM(playCount) as totalPlays, SUM(totalPlayTimeMs) as totalTime FROM songs GROUP BY artistName ORDER BY totalPlays DESC LIMIT :limit")
+    suspend fun getTopArtists(limit: Int): List<ArtistStatResult>
+}
+
+data class ArtistStatResult(
+    val artistName: String,
+    val totalPlays: Int,
+    val totalTime: Long
+)
+
