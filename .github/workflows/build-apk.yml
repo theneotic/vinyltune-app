@@ -90,7 +90,7 @@ jobs:
           body: |
             ## Vinylogue for Android — v${{ env.APP_VERSION }}
 
-            Universal release with ArchiveTune GlobalLog diagnostics, in-app Logcat viewer, Web Audio RMS silence detection in Acoustic Radar, and external downloader intent integration.
+            Universal release featuring native Kotlin architecture: Media3 (ExoPlayer) playback engine, Room SQLite offline-first database, warm vintage vinyl AudioFX, and in-app diagnostics.
 
             ### Downloads
             - **[Vinylogue-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v${{ env.APP_VERSION }}/Vinylogue-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
