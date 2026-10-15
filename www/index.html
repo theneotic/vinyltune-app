@@ -18470,6 +18470,7 @@ async function searchAllLyricsProviders(song) {
   let foundCount = 0;
   const currentGen = ++currentLyricsGeneration;
 
+  GlobalLog.i('LyricsHelper', `Searching lyrics for "${song.title}" from ${enabledProviders.length} enabled providers...`);
   const queries = enabledProviders.map(async (provider) => {
     try {
       const raw = await provider.fetch(song.title, song.artist, song.album, durationSec, song.videoId);
@@ -18486,6 +18487,8 @@ async function searchAllLyricsProviders(song) {
       const badgeClass = isWord ? 'at-lyrics-badge-word' : isLine ? 'at-lyrics-badge-synced' : 'at-lyrics-badge-plain';
       const previewText = lines.slice(0, 4).map(l => l.text).join('\n');
       const charCount = lines.reduce((acc, l) => acc + (l.text ? l.text.length : 0), 0);
+
+      GlobalLog.i('LyricsHelper', `Provider [${provider.name}] returned ${lines.length} lines (${typeLabel})`);
 
       const resultItem = {
         id: provider.id,
@@ -18528,7 +18531,9 @@ async function searchAllLyricsProviders(song) {
         `;
         listEl.appendChild(card);
       }
-    } catch (_) { }
+    } catch (err) {
+      GlobalLog.w('LyricsHelper', `Provider [${provider.name}] error: ${err.message || err}`);
+    }
   });
 
   await Promise.allSettled(queries);
