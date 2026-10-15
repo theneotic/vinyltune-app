@@ -6658,6 +6658,27 @@
             }
         }
 
+        function toggleLogcatLevel(lvl) {
+            logcatSelectedLevel = lvl;
+            document.querySelectorAll('.at-logcat-chips .logcat-chip').forEach(c => c.classList.remove('active'));
+
+            if (lvl === 'ALL') {
+                document.getElementById('chip-level-all')?.classList.add('active');
+            } else if (lvl === 2) {
+                document.getElementById('chip-level-v')?.classList.add('active');
+            } else if (lvl === 3) {
+                document.getElementById('chip-level-d')?.classList.add('active');
+            } else if (lvl === 4) {
+                document.getElementById('chip-level-i')?.classList.add('active');
+            } else if (lvl === 5) {
+                document.getElementById('chip-level-w')?.classList.add('active');
+            } else if (lvl === 6) {
+                document.getElementById('chip-level-e')?.classList.add('active');
+            }
+
+            renderLogcatEntries();
+        }
+
         function filterLogcatLogs() {
             const input = document.getElementById('logcat-search-input');
             const clearBtn = document.getElementById('logcat-clear-search-btn');
