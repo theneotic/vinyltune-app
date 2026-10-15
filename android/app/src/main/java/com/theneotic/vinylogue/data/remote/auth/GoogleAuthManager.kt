@@ -82,6 +82,10 @@ class GoogleAuthManager(private val context: Context) {
         }
     }
 
+    fun getCookies(): String? = prefs.getString(KEY_COOKIES, null)
+    fun getVisitorData(): String? = prefs.getString(KEY_VISITOR_DATA, null)
+    fun getDataSyncId(): String? = prefs.getString(KEY_DATASYNC_ID, null)
+
     fun logout() {
         prefs.edit().clear().apply()
         try {

@@ -14,6 +14,15 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 /**
+ * Data model for a synchronized lyrics line with timestamp and translation.
+ */
+data class LyricsLine(
+    val startTimeMs: Long,
+    val text: String,
+    val translation: String? = null
+)
+
+/**
  * SyncedLyricsManager retrieves, parses, and provides synchronized LRC lyrics
  * with millimeter-level timestamps for live synchronized playback display.
  */
