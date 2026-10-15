@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -17,7 +18,13 @@ import com.theneotic.vinylogue.R
 import com.theneotic.vinylogue.core.audio.crossfade.GaplessCrossfadeProcessor
 import com.theneotic.vinylogue.core.audio.dsp.EbuR128LoudnessProcessor
 import com.theneotic.vinylogue.core.audio.equalizer.HardwareEqualizerManager
+import com.theneotic.vinylogue.core.audio.offload.AudioOutputResolver
+import com.theneotic.vinylogue.core.audio.preload.AudioPreloadManager
+import com.theneotic.vinylogue.data.remote.discord.DiscordPresenceClient
+import com.theneotic.vinylogue.data.remote.sponsorblock.SponsorBlockRepository
+import com.theneotic.vinylogue.data.remote.sponsorblock.SponsorSegment
 import kotlinx.coroutines.*
+import timber.log.Timber
 
 class VinyloguePlaybackService : MediaSessionService() {
 
@@ -26,9 +33,17 @@ class VinyloguePlaybackService : MediaSessionService() {
         private set
 
     private var equalizerManager: HardwareEqualizerManager? = null
+    val audioOutputResolver: AudioOutputResolver by lazy { AudioOutputResolver(this) }
+    val preloadManager: AudioPreloadManager by lazy { AudioPreloadManager(this) }
+    val sponsorBlockRepository = SponsorBlockRepository()
+    val discordClient = DiscordPresenceClient()
+
     private val loudnessProcessor = EbuR128LoudnessProcessor()
     private val crossfadeProcessor = GaplessCrossfadeProcessor()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    var isSponsorBlockEnabled: Boolean = true
+    private var activeSponsorSegments: List<SponsorSegment> = emptyList()
 
     companion object {
         const val CHANNEL_ID = "vinylogue_playback_channel"
@@ -65,10 +80,18 @@ class VinyloguePlaybackService : MediaSessionService() {
                     equalizerManager?.applyVintageVinylPreset()
                 }
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    startSponsorBlockWatcher()
+                }
+            }
         })
 
         startForegroundNotification()
     }
+
+    fun getEqualizerManager(): HardwareEqualizerManager? = equalizerManager
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -92,7 +115,7 @@ class VinyloguePlaybackService : MediaSessionService() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_vinyl)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
@@ -100,11 +123,24 @@ class VinyloguePlaybackService : MediaSessionService() {
         startForeground(NOTIFICATION_ID, notification)
     }
 
-    fun playStream(url: String, title: String, artist: String, coverUrl: String? = null, localFilePath: String? = null) {
+    fun playStream(
+        url: String,
+        title: String,
+        artist: String,
+        coverUrl: String? = null,
+        localFilePath: String? = null,
+        videoId: String? = null
+    ) {
         currentTitle = title
         currentArtist = artist
+
+        // Check if preloaded in cache
+        val preloaded = if (!videoId.isNullOrBlank()) preloadManager.getPreloadedFile(videoId) else null
+
         val targetUri = if (!localFilePath.isNullOrBlank() && java.io.File(localFilePath).exists()) {
             android.net.Uri.fromFile(java.io.File(localFilePath))
+        } else if (preloaded != null && preloaded.exists()) {
+            android.net.Uri.fromFile(preloaded)
         } else {
             android.net.Uri.parse(url)
         }
@@ -118,6 +154,46 @@ class VinyloguePlaybackService : MediaSessionService() {
         exoPlayer.prepare()
         exoPlayer.play()
         startForegroundNotification()
+
+        // Fetch SponsorBlock segments asynchronously
+        if (!videoId.isNullOrBlank()) {
+            serviceScope.launch {
+                try {
+                    activeSponsorSegments = sponsorBlockRepository.getSegments(videoId)
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to load SponsorBlock segments")
+                }
+            }
+        } else {
+            activeSponsorSegments = emptyList()
+        }
+
+        // Broadcast to Discord Presence
+        discordClient.updatePresence(title, artist, coverUrl, System.currentTimeMillis() / 1000)
+    }
+
+    fun preloadUpcoming(songId: String, audioUrl: String) {
+        preloadManager.preloadTrack(songId, audioUrl)
+    }
+
+    private var sponsorWatcherJob: Job? = null
+    private fun startSponsorBlockWatcher() {
+        sponsorWatcherJob?.cancel()
+        sponsorWatcherJob = serviceScope.launch {
+            while (isActive && exoPlayer.isPlaying) {
+                if (isSponsorBlockEnabled && activeSponsorSegments.isNotEmpty()) {
+                    val currentPos = exoPlayer.currentPosition
+                    val matchSegment = activeSponsorSegments.firstOrNull { seg ->
+                        currentPos in seg.startMs until (seg.endMs - 300)
+                    }
+                    if (matchSegment != null) {
+                        Timber.i("SponsorBlock: Skipping non-music segment (${matchSegment.category}) to ${matchSegment.endMs}ms")
+                        exoPlayer.seekTo(matchSegment.endMs)
+                    }
+                }
+                delay(500)
+            }
+        }
     }
 
     fun pause() {
@@ -153,10 +229,17 @@ class VinyloguePlaybackService : MediaSessionService() {
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        exoPlayer.setPlaybackSpeed(speed.coerceIn(0.5f, 2.0f))
+        exoPlayer.playbackParameters = PlaybackParameters(speed.coerceIn(0.5f, 2.0f), 1.0f)
     }
 
-    // Sleep Timer Engine
+    fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) {
+        exoPlayer.playbackParameters = PlaybackParameters(
+            speed.coerceIn(0.5f, 2.5f),
+            pitch.coerceIn(0.5f, 2.0f)
+        )
+    }
+
+    // Sleep Timer Engine with smooth logarithmic fade out
     private var sleepTimerJob: Job? = null
     private var sleepTimerTargetMs: Long = 0L
 
@@ -165,14 +248,23 @@ class VinyloguePlaybackService : MediaSessionService() {
         if (minutes <= 0) return
         sleepTimerTargetMs = System.currentTimeMillis() + (minutes * 60 * 1000L)
         sleepTimerJob = serviceScope.launch {
-            delay(minutes * 60 * 1000L)
-            // Gentle fade out volume before pausing
-            var vol = 1.0f
-            while (vol > 0.05f) {
-                vol -= 0.1f
-                exoPlayer.volume = vol
-                delay(100)
+            val totalMs = minutes * 60 * 1000L
+            val fadeDurationMs = 30000L.coerceAtMost(totalMs / 2)
+            val mainDelay = totalMs - fadeDurationMs
+
+            if (mainDelay > 0) {
+                delay(mainDelay)
             }
+
+            // Smooth logarithmic volume fade
+            val steps = 30
+            val stepDelay = fadeDurationMs / steps
+            for (i in 0 until steps) {
+                val factor = 1.0f - (i.toFloat() / steps.toFloat())
+                exoPlayer.volume = factor * factor
+                delay(stepDelay)
+            }
+
             pause()
             exoPlayer.volume = 1.0f
             sleepTimerTargetMs = 0L
@@ -197,9 +289,12 @@ class VinyloguePlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         instance = null
+        sponsorWatcherJob?.cancel()
         cancelSleepTimer()
         serviceScope.cancel()
         equalizerManager?.release()
+        discordClient.clearPresence()
+        discordClient.disconnect()
         mediaSession?.run {
             player.release()
             release()
@@ -208,4 +303,3 @@ class VinyloguePlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
-
