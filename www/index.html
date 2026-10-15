@@ -6499,6 +6499,55 @@
                 return entries.slice();
             }
 
+            // Hook native console & unhandled errors
+            try {
+                const _origLog = console.log.bind(console);
+                const _origInfo = console.info.bind(console);
+                const _origWarn = console.warn.bind(console);
+                const _origError = console.error.bind(console);
+                const _origDebug = (console.debug || console.log).bind(console);
+
+                console.log = function(...args) {
+                    _origLog(...args);
+                    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+                    append(LEVEL_DEBUG, 'Console', msg);
+                };
+
+                console.info = function(...args) {
+                    _origInfo(...args);
+                    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+                    append(LEVEL_INFO, 'Console', msg);
+                };
+
+                console.warn = function(...args) {
+                    _origWarn(...args);
+                    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+                    append(LEVEL_WARN, 'Console', msg);
+                };
+
+                console.error = function(...args) {
+                    _origError(...args);
+                    const msg = args.map(a => (a && a.stack) ? a.stack : (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
+                    append(LEVEL_ERROR, 'Console', msg);
+                };
+
+                console.debug = function(...args) {
+                    _origDebug(...args);
+                    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+                    append(LEVEL_VERBOSE, 'Console', msg);
+                };
+
+                window.addEventListener('error', function(e) {
+                    const errorMsg = e.error && e.error.stack ? e.error.stack : (e.message || 'Unknown error');
+                    append(LEVEL_ERROR, 'WindowError', `${errorMsg} (${e.filename}:${e.lineno}:${e.colno})`);
+                });
+
+                window.addEventListener('unhandledrejection', function(e) {
+                    const reason = e.reason && e.reason.stack ? e.reason.stack : (e.reason || 'Unhandled rejection');
+                    append(LEVEL_ERROR, 'PromiseRejection', String(reason));
+                });
+            } catch (_) {}
+
             return {
                 LEVEL_VERBOSE,
                 LEVEL_DEBUG,
