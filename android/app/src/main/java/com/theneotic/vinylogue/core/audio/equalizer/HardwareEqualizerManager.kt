@@ -34,6 +34,11 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
         virtualizer?.setStrength(150.toShort()) // Subtle acoustic soundstage widening
     }
 
+    fun setPreset(name: String) {
+        val controller = EqualizerPresetController(equalizer)
+        controller.applyPreset(name)
+    }
+
     fun setFlatPreset() {
         equalizer?.let { eq ->
             val bands = eq.numberOfBands

@@ -133,6 +133,14 @@ class VinyloguePlaybackService : MediaSessionService() {
         }
     }
 
+    fun setEqualizerPreset(name: String) {
+        equalizerManager?.setPreset(name)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        exoPlayer.setPlaybackSpeed(speed.coerceIn(0.5f, 2.0f))
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
