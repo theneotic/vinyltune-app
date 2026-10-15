@@ -6768,6 +6768,88 @@
             }
         }
 
+        function clearLogcatLogs() {
+            GlobalLog.clear();
+            renderLogcatEntries();
+            showToast('Logs cleared');
+        }
+
+        function copyAllLogs() {
+            const text = GlobalLog.exportText();
+            if (!text) {
+                showToast('No logs to copy');
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast('All logs copied to clipboard');
+                }).catch(() => {
+                    fallbackCopyText(text);
+                });
+            } else {
+                fallbackCopyText(text);
+            }
+        }
+
+        function copySingleLogEntry(formattedText) {
+            if (!formattedText) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(formattedText).then(() => {
+                    showToast('Log line copied');
+                }).catch(() => {
+                    fallbackCopyText(formattedText);
+                });
+            } else {
+                fallbackCopyText(formattedText);
+            }
+        }
+
+        function fallbackCopyText(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Copied to clipboard');
+            } catch (_) {
+                showToast('Unable to copy to clipboard');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function exportLogsFile() {
+            const text = GlobalLog.exportText();
+            if (!text) {
+                showToast('No logs recorded yet to export');
+                return;
+            }
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `archivetune-log-${Date.now()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 100);
+            showToast('Exported archivetune-log.txt');
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         // Global UI state
         let currentTheme = 'paper';
         let currentView = 'home';
