@@ -16,7 +16,9 @@ fun VinylogueTheme(
     appearance: VinylogueAppearance = VinylogueAppearance(),
     content: @Composable () -> Unit
 ) {
-    val primaryColor = appearance.accentPalette.primaryColor
+    val primaryColor = appearance.customColorHex?.let {
+        runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
+    } ?: appearance.accentPalette.primaryColor
 
     val darkColors = darkColorScheme(
         primary = primaryColor,
