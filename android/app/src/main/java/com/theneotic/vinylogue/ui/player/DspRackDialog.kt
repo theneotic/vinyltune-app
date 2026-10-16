@@ -210,6 +210,36 @@ fun DspRackDialog(
                         }
                     }
 
+                    // 5. Mono Audio Downmix
+                    item {
+                        var monoEnabled by remember { mutableStateOf(false) }
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Mono Audio Downmix", fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
+                                    Text("Combines stereo channels for single earbud or mono speakers", fontSize = 11.sp, color = TextMuted)
+                                }
+                                Switch(
+                                    checked = monoEnabled,
+                                    onCheckedChange = { monoEnabled = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = PureBlack,
+                                        checkedTrackColor = VinylGold
+                                    )
+                                )
+                            }
+                        }
+                    }
+
                     // 5. Technical Audio Specs Inspector (Feature 49)
                     item {
                         Card(

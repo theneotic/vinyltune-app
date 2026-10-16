@@ -22,6 +22,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import android.content.Context
+import android.media.AudioManager
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.rememberAsyncImagePainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +42,7 @@ import com.theneotic.vinylogue.data.remote.canvas.CanvasArtworkRepository
 import com.theneotic.vinylogue.data.remote.lyrics.LyricsLine
 import com.theneotic.vinylogue.service.VinyloguePlaybackService
 import com.theneotic.vinylogue.ui.aod.AodPlayerScreen
+import com.theneotic.vinylogue.ui.component.LoopingCanvasVideo
 import com.theneotic.vinylogue.ui.component.VinylTurntable
 import com.theneotic.vinylogue.ui.component.WavySliderExpressive
 import com.theneotic.vinylogue.ui.theme.*
@@ -71,9 +79,25 @@ fun PlayerScreen(
     var showDspRack by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showAod by remember { mutableStateOf(false) }
+    var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var showVolumeBar by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var speedLabel by remember { mutableStateOf("45 RPM") }
+    var isShuffleActive by remember {
+        mutableStateOf(VinyloguePlaybackService.instance?.isShuffleEnabled() ?: false)
+    }
+    var repeatMode by remember {
+        mutableIntStateOf(VinyloguePlaybackService.instance?.getRepeatMode() ?: 0)
+    }
+
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    var currentVolume by remember {
+        mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7)
+    }
+    val maxVolume = remember {
+        audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
+    }
 
     val canvasRepo = remember { CanvasArtworkRepository() }
     var canvasVideoUrl by remember { mutableStateOf<String?>(null) }
@@ -127,6 +151,29 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(PureBlack)
     ) {
+        // Dynamic Ambient Artwork Blur Layer
+        if (!song.coverUrl.isNullOrBlank()) {
+            Image(
+                painter = rememberAsyncImagePainter(song.coverUrl),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(70.dp)
+                    .alpha(0.24f)
+            )
+        }
+
+        // Spotify Canvas Looping 8-Second Video Canvas
+        if (!canvasVideoUrl.isNullOrBlank()) {
+            LoopingCanvasVideo(
+                videoUrl = canvasVideoUrl!!,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.35f)
+            )
+        }
+
         // Atmospheric radial aura
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
@@ -200,6 +247,22 @@ fun PlayerScreen(
                         )
                     }
 
+                    // Sleep Timer Button
+                    val remainingSleepMs = remember(showSleepTimerModal) {
+                        VinyloguePlaybackService.instance?.getSleepTimerRemainingMs() ?: 0L
+                    }
+                    IconButton(
+                        onClick = { showSleepTimerModal = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = "Sleep Timer",
+                            tint = if (remainingSleepMs > 0L) VinylGold else TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
                     // Queue Button
                     IconButton(
                         onClick = { showQueueSheet = true },
@@ -243,6 +306,8 @@ fun PlayerScreen(
                         lyrics = lyrics,
                         currentPositionMs = currentPositionMs,
                         onSeekTo = onSeekTo,
+                        songTitle = song?.title ?: "Vinylogue Audio",
+                        artistName = song?.artistName ?: "Unknown Artist",
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(20.dp))
@@ -308,6 +373,31 @@ fun PlayerScreen(
                 }
             }
 
+            // In-Player Volume Bar Slider
+            AnimatedVisibility(visible = showVolumeBar) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.VolumeDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Slider(
+                        value = currentVolume.toFloat(),
+                        onValueChange = {
+                            currentVolume = it.toInt()
+                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, currentVolume, 0)
+                        },
+                        valueRange = 0f..maxVolume.toFloat(),
+                        colors = SliderDefaults.colors(thumbColor = VinylGold, activeTrackColor = VinylGold),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             // 5. Playback Controls Row
@@ -317,8 +407,18 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Shuffle
-                IconButton(onClick = { /* toggle shuffle */ }) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = TextSecondary, modifier = Modifier.size(22.dp))
+                IconButton(onClick = {
+                    val newState = !isShuffleActive
+                    isShuffleActive = newState
+                    VinyloguePlaybackService.instance?.setShuffleModeEnabled(newState)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (isShuffleActive) VinylGold else TextSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
 
                 // Previous
@@ -364,15 +464,24 @@ fun PlayerScreen(
                     Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = TextPrimary, modifier = Modifier.size(34.dp))
                 }
 
-                // Repeat Mode
-                IconButton(onClick = { /* toggle repeat */ }) {
-                    Icon(Icons.Rounded.Repeat, contentDescription = "Repeat", tint = TextSecondary, modifier = Modifier.size(22.dp))
+                // Repeat Mode (0: Off, 1: Repeat All, 2: Repeat One)
+                IconButton(onClick = {
+                    repeatMode = (repeatMode + 1) % 3
+                    VinyloguePlaybackService.instance?.setRepeatMode(repeatMode)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }) {
+                    Icon(
+                        imageVector = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription = "Repeat",
+                        tint = if (repeatMode > 0) VinylGold else TextSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 6. Utility Action Dock (Lyrics, DSP Rack, Speed/Pitch RPM, Download)
+            // 6. Utility Action Dock (Volume, Lyrics, DSP Rack, Speed/Pitch RPM, Download)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -380,6 +489,16 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Volume Bar Toggle
+                IconButton(onClick = { showVolumeBar = !showVolumeBar }) {
+                    Icon(
+                        imageVector = if (showVolumeBar) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeDown,
+                        contentDescription = "Volume Bar",
+                        tint = if (showVolumeBar) VinylGold else TextSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
                 // Lyrics Toggle
                 IconButton(onClick = { showLyrics = !showLyrics }) {
                     Icon(
@@ -504,6 +623,76 @@ fun PlayerScreen(
                     showQueueSheet = false
                 },
                 onDismiss = { showQueueSheet = false }
+            )
+        }
+
+        // Sleep Timer Selection Modal
+        if (showSleepTimerModal) {
+            val service = VinyloguePlaybackService.instance
+            val remainingMs = service?.getSleepTimerRemainingMs() ?: 0L
+            AlertDialog(
+                onDismissRequest = { showSleepTimerModal = false },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = VinylGold)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Sleep Timer", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (remainingMs > 0L) {
+                            val minsLeft = (remainingMs / 60000).coerceAtLeast(1)
+                            Text(
+                                text = "Active timer: ~$minsLeft min remaining (with 30s gradual fade-out)",
+                                fontSize = 12.sp,
+                                color = VinylGold,
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else {
+                            Text(
+                                text = "Gradually fades out playback volume and pauses when timer ends.",
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        listOf(15, 30, 45, 60).forEach { mins ->
+                            Button(
+                                onClick = {
+                                    service?.setSleepTimer(mins)
+                                    showSleepTimerModal = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                            ) {
+                                Text("$mins Minutes", color = TextPrimary)
+                            }
+                        }
+
+                        if (remainingMs > 0L) {
+                            OutlinedButton(
+                                onClick = {
+                                    service?.cancelSleepTimer()
+                                    showSleepTimerModal = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CrimsonVelvet)
+                            ) {
+                                Text("Turn Off Timer")
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSleepTimerModal = false }) {
+                        Text("Close", color = VinylGold)
+                    }
+                },
+                containerColor = DarkSurfaceElevated,
+                shape = RoundedCornerShape(20.dp)
             )
         }
     }
