@@ -30,6 +30,7 @@ import coil.request.ImageRequest
 import com.theneotic.vinylogue.core.database.entity.PlaylistEntity
 import com.theneotic.vinylogue.core.database.entity.SongEntity
 import com.theneotic.vinylogue.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -45,6 +46,14 @@ fun LibraryScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
     val filters = listOf("All", "Playlists", "Liked Songs", "Offline", "Artists")
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { com.theneotic.vinylogue.core.database.VinylogueDatabase.getInstance(context) }
+    val deduplicator = remember { com.theneotic.vinylogue.data.local.playlist.PlaylistDeduplicator(db) }
+    val togetherHost = remember { com.theneotic.vinylogue.data.remote.together.MusicTogetherHost() }
+    var showTogetherDialog by remember { mutableStateOf(false) }
+    var actionFeedbackText by remember { mutableStateOf<String?>(null) }
 
     var newPlaylistName by remember { mutableStateOf("") }
     var newPlaylistDesc by remember { mutableStateOf("") }
@@ -69,6 +78,17 @@ fun LibraryScreen(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Music Together Live Session Button
+                IconButton(
+                    onClick = { showTogetherDialog = true },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(DarkSurfaceCard)
+                ) {
+                    Icon(Icons.Rounded.Group, contentDescription = "Music Together", tint = VinylGold)
+                }
+
                 // Scan Local Files Button
                 IconButton(
                     onClick = onScanLocalFiles,
@@ -189,6 +209,108 @@ fun LibraryScreen(
                 }
             }
 
+            // Smart Auto-Curated Playlists (Feature 37)
+            if (selectedFilter == "All" || selectedFilter == "Playlists") {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "SMART AUTO-PLAYLISTS",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                        color = VinylGold
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .clickable {
+                                        val topSongs = likedSongs.sortedByDescending { it.playCount }
+                                        if (topSongs.isNotEmpty()) onSongSelected(topSongs.first())
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(VinylGold.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Whatshot, contentDescription = null, tint = VinylGold, modifier = Modifier.size(20.dp))
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text("Top 50 Most Spun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("Your highest rotation", fontSize = 11.sp, color = TextSecondary)
+                                }
+                            }
+                        }
+
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .clickable {
+                                        val forgotten = likedSongs.filter { it.playCount > 1 }.reversed()
+                                        if (forgotten.isNotEmpty()) onSongSelected(forgotten.first())
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF9C27B0).copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.HistoryToggleOff, contentDescription = null, tint = Color(0xFFCE93D8), modifier = Modifier.size(20.dp))
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text("Forgotten Gems", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("Rediscover past spins", fontSize = 11.sp, color = TextSecondary)
+                                }
+                            }
+                        }
+
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .clickable {
+                                        if (likedSongs.isNotEmpty()) onSongSelected(likedSongs.last())
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF00BCD4).copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = Color(0xFF80DEEA), modifier = Modifier.size(20.dp))
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text("Recently Added", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("Fresh tracks in library", fontSize = 11.sp, color = TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Playlists Header
             if (selectedFilter == "All" || selectedFilter == "Playlists") {
                 item {
@@ -242,10 +364,60 @@ fun LibraryScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                    if (pl.isPinned) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(Icons.Rounded.PushPin, contentDescription = "Pinned", tint = VinylGold, modifier = Modifier.size(12.dp))
+                                    }
+                                }
                                 Text(pl.description ?: "Vinylogue Playlist", fontSize = 12.sp, color = TextSecondary)
                             }
-                            Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = TextSecondary)
+
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { showMenu = true }) {
+                                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = TextSecondary)
+                                }
+                                DropdownMenu(
+                                    expanded = showMenu,
+                                    onDismissRequest = { showMenu = false },
+                                    modifier = Modifier.background(DarkSurfaceElevated)
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Clean Duplicate Songs", color = TextPrimary, fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = VinylGold, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showMenu = false
+                                            scope.launch {
+                                                val res = deduplicator.deduplicatePlaylist(pl.playlistId)
+                                                actionFeedbackText = if (res.duplicatesRemoved > 0) "Cleaned ${res.duplicatesRemoved} duplicate tracks from ${pl.name}" else "No duplicate tracks found in ${pl.name}"
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (pl.isPinned) "Unpin Playlist" else "Pin to Top", color = TextPrimary, fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, tint = VinylGold, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showMenu = false
+                                            scope.launch {
+                                                db.playlistDao().upsertPlaylist(pl.copy(isPinned = !pl.isPinned))
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Playlist", color = Color(0xFFFF5252), fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showMenu = false
+                                            scope.launch {
+                                                db.playlistDao().deletePlaylist(pl.playlistId)
+                                                actionFeedbackText = "Deleted playlist ${pl.name}"
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -307,5 +479,39 @@ fun LibraryScreen(
             containerColor = DarkSurfaceElevated,
             shape = RoundedCornerShape(16.dp)
         )
+    }
+
+    if (showTogetherDialog) {
+        com.theneotic.vinylogue.ui.component.MusicTogetherDialog(
+            togetherHost = togetherHost,
+            onDismiss = { showTogetherDialog = false }
+        )
+    }
+
+    if (!actionFeedbackText.isNullOrBlank()) {
+        LaunchedEffect(actionFeedbackText) {
+            kotlinx.coroutines.delay(3500)
+            actionFeedbackText = null
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 90.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
+                border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(VinylGold))
+            ) {
+                Text(
+                    text = actionFeedbackText!!,
+                    fontSize = 12.sp,
+                    color = VinylGold,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+            }
+        }
     }
 }

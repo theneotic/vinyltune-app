@@ -1,0 +1,201 @@
+package com.theneotic.vinylogue.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.theneotic.vinylogue.data.remote.together.MusicTogetherHost
+import com.theneotic.vinylogue.ui.theme.*
+
+@Composable
+fun MusicTogetherDialog(
+    togetherHost: MusicTogetherHost,
+    onDismiss: () -> Unit
+) {
+    val roomState by togetherHost.roomState.collectAsState()
+    var inputCode by remember { mutableStateOf("") }
+    var userName by remember { mutableStateOf("Vinyl Listener") }
+    var isHostingMode by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp))
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Group, contentDescription = null, tint = VinylGold, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "MUSIC TOGETHER",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = VinylGold
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextSecondary)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (roomState.isConnected) {
+                    // Active Room State
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = PureBlack),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("ACTIVE SESSION CODE", fontSize = 11.sp, color = TextSecondary, letterSpacing = 1.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = roomState.roomCode,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VinylGold,
+                                letterSpacing = 4.sp
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = if (roomState.isHost) "Hosting Session • ${roomState.participants.size} Connected" else "Connected to Host",
+                                fontSize = 12.sp,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = {
+                            togetherHost.leaveRoom()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Leave Session", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    // Not connected: Host or Join
+                    Text(
+                        text = "Listen synchronously in real-time across devices with friends.",
+                        fontSize = 12.sp,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    OutlinedTextField(
+                        value = userName,
+                        onValueChange = { userName = it },
+                        label = { Text("Your Display Name", fontSize = 11.sp, color = TextSecondary) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedBorderColor = VinylGold,
+                            unfocusedBorderColor = BorderSubtle
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Host Button
+                    Button(
+                        onClick = {
+                            togetherHost.createRoom(userName.ifBlank { "Host" })
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = VinylGold),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.AddCircleOutline, contentDescription = null, tint = PureBlack, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Host New Room", color = PureBlack, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderSubtle)
+                        Text("  OR JOIN  ", fontSize = 11.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderSubtle)
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = inputCode,
+                            onValueChange = { if (it.length <= 4) inputCode = it },
+                            placeholder = { Text("4-digit code", color = TextSecondary, fontSize = 12.sp) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                focusedBorderColor = VinylGold,
+                                unfocusedBorderColor = BorderSubtle
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Button(
+                            onClick = {
+                                if (inputCode.length == 4) {
+                                    togetherHost.joinRoom(inputCode, userName.ifBlank { "Listener" })
+                                }
+                            },
+                            enabled = inputCode.length == 4,
+                            colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                        ) {
+                            Text("Join", fontWeight = FontWeight.Bold, color = if (inputCode.length == 4) VinylGold else TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

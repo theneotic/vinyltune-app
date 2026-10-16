@@ -69,6 +69,12 @@ interface PlaylistDao {
     @Query("SELECT s.* FROM songs s INNER JOIN playlist_songs ps ON s.songId = ps.songId WHERE ps.playlistId = :playlistId ORDER BY ps.position ASC")
     fun observePlaylistSongs(playlistId: String): Flow<List<SongEntity>>
 
+    @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
+    suspend fun getPlaylistCrossReferences(playlistId: String): List<PlaylistSongCrossRef>
+
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun clearPlaylistSongs(playlistId: String)
+
     @Query("DELETE FROM playlists WHERE playlistId = :playlistId")
     suspend fun deletePlaylist(playlistId: String)
 }
