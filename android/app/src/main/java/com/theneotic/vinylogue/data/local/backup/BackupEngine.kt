@@ -1,8 +1,15 @@
 package com.theneotic.vinylogue.data.local.backup
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import com.theneotic.vinylogue.core.database.VinylogueDatabase
+import com.theneotic.vinylogue.core.database.entity.*
+import com.theneotic.vinylogue.core.logcat.GlobalLog
+import com.theneotic.vinylogue.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.*
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -29,21 +36,288 @@ class BackupEngine(private val context: Context) {
     }
 
     suspend fun restoreFromArchive(zipFile: File): Boolean = withContext(Dispatchers.IO) {
-        val targetDir = context.getDatabasePath("vinylogue.db").parentFile ?: return@withContext false
-        ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
-            var entry: ZipEntry? = zis.nextEntry
-            while (entry != null) {
-                val fileName = File(entry.name).name
-                if (fileName.endsWith(".db") || fileName.endsWith("-wal") || fileName.endsWith("-shm")) {
-                    val destFile = File(targetDir, fileName)
+        val extractDir = File(context.cacheDir, "extracted_backup_${System.currentTimeMillis()}").apply { mkdirs() }
+        try {
+            // 1. Extract zip contents
+            ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
+                var entry: ZipEntry? = zis.nextEntry
+                while (entry != null) {
+                    val destFile = File(extractDir, File(entry.name).name)
                     FileOutputStream(destFile).use { fos ->
                         zis.copyTo(fos)
                     }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
                 }
-                zis.closeEntry()
-                entry = zis.nextEntry
             }
+
+            val targetDir = context.getDatabasePath("vinylogue.db").parentFile ?: return@withContext false
+
+            // Case A: Archive contains song.db (Universal Studio backup)
+            val songDbFile = File(extractDir, "song.db")
+            if (songDbFile.exists()) {
+                GlobalLog.append(android.util.Log.INFO, "BackupEngine", "Detected universal studio backup (song.db). Importing library...")
+                val db = VinylogueDatabase.getInstance(context)
+
+                var importedSongsCount = 0
+                var importedPlaylistsCount = 0
+
+                // Open SQLite database in read-only mode
+                val sourceDb = SQLiteDatabase.openDatabase(songDbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+                try {
+                    // Import Songs with primary artist join
+                    val songQuery = """
+                        SELECT s.id, s.title, s.duration, s.thumbnailUrl, s.albumId, s.albumName, 
+                               COALESCE(a.name, s.albumArtist, 'Unknown Artist') as artistName, 
+                               a.id as artistId, s.liked, s.totalPlayTime, s.inLibrary, s.explicit 
+                        FROM song s 
+                        LEFT JOIN song_artist_map m ON s.id = m.songId AND m.position = 0 
+                        LEFT JOIN artist a ON m.artistId = a.id
+                    """.trimIndent()
+
+                    val cursor = sourceDb.rawQuery(songQuery, null)
+                    val songBatch = mutableListOf<SongEntity>()
+
+                    val colId = cursor.getColumnIndex("id")
+                    val colTitle = cursor.getColumnIndex("title")
+                    val colDuration = cursor.getColumnIndex("duration")
+                    val colThumb = cursor.getColumnIndex("thumbnailUrl")
+                    val colAlbumId = cursor.getColumnIndex("albumId")
+                    val colAlbumName = cursor.getColumnIndex("albumName")
+                    val colArtistName = cursor.getColumnIndex("artistName")
+                    val colArtistId = cursor.getColumnIndex("artistId")
+                    val colLiked = cursor.getColumnIndex("liked")
+                    val colTotalPlayTime = cursor.getColumnIndex("totalPlayTime")
+                    val colInLibrary = cursor.getColumnIndex("inLibrary")
+                    val colExplicit = cursor.getColumnIndex("explicit")
+
+                    while (cursor.moveToNext()) {
+                        val sId = cursor.getString(colId) ?: continue
+                        val title = cursor.getString(colTitle) ?: "Unknown Track"
+                        val durSec = cursor.getLong(colDuration)
+                        val thumb = cursor.getString(colThumb)
+                        val albumId = cursor.getString(colAlbumId)
+                        val albumName = cursor.getString(colAlbumName)
+                        val artistName = cursor.getString(colArtistName) ?: "Unknown Artist"
+                        val artistId = cursor.getString(colArtistId)
+                        val isLiked = cursor.getInt(colLiked) == 1
+                        val totalPlayTime = cursor.getLong(colTotalPlayTime)
+                        val inLib = if (cursor.isNull(colInLibrary)) true else cursor.getInt(colInLibrary) == 1
+                        val isExp = cursor.getInt(colExplicit) == 1
+
+                        val durationMs = if (durSec > 0) durSec * 1000L else 0L
+
+                        songBatch.add(
+                            SongEntity(
+                                songId = sId,
+                                title = title,
+                                artistId = artistId,
+                                artistName = artistName,
+                                albumId = albumId,
+                                albumTitle = albumName,
+                                durationMs = durationMs,
+                                coverUrl = thumb,
+                                audioUrl = null,
+                                isLiked = isLiked,
+                                inLibrary = inLib,
+                                totalPlayTimeMs = totalPlayTime,
+                                isExplicit = isExp
+                            )
+                        )
+
+                        if (songBatch.size >= 500) {
+                            db.songDao().upsertSongs(songBatch)
+                            importedSongsCount += songBatch.size
+                            songBatch.clear()
+                        }
+                    }
+                    if (songBatch.isNotEmpty()) {
+                        db.songDao().upsertSongs(songBatch)
+                        importedSongsCount += songBatch.size
+                        songBatch.clear()
+                    }
+                    cursor.close()
+
+                    // Import Playlists
+                    try {
+                        val plCursor = sourceDb.rawQuery("SELECT id, name, thumbnailUrl, createdAt FROM playlist", null)
+                        val colPlId = plCursor.getColumnIndex("id")
+                        val colPlName = plCursor.getColumnIndex("name")
+                        val colPlThumb = plCursor.getColumnIndex("thumbnailUrl")
+                        val colPlCreated = plCursor.getColumnIndex("createdAt")
+
+                        while (plCursor.moveToNext()) {
+                            val plId = plCursor.getString(colPlId) ?: continue
+                            val name = plCursor.getString(colPlName) ?: "Playlist"
+                            val thumb = plCursor.getString(colPlThumb)
+                            val created = if (plCursor.isNull(colPlCreated)) System.currentTimeMillis() else plCursor.getLong(colPlCreated)
+
+                            db.playlistDao().upsertPlaylist(
+                                PlaylistEntity(
+                                    playlistId = plId,
+                                    name = name,
+                                    coverUrl = thumb,
+                                    createdAt = created
+                                )
+                            )
+                            importedPlaylistsCount++
+                        }
+                        plCursor.close()
+
+                        // Import Playlist Song Maps
+                        val psmCursor = sourceDb.rawQuery("SELECT playlistId, songId, position FROM playlist_song_map", null)
+                        val colPsmPl = psmCursor.getColumnIndex("playlistId")
+                        val colPsmSong = psmCursor.getColumnIndex("songId")
+                        val colPsmPos = psmCursor.getColumnIndex("position")
+
+                        while (psmCursor.moveToNext()) {
+                            val plId = psmCursor.getString(colPsmPl) ?: continue
+                            val sId = psmCursor.getString(colPsmSong) ?: continue
+                            val pos = psmCursor.getInt(colPsmPos)
+
+                            db.playlistDao().addSongToPlaylist(
+                                PlaylistSongCrossRef(
+                                    playlistId = plId,
+                                    songId = sId,
+                                    position = pos
+                                )
+                            )
+                        }
+                        psmCursor.close()
+                    } catch (e: Exception) {
+                        GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Playlist import warning: ${e.message}")
+                    }
+
+                    // Import Listening Events
+                    try {
+                        val evCursor = sourceDb.rawQuery("SELECT songId, timestamp, playTime FROM event LIMIT 10000", null)
+                        val colEvSong = evCursor.getColumnIndex("songId")
+                        val colEvTime = evCursor.getColumnIndex("timestamp")
+                        val colEvPlay = evCursor.getColumnIndex("playTime")
+
+                        while (evCursor.moveToNext()) {
+                            val sId = evCursor.getString(colEvSong) ?: continue
+                            val ts = evCursor.getLong(colEvTime)
+                            val pt = evCursor.getLong(colEvPlay)
+
+                            db.playbackEventDao().insertEvent(
+                                PlaybackEventEntity(
+                                    songId = sId,
+                                    playedAt = ts,
+                                    playTimeMs = pt,
+                                    completed = pt > 30000
+                                )
+                            )
+                        }
+                        evCursor.close()
+                    } catch (e: Exception) {
+                        GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Event import warning: ${e.message}")
+                    }
+
+                } finally {
+                    sourceDb.close()
+                }
+
+                // Parse Settings.xml
+                val settingsFile = File(extractDir, "settings.xml")
+                if (settingsFile.exists()) {
+                    try {
+                        parseAndApplySettings(settingsFile, db)
+                    } catch (e: Exception) {
+                        GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Settings parse warning: ${e.message}")
+                    }
+                }
+
+                GlobalLog.append(
+                    android.util.Log.INFO,
+                    "BackupEngine",
+                    "Universal backup imported successfully: $importedSongsCount songs, $importedPlaylistsCount playlists."
+                )
+                return@withContext true
+            }
+
+            // Case B: Native Vinylogue database archive
+            val nativeDb = File(extractDir, "vinylogue.db")
+            if (nativeDb.exists()) {
+                nativeDb.copyTo(File(targetDir, "vinylogue.db"), overwrite = true)
+                File(extractDir, "vinylogue.db-wal").takeIf { it.exists() }?.copyTo(File(targetDir, "vinylogue.db-wal"), overwrite = true)
+                File(extractDir, "vinylogue.db-shm").takeIf { it.exists() }?.copyTo(File(targetDir, "vinylogue.db-shm"), overwrite = true)
+                return@withContext true
+            }
+
+            false
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.ERROR, "BackupEngine", "Restore archive failed: ${e.message}")
+            false
+        } finally {
+            extractDir.deleteRecursively()
         }
-        true
+    }
+
+    private suspend fun parseAndApplySettings(file: File, db: VinylogueDatabase) {
+        var innerTubeCookie: String? = null
+        var accountName: String? = null
+        var accountEmail: String? = null
+        var visitorData: String? = null
+        var dataSyncId: String? = null
+        var darkModeStr: String? = null
+        var pureBlack = false
+        var dynamicTheme = true
+        var swipeToSong = true
+
+        val factory = XmlPullParserFactory.newInstance()
+        val parser = factory.newPullParser()
+        parser.setInput(FileInputStream(file), "UTF-8")
+
+        var eventType = parser.eventType
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+            if (eventType == XmlPullParser.START_TAG) {
+                val name = parser.getAttributeValue(null, "name")
+                val value = parser.getAttributeValue(null, "value") ?: parser.nextText()
+                when (name) {
+                    "innerTubeCookie" -> innerTubeCookie = value
+                    "accountName" -> accountName = value
+                    "accountEmail" -> accountEmail = value
+                    "visitorData" -> visitorData = value
+                    "dataSyncId" -> dataSyncId = value
+                    "darkMode" -> darkModeStr = value
+                    "pureBlack" -> pureBlack = value?.toBooleanStrictOrNull() ?: false
+                    "dynamicTheme" -> dynamicTheme = value?.toBooleanStrictOrNull() ?: true
+                    "SwipeToSong" -> swipeToSong = value?.toBooleanStrictOrNull() ?: true
+                }
+            }
+            eventType = parser.next()
+        }
+
+        // Save account credentials if found
+        if (!innerTubeCookie.isNullOrBlank()) {
+            db.youtubeAccountDao().upsertAccount(
+                YouTubeAccountEntity(
+                    email = accountEmail ?: "studio@vinylogue.app",
+                    name = accountName ?: "Vinylogue Artist",
+                    cookie = innerTubeCookie,
+                    visitorData = visitorData,
+                    dataSyncId = dataSyncId,
+                    isActive = true,
+                    lastSyncedAt = System.currentTimeMillis()
+                )
+            )
+        }
+
+        // Apply appearance settings to ThemeRepository
+        val themeMode = when {
+            pureBlack -> ThemeMode.OLED_BLACK
+            darkModeStr == "OFF" -> ThemeMode.LIGHT
+            darkModeStr == "ON" -> ThemeMode.DARK
+            else -> ThemeMode.OLED_BLACK
+        }
+
+        val currentApp = ThemeRepository.loadAppearance(context)
+        val updatedApp = currentApp.copy(
+            themeMode = themeMode,
+            dynamicAlbumColorsEnabled = dynamicTheme,
+            swipeToSkipEnabled = swipeToSong
+        )
+        ThemeRepository.saveAppearance(context, updatedApp)
     }
 }
