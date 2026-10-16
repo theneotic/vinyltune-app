@@ -341,7 +341,13 @@ fun VinylogueApp(
                                         topArtists = topArtists,
                                         topSongs = songs.sortedByDescending { it.playCount },
                                         onSongSelected = playTrack,
-                                        onOpenAccountSync = { showAccountSync = true }
+                                        onOpenAccountSync = { showAccountSync = true },
+                                        onShuffleTopSongs = { topList ->
+                                            if (topList.isNotEmpty()) {
+                                                val shuffled = topList.shuffled()
+                                                playTrack(shuffled.first())
+                                            }
+                                        }
                                     )
                                 }
                             }

@@ -168,9 +168,64 @@ fun ExploreScreen(
                     }
                 }
 
+                // Global & Country Top 100 Charts (Feature 45)
+                item {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "TOP 100 MUSIC CHARTS",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                        color = VinylGold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val charts = listOf(
+                            Triple("Global Top 100", "Official Worldwide Chart", Color(0xFFD4AF37)),
+                            Triple("US Hot 100", "Billboard & Streaming", Color(0xFF1E88E5)),
+                            Triple("UK Official Singles", "BBC Radio & Streams", Color(0xFFE53935)),
+                            Triple("Japan Hot 100", "Oricon & Streaming", Color(0xFF8E24AA)),
+                            Triple("India Top 50", "Trending Bollywood & Indie", Color(0xFFFB8C00))
+                        )
+
+                        items(charts) { (title, subtitle, accent) ->
+                            Card(
+                                modifier = Modifier
+                                    .width(160.dp)
+                                    .clickable {
+                                        searchQuery = title.split(" ").first()
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accent.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Public, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text(subtitle, fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("▲ Updated Today", fontSize = 10.sp, color = VinylGold, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Trending Tracks
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "TRENDING ON VINYLOGUE",
                         fontSize = 12.sp,
