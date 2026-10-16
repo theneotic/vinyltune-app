@@ -19,7 +19,8 @@ import java.util.regex.Pattern
 data class LyricsLine(
     val startTimeMs: Long,
     val text: String,
-    val translation: String? = null
+    val translation: String? = null,
+    val romanization: String? = null
 )
 
 /**
