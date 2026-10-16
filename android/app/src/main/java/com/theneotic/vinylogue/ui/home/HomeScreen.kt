@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -33,10 +32,11 @@ import coil.request.ImageRequest
 import com.theneotic.vinylogue.R
 import com.theneotic.vinylogue.core.database.entity.SongEntity
 import com.theneotic.vinylogue.core.database.entity.YouTubeAccountEntity
+import com.theneotic.vinylogue.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinylogue.ui.component.shimmer.GridItemPlaceholder
 import com.theneotic.vinylogue.ui.component.shimmer.ListItemPlaceholder
-import com.theneotic.vinylogue.ui.component.shimmer.ShimmerCardPlaceholder
 import com.theneotic.vinylogue.ui.theme.*
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 @Composable
@@ -50,7 +50,17 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val appearance = LocalAppearance.current
+    val artworkRadius = appearance.artworkShape.radius
+
+    val onlineRepo = remember { OnlineMusicRepository(context) }
+    var remoteQuickPicks by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
+    var remoteTrending by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
+    var isDiscoveryLoading by remember { mutableStateOf(false) }
+
     var selectedChip by remember { mutableStateOf("All") }
     val categoryChips = listOf("All", "Late Night", "Focus", "Chill", "Workout", "Vinyl Classics", "Audiophile")
 
@@ -64,10 +74,60 @@ fun HomeScreen(
         }
     }
 
+    // Proactively fetch online discovery feed if local songs are empty or on account switch
+    LaunchedEffect(activeAccount?.cookie, songs.size) {
+        if (remoteQuickPicks.isEmpty() || songs.isEmpty()) {
+            isDiscoveryLoading = true
+            val discovery = onlineRepo.fetchHomeSections(activeAccount?.cookie)
+            if (discovery.quickPicks.isNotEmpty()) {
+                remoteQuickPicks = discovery.quickPicks
+                remoteTrending = discovery.trending
+            } else {
+                // Guaranteed rich discovery fallback
+                val hits = onlineRepo.searchOnline("Top Global Hits 2024", activeAccount?.cookie)
+                if (hits.isNotEmpty()) {
+                    remoteQuickPicks = hits.take(10)
+                    remoteTrending = hits.drop(10).take(10)
+                }
+            }
+            isDiscoveryLoading = false
+        }
+    }
+
+    // React to category chip selection
+    fun onChipClicked(chip: String) {
+        selectedChip = chip
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (chip != "All") {
+            scope.launch {
+                isDiscoveryLoading = true
+                val query = when (chip) {
+                    "Late Night" -> "Late Night Lo-Fi Chill"
+                    "Focus" -> "Deep Focus Study Beats"
+                    "Chill" -> "Acoustic Chill Vibes"
+                    "Workout" -> "Workout Energy Hits"
+                    "Vinyl Classics" -> "Classic Rock Vinyl Masters"
+                    "Audiophile" -> "Audiophile High Fidelity Music"
+                    else -> "$chip Music"
+                }
+                val results = onlineRepo.searchOnline(query, activeAccount?.cookie)
+                if (results.isNotEmpty()) {
+                    remoteQuickPicks = results.take(10)
+                    remoteTrending = results.drop(10).take(10)
+                }
+                isDiscoveryLoading = false
+            }
+        }
+    }
+
+    val displayQuickPicks = if (songs.isNotEmpty()) songs.take(10) else remoteQuickPicks
+    val displayTrending = if (songs.size > 8) songs.drop(8).take(12) else if (remoteTrending.isNotEmpty()) remoteTrending else remoteQuickPicks
+    val displaySpeedDial = if (songs.isNotEmpty()) songs.take(6) else remoteQuickPicks.take(6)
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 120.dp)
     ) {
         // 1. Top Header Bar
@@ -99,13 +159,13 @@ fun HomeScreen(
                             text = greeting,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = VinylGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = activeAccount?.name ?: "Vinylogue",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
@@ -115,7 +175,7 @@ fun HomeScreen(
                         onClick = onOpenSearch,
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = TextPrimary)
+                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onBackground)
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     IconButton(
@@ -124,16 +184,16 @@ fun HomeScreen(
                     ) {
                         if (!activeAccount?.avatarUrl.isNullOrBlank()) {
                             Image(
-                                painter = rememberAsyncImagePainter(activeAccount!!.avatarUrl),
+                                painter = rememberAsyncImagePainter(activeAccount.avatarUrl),
                                 contentDescription = "Account",
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .border(1.5.dp, VinylGold, CircleShape),
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
-                            Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = VinylGold)
+                            Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -141,7 +201,7 @@ fun HomeScreen(
                         onClick = onOpenSettings,
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = TextPrimary)
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 }
             }
@@ -159,31 +219,28 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) VinylGold else DarkSurfaceCard)
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceCard)
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) VinylGold else BorderSubtle,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else BorderSubtle,
                                 shape = RoundedCornerShape(12.dp)
                             )
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                selectedChip = chip
-                            }
+                            .clickable { onChipClicked(chip) }
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
                             text = chip,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) PureBlack else TextPrimary
+                            color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
             }
         }
 
-        // 3. Ghost Loading or Quick Picks Content
-        if (isLoading) {
+        // 3. Shimmer Loading Placeholders when initial load
+        if ((isLoading || isDiscoveryLoading) && displayQuickPicks.isEmpty()) {
             item {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     Text(
@@ -191,7 +248,7 @@ fun HomeScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,7 +262,7 @@ fun HomeScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     ListItemPlaceholder()
@@ -229,7 +286,7 @@ fun HomeScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.5.sp,
-                            color = VinylGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = "START RADIO",
@@ -239,103 +296,90 @@ fun HomeScreen(
                         )
                     }
 
-                    val quickPicks = if (songs.isNotEmpty()) songs.take(8) else emptyList()
-
-                    if (quickPicks.isEmpty()) {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
-                        ) {
-                            Column(modifier = Modifier.padding(20.dp)) {
-                                Text("Your Vinylogue Library is Empty", fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Connect YouTube Music or scan local tracks to populate Quick Picks.", fontSize = 12.sp, color = TextSecondary)
-                            }
-                        }
-                    } else {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.padding(top = 8.dp)
-                        ) {
-                            items(quickPicks) { song ->
-                                Column(
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        items(displayQuickPicks) { song ->
+                            Column(
+                                modifier = Modifier
+                                    .width(140.dp)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onSongSelected(song)
+                                    }
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .width(140.dp)
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onSongSelected(song)
-                                        }
+                                        .size(140.dp)
+                                        .clip(RoundedCornerShape(artworkRadius))
+                                        .background(DarkSurfaceCard),
+                                    contentAlignment = Alignment.BottomEnd
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(140.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(DarkSurfaceCard),
-                                        contentAlignment = Alignment.BottomEnd
-                                    ) {
-                                        if (!song.coverUrl.isNullOrBlank()) {
-                                            Image(
-                                                painter = rememberAsyncImagePainter(
-                                                    ImageRequest.Builder(LocalContext.current)
-                                                        .data(song.coverUrl)
-                                                        .crossfade(true)
-                                                        .build()
-                                                ),
-                                                contentDescription = song.title,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            Icon(Icons.Rounded.Album, contentDescription = null, tint = VinylGold, modifier = Modifier.size(52.dp).align(Alignment.Center))
-                                        }
-
-                                        // Play Badge Overlay
-                                        Box(
-                                            modifier = Modifier
-                                                .padding(8.dp)
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(PureBlack.copy(alpha = 0.85f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PlayArrow,
-                                                contentDescription = "Play",
-                                                tint = VinylGold,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                    if (!song.coverUrl.isNullOrBlank()) {
+                                        Image(
+                                            painter = rememberAsyncImagePainter(
+                                                ImageRequest.Builder(LocalContext.current)
+                                                    .data(song.coverUrl)
+                                                    .crossfade(true)
+                                                    .build()
+                                            ),
+                                            contentDescription = song.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.Album,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(52.dp).align(Alignment.Center)
+                                        )
                                     }
 
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = song.title,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = song.artistName,
-                                        fontSize = 11.sp,
-                                        color = TextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    // Play Badge Overlay
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(8.dp)
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(PureBlack.copy(alpha = 0.85f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = "Play",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = song.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = song.artistName,
+                                    fontSize = 11.sp,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Trending Community Playlists
-            if (songs.isNotEmpty()) {
+            // Trending Community Playlists & Curated Shelves
+            if (displayTrending.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.padding(top = 24.dp)) {
                         Row(
@@ -346,11 +390,11 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "TRENDING COMMUNITY PLAYLISTS",
+                                text = "TRENDING COMMUNITY & DISCOVERY",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.5.sp,
-                                color = VinylGold
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -359,14 +403,15 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.padding(top = 8.dp)
                         ) {
-                            val chunkedPlaylists = songs.chunked(4).take(3)
+                            val chunkedPlaylists = displayTrending.chunked(4).take(4)
                             items(chunkedPlaylists) { chunk ->
                                 TrendingPlaylistCard(
-                                    title = "${chunk.first().artistName} & Friends",
-                                    viewCount = "10M plays",
+                                    title = "${chunk.first().artistName} & Radio",
+                                    viewCount = "Studio Mix",
                                     tracks = chunk,
                                     onPlayAll = { onSongSelected(chunk.first()) },
-                                    onTrackClick = onSongSelected
+                                    onTrackClick = onSongSelected,
+                                    artworkRadius = artworkRadius
                                 )
                             }
                         }
@@ -374,112 +419,38 @@ fun HomeScreen(
                 }
             }
 
-            // Speed Dial (Most Played Grid)
-            item {
-                Column(modifier = Modifier.padding(top = 28.dp)) {
-                    Text(
-                        text = "SPEED DIAL",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp,
-                        color = VinylGold,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                    )
-
-                    val speedDial = songs.take(6)
-                    speedDial.forEach { song ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(DarkSurfaceCard)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSongSelected(song)
-                                }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(DarkSurfaceHighlight),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!song.coverUrl.isNullOrBlank()) {
-                                    Image(
-                                        painter = rememberAsyncImagePainter(song.coverUrl),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = VinylGold)
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = song.title,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = song.artistName,
-                                    fontSize = 12.sp,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Icon(
-                                imageVector = Icons.Rounded.PlayCircleOutline,
-                                contentDescription = "Play",
-                                tint = VinylGold,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Forgotten Favorites Section
-            item {
-                if (songs.size > 6) {
+            // Speed Dial (Featured tracks grid)
+            if (displaySpeedDial.isNotEmpty()) {
+                item {
                     Column(modifier = Modifier.padding(top = 28.dp)) {
                         Text(
-                            text = "FORGOTTEN FAVORITES",
+                            text = "SPEED DIAL",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.5.sp,
-                            color = VinylGold,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                         )
 
-                        val forgotten = songs.drop(6).take(4)
-                        forgotten.forEach { song ->
+                        displaySpeedDial.forEach { song ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(DarkSurfaceCard)
                                     .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onSongSelected(song)
-                                    },
+                                    }
+                                    .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(DarkSurfaceCard),
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(artworkRadius.coerceAtMost(12.dp)))
+                                        .background(DarkSurfaceHighlight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (!song.coverUrl.isNullOrBlank()) {
@@ -490,14 +461,36 @@ fun HomeScreen(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Icon(Icons.Rounded.History, contentDescription = null, tint = VinylGold)
+                                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     }
                                 }
+
                                 Spacer(modifier = Modifier.width(12.dp))
+
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                    Text(song.artistName, fontSize = 12.sp, color = TextSecondary)
+                                    Text(
+                                        text = song.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = song.artistName,
+                                        fontSize = 12.sp,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayCircleOutline,
+                                    contentDescription = "Play",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
                         }
                     }
@@ -513,7 +506,8 @@ private fun TrendingPlaylistCard(
     viewCount: String,
     tracks: List<SongEntity>,
     onPlayAll: () -> Unit,
-    onTrackClick: (SongEntity) -> Unit
+    onTrackClick: (SongEntity) -> Unit,
+    artworkRadius: androidx.compose.ui.unit.Dp = 14.dp
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -529,7 +523,7 @@ private fun TrendingPlaylistCard(
                 Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(artworkRadius.coerceAtMost(14.dp)))
                         .background(DarkSurfaceHighlight),
                     contentAlignment = Alignment.Center
                 ) {
@@ -542,7 +536,7 @@ private fun TrendingPlaylistCard(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = VinylGold)
+                        Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
 
@@ -553,7 +547,7 @@ private fun TrendingPlaylistCard(
                         text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -580,7 +574,7 @@ private fun TrendingPlaylistCard(
                     Box(
                         modifier = Modifier
                             .size(32.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(artworkRadius.coerceAtMost(6.dp)))
                             .background(DarkSurfaceHighlight)
                     ) {
                         if (!trk.coverUrl.isNullOrBlank()) {
@@ -598,7 +592,7 @@ private fun TrendingPlaylistCard(
                             text = trk.title,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -615,7 +609,7 @@ private fun TrendingPlaylistCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Action row: Play, Radio, More
+            // Action row: Play All
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -626,7 +620,7 @@ private fun TrendingPlaylistCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(VinylGold)
+                        .background(MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
@@ -646,19 +640,8 @@ private fun TrendingPlaylistCard(
                     Icon(
                         imageVector = Icons.Rounded.Radio,
                         contentDescription = "Radio",
-                        tint = TextPrimary,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(onClick = { /* more options */ }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Menu",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
