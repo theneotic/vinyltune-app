@@ -239,6 +239,26 @@ class VinyloguePlaybackService : MediaSessionService() {
         )
     }
 
+    fun setShuffleModeEnabled(enabled: Boolean) {
+        exoPlayer.shuffleModeEnabled = enabled
+    }
+
+    fun isShuffleEnabled(): Boolean = exoPlayer.shuffleModeEnabled
+
+    fun setRepeatMode(mode: Int) {
+        exoPlayer.repeatMode = when (mode) {
+            1 -> Player.REPEAT_MODE_ALL
+            2 -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun getRepeatMode(): Int = when (exoPlayer.repeatMode) {
+        Player.REPEAT_MODE_ALL -> 1
+        Player.REPEAT_MODE_ONE -> 2
+        else -> 0
+    }
+
     // Sleep Timer Engine with smooth logarithmic fade out
     private var sleepTimerJob: Job? = null
     private var sleepTimerTargetMs: Long = 0L
