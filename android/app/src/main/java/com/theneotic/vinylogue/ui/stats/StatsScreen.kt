@@ -1,11 +1,14 @@
 package com.theneotic.vinylogue.ui.stats
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,10 +39,22 @@ fun StatsScreen(
     topSongs: List<SongEntity>,
     onSongSelected: (SongEntity) -> Unit,
     onOpenAccountSync: () -> Unit,
+    onShuffleTopSongs: ((List<SongEntity>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var isExpanded by remember { mutableStateOf(false) }
+    var showWrappedDialog by remember { mutableStateOf(false) }
     val totalHours = totalPlayTimeMs / (1000 * 60 * 60)
     val totalMinutes = (totalPlayTimeMs / (1000 * 60)) % 60
+
+    fun formatDuration(ms: Long): String {
+        val totalSec = ms / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        return String.format("%02d:%02d", min, sec)
+    }
+
+    val displayedSongs = if (isExpanded) topSongs else topSongs.take(5)
 
     LazyColumn(
         modifier = modifier
@@ -49,7 +64,7 @@ fun StatsScreen(
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Header
+        // 1. Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -58,17 +73,15 @@ fun StatsScreen(
             ) {
                 Column {
                     Text(
-                        text = "LISTENING STATS",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = VinylGold
-                    )
-                    Text(
-                        text = "Your Vinylogue Listening Journey",
-                        fontSize = 18.sp,
+                        text = "Stats",
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
+                    )
+                    Text(
+                        text = "Your top songs, artists, and playback history",
+                        fontSize = 13.sp,
+                        color = TextSecondary
                     )
                 }
 
@@ -81,13 +94,13 @@ fun StatsScreen(
             }
         }
 
-        // Metrics Banner (Total Hours & Tracks)
+        // 2. Metrics Summary Banner
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Hours Played
+                // Time on Turntable
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
@@ -137,94 +150,115 @@ fun StatsScreen(
             }
         }
 
-        // Top Artists Podium (1st, 2nd, 3rd)
+        // 3. Year in Music / Vinylogue Wrapped Card
         item {
-            Text(
-                text = "TOP ARTISTS PODIUM",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
-                color = VinylGold
-            )
-
-            if (topArtists.isEmpty()) {
-                Text(
-                    text = "Keep playing songs to reveal your top artists ranking.",
-                    fontSize = 13.sp,
-                    color = TextTertiary,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            } else {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                border = CardDefaults.outlinedCardBorder().copy(
+                    brush = Brush.horizontalGradient(listOf(VinylGold, NeonCyan))
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showWrappedDialog = true }
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.Bottom
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val first = topArtists.getOrNull(0)
-                    val second = topArtists.getOrNull(1)
-                    val third = topArtists.getOrNull(2)
-
-                    // 2nd Place (Left)
-                    second?.let {
-                        PodiumColumn(
-                            rank = 2,
-                            name = it.artistName,
-                            plays = it.totalPlays,
-                            badgeColor = Color(0xFFC0C0C0), // Silver
-                            height = 90.dp
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "✨ VINYLOGUE WRAPPED",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
+                            color = VinylGold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Your Musical Year on the Turntable",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Tap to view your personalized recap & story slides",
+                            fontSize = 11.sp,
+                            color = TextSecondary
                         )
                     }
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowForward,
+                        contentDescription = "View Wrapped",
+                        tint = VinylGold,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
 
-                    // 1st Place (Center - Tallest)
-                    first?.let {
-                        PodiumColumn(
-                            rank = 1,
-                            name = it.artistName,
-                            plays = it.totalPlays,
-                            badgeColor = VinylGold, // Gold
-                            height = 120.dp
-                        )
-                    }
+        // 4. Top Songs Header with Shuffle Action
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Top songs",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "${topSongs.size}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondary
+                    )
+                }
 
-                    // 3rd Place (Right)
-                    third?.let {
-                        PodiumColumn(
-                            rank = 3,
-                            name = it.artistName,
-                            plays = it.totalPlays,
-                            badgeColor = Color(0xFFCD7F32), // Bronze
-                            height = 70.dp
+                if (topSongs.isNotEmpty() && onShuffleTopSongs != null) {
+                    Button(
+                        onClick = { onShuffleTopSongs(topSongs) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DarkSurfaceHighlight,
+                            contentColor = TextPrimary
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = "Shuffle",
+                            modifier = Modifier.size(16.dp),
+                            tint = VinylGold
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Shuffle", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        // Top Songs Leaderboard
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "TOP SONGS LEADERBOARD",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
-                color = VinylGold
-            )
-        }
-
+        // 4. Ranked Top Songs List
         if (topSongs.isEmpty()) {
             item {
                 Text(
-                    text = "Most played vinyl records will be ranked here.",
+                    text = "Most played songs will be ranked here after you spin records.",
                     fontSize = 13.sp,
                     color = TextTertiary,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                    modifier = Modifier.padding(vertical = 12.dp)
                 )
             }
         } else {
-            itemsIndexed(topSongs.take(8)) { index, song ->
+            itemsIndexed(displayedSongs) { index, song ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -235,16 +269,16 @@ fun StatsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "#${index + 1}",
+                        text = "${index + 1}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (index == 0) VinylGold else TextSecondary,
-                        modifier = Modifier.width(36.dp)
+                        modifier = Modifier.width(32.dp)
                     )
 
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(46.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(DarkSurfaceHighlight),
                         contentAlignment = Alignment.Center
@@ -264,78 +298,135 @@ fun StatsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(song.artistName, fontSize = 12.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = song.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${song.playCount} times • ${formatDuration(song.totalPlayTimeMs)}",
+                            fontSize = 12.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                }
+            }
 
-                    Text(
-                        text = "${song.playCount} spins",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = VinylGold
-                    )
+            // Expand / Collapse Button
+            if (topSongs.size > 5) {
+                item {
+                    TextButton(
+                        onClick = { isExpanded = !isExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = VinylGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isExpanded) "Show less" else "Show all ${topSongs.size} songs",
+                            color = VinylGold,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. Top Artists Section
+        item {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Artists",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "${topArtists.size}",
+                    fontSize = 13.sp,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        if (topArtists.isEmpty()) {
+            item {
+                Text(
+                    text = "Artists will appear as you listen to more music.",
+                    fontSize = 13.sp,
+                    color = TextTertiary,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+        } else {
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp)
+                ) {
+                    items(topArtists) { artist ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.width(80.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(DarkSurfaceCard)
+                                    .border(1.dp, BorderSubtle, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = artist.artistName.take(1).uppercase(),
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = VinylGold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = artist.artistName,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${artist.totalPlays} plays",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun PodiumColumn(
-    rank: Int,
-    name: String,
-    plays: Int,
-    badgeColor: Color,
-    height: androidx.compose.ui.unit.Dp
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(96.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(badgeColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "$rank",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = PureBlack
-            )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = name,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = "$plays plays",
-            fontSize = 10.sp,
-            color = TextSecondary
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(badgeColor.copy(alpha = 0.35f), DarkSurfaceCard)
-                    )
-                )
-                .border(1.dp, badgeColor.copy(alpha = 0.5f), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+    if (showWrappedDialog) {
+        YearInMusicDialog(
+            totalPlayTimeMs = totalPlayTimeMs,
+            totalPlays = totalPlays,
+            topArtists = topArtists,
+            topSongs = topSongs,
+            onDismiss = { showWrappedDialog = false }
         )
     }
 }
