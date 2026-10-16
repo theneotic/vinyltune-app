@@ -1,13 +1,18 @@
 package com.theneotic.vinylogue.ui
 
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.theneotic.vinylogue.core.database.VinylogueDatabase
 import com.theneotic.vinylogue.core.database.dao.ArtistStatResult
 import com.theneotic.vinylogue.core.database.entity.DownloadEntity
@@ -19,6 +24,7 @@ import com.theneotic.vinylogue.core.download.VinylogueDownloadManager
 import com.theneotic.vinylogue.core.recognition.AcousticMusicRecognitionEngine
 import com.theneotic.vinylogue.data.remote.auth.YouTubeSyncManager
 import com.theneotic.vinylogue.data.remote.lyrics.LyricsLine
+import com.theneotic.vinylogue.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinylogue.service.VinyloguePlaybackService
 import com.theneotic.vinylogue.ui.auth.YouTubeLoginDialog
 import com.theneotic.vinylogue.ui.downloads.DownloadsScreen
@@ -33,7 +39,7 @@ import com.theneotic.vinylogue.ui.recognition.MusicRecognitionScreen
 import com.theneotic.vinylogue.ui.settings.SettingsScreen
 import com.theneotic.vinylogue.ui.splash.SplashIntroScreen
 import com.theneotic.vinylogue.ui.stats.StatsScreen
-import com.theneotic.vinylogue.ui.theme.PureBlack
+import com.theneotic.vinylogue.ui.theme.ThemeRepository
 import com.theneotic.vinylogue.ui.theme.VinylogueAppearance
 import com.theneotic.vinylogue.ui.theme.VinylogueTheme
 import kotlinx.coroutines.delay
@@ -49,9 +55,10 @@ fun VinylogueApp(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val onlineRepo = remember { OnlineMusicRepository(context) }
 
-    // State: Theme & Appearance
-    var appearance by remember { mutableStateOf(VinylogueAppearance()) }
+    // State: Persistent Theme & Appearance
+    var appearance by remember { mutableStateOf(ThemeRepository.loadAppearance(context)) }
 
     // State: Splash Intro
     var showSplash by remember { mutableStateOf(true) }
@@ -62,6 +69,28 @@ fun VinylogueApp(
     var showAccountSync by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDownloadsScreen by remember { mutableStateOf(false) }
+
+    // Double-tap back press tracking
+    var lastBackPressTime by remember { mutableLongStateOf(0L) }
+
+    BackHandler {
+        when {
+            isPlayerExpanded -> isPlayerExpanded = false
+            showSettings -> showSettings = false
+            showDownloadsScreen -> showDownloadsScreen = false
+            showAccountSync -> showAccountSync = false
+            currentTab != AppTab.HOME -> currentTab = AppTab.HOME
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPressTime < 2000L) {
+                    (context as? Activity)?.finish()
+                } else {
+                    lastBackPressTime = now
+                    Toast.makeText(context, "Press back again to exit", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     // State: Database collections
     var songs by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
@@ -133,18 +162,26 @@ fun VinylogueApp(
     // Actions
     val playTrack: (SongEntity) -> Unit = { songToPlay: SongEntity ->
         currentSong = songToPlay
-        val service = VinyloguePlaybackService.instance
-        if (service != null) {
-            val audioUrl = songToPlay.audioUrl ?: songToPlay.localFilePath ?: ""
-            if (audioUrl.isNotBlank()) {
-                val mediaItem = androidx.media3.common.MediaItem.fromUri(audioUrl)
-                service.exoPlayer.setMediaItem(mediaItem)
-                service.exoPlayer.prepare()
-                service.exoPlayer.play()
-                isPlaying = true
-            }
-        }
         coroutineScope.launch {
+            val service = VinyloguePlaybackService.instance
+            if (service != null) {
+                var audioUrl = songToPlay.audioUrl ?: songToPlay.localFilePath ?: ""
+                if (audioUrl.isBlank()) {
+                    // Resolve live audio stream from online repository
+                    val resolved = onlineRepo.resolveStreamUrl(songToPlay.songId, activeAccount?.cookie)
+                    if (!resolved.isNullOrBlank()) {
+                        audioUrl = resolved
+                        currentSong = songToPlay.copy(audioUrl = resolved)
+                    }
+                }
+                if (audioUrl.isNotBlank()) {
+                    val mediaItem = androidx.media3.common.MediaItem.fromUri(audioUrl)
+                    service.exoPlayer.setMediaItem(mediaItem)
+                    service.exoPlayer.prepare()
+                    service.exoPlayer.play()
+                    isPlaying = true
+                }
+            }
             database.songDao().recordPlayEvent(songToPlay.songId, 1000L, System.currentTimeMillis())
         }
         Unit
@@ -206,157 +243,171 @@ fun VinylogueApp(
                 }
             )
         } else {
-            Scaffold(
-                containerColor = PureBlack,
-                bottomBar = {
-                    Column(
+            Box(modifier = Modifier.fillMaxSize()) {
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    bottomBar = {
+                        if (!isPlayerExpanded) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                            ) {
+                                // 1. Sliding Floating Miniplayer
+                                if (currentSong != null) {
+                                    MiniPlayer(
+                                        currentSong = currentSong,
+                                        isPlaying = isPlaying,
+                                        progressFraction = progressFraction,
+                                        onPlayPause = togglePlayPause,
+                                        onSkipNext = skipNext,
+                                        onSkipPrevious = skipPrevious,
+                                        onToggleFavorite = toggleFavorite,
+                                        onExpandPlayer = { isPlayerExpanded = true }
+                                    )
+                                }
+
+                                // 2. Floating Navigation Toolbar with Tabs
+                                FloatingNavigationToolbar(
+                                    currentTab = currentTab,
+                                    onTabSelected = { tab ->
+                                        currentTab = tab
+                                        showSettings = false
+                                        showDownloadsScreen = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                ) { paddingValues ->
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
+                            .fillMaxSize()
+                            .padding(paddingValues)
                     ) {
-                        // 1. Sliding Floating Miniplayer
-                        if (currentSong != null && !isPlayerExpanded) {
-                            MiniPlayer(
-                                currentSong = currentSong,
-                                isPlaying = isPlaying,
-                                progressFraction = progressFraction,
-                                onPlayPause = togglePlayPause,
-                                onSkipNext = skipNext,
-                                onSkipPrevious = skipPrevious,
-                                onToggleFavorite = toggleFavorite,
-                                onExpandPlayer = { isPlayerExpanded = true }
-                            )
-                        }
-
-                        // 2. Floating Navigation Toolbar with Tabs
-                        FloatingNavigationToolbar(
-                            currentTab = currentTab,
-                            onTabSelected = { tab ->
-                                currentTab = tab
-                                showSettings = false
-                                showDownloadsScreen = false
+                        when {
+                            showSettings -> {
+                                SettingsScreen(
+                                    currentAppearance = appearance,
+                                    onAppearanceChanged = { newAppearance ->
+                                        appearance = newAppearance
+                                        ThemeRepository.saveAppearance(context, newAppearance)
+                                    },
+                                    onOpenAccountSync = { showAccountSync = true },
+                                    onBack = { showSettings = false }
+                                )
                             }
-                        )
+                            showDownloadsScreen -> {
+                                DownloadsScreen(
+                                    downloadManager = downloadManager,
+                                    downloads = downloads,
+                                    onPlayTrack = { title, _, _ ->
+                                        val match = songs.find { it.title.equals(title, true) }
+                                        if (match != null) playTrack(match)
+                                    },
+                                    onBack = { showDownloadsScreen = false }
+                                )
+                            }
+                            else -> {
+                                when (currentTab) {
+                                    AppTab.HOME -> {
+                                        HomeScreen(
+                                            songs = songs,
+                                            activeAccount = activeAccount,
+                                            isLoading = isLoadingHome,
+                                            onSongSelected = playTrack,
+                                            onOpenSearch = { currentTab = AppTab.EXPLORE },
+                                            onOpenAccountSync = { showAccountSync = true },
+                                            onOpenSettings = { showSettings = true }
+                                        )
+                                    }
+                                    AppTab.EXPLORE -> {
+                                        ExploreScreen(
+                                            songs = songs,
+                                            onSongSelected = playTrack
+                                        )
+                                    }
+                                    AppTab.RECOGNITION -> {
+                                        MusicRecognitionScreen(
+                                            recognitionEngine = recognitionEngine,
+                                            recentRecognitions = recentRecognitions,
+                                            onPlayTrack = { title, artist, cover ->
+                                                val found = songs.find { it.title.equals(title, true) }
+                                                if (found != null) {
+                                                    playTrack(found)
+                                                } else {
+                                                    val dummy = SongEntity(
+                                                        songId = "rec_${System.currentTimeMillis()}",
+                                                        title = title,
+                                                        artistId = null,
+                                                        artistName = artist,
+                                                        coverUrl = cover,
+                                                        durationMs = 210000L,
+                                                        inLibrary = false
+                                                    )
+                                                    playTrack(dummy)
+                                                }
+                                            },
+                                            onAddToPlaylist = { trackTitle ->
+                                                Toast.makeText(context, "Added $trackTitle to Playlist", Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    }
+                                    AppTab.LIBRARY -> {
+                                        LibraryScreen(
+                                            playlists = playlists,
+                                            likedSongs = likedSongs,
+                                            downloadCount = downloads.size,
+                                            onOpenDownloads = { showDownloadsScreen = true },
+                                            onSongSelected = playTrack,
+                                            onCreatePlaylist = { name, desc ->
+                                                coroutineScope.launch {
+                                                    val newPl = PlaylistEntity(
+                                                        playlistId = "pl_${System.currentTimeMillis()}",
+                                                        name = name,
+                                                        description = desc
+                                                    )
+                                                    database.playlistDao().upsertPlaylist(newPl)
+                                                }
+                                            },
+                                            onScanLocalFiles = {
+                                                coroutineScope.launch {
+                                                    val scanner = com.theneotic.vinylogue.data.local.scanner.LocalSongScanner(context, database)
+                                                    scanner.scanLocalMedia()
+                                                    songs = database.songDao().getLibrarySongs()
+                                                }
+                                                Unit
+                                            }
+                                        )
+                                    }
+                                    AppTab.STATS -> {
+                                        StatsScreen(
+                                            totalPlayTimeMs = totalPlayTimeMs,
+                                            totalPlays = totalPlays,
+                                            topArtists = topArtists,
+                                            topSongs = songs.sortedByDescending { it.playCount },
+                                            onSongSelected = playTrack,
+                                            onOpenAccountSync = { showAccountSync = true },
+                                            onShuffleTopSongs = { topList ->
+                                                if (topList.isNotEmpty()) {
+                                                    val shuffled = topList.shuffled()
+                                                    playTrack(shuffled.first())
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-            ) { paddingValues ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
+
+                // 3. Immersive Full-Screen Player (100% overlay with smooth slide transition, ZERO bottom tabs)
+                AnimatedVisibility(
+                    visible = isPlayerExpanded,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
                 ) {
-                    when {
-                        showSettings -> {
-                            SettingsScreen(
-                                currentAppearance = appearance,
-                                onAppearanceChanged = { appearance = it },
-                                onOpenAccountSync = { showAccountSync = true },
-                                onBack = { showSettings = false }
-                            )
-                        }
-                        showDownloadsScreen -> {
-                            DownloadsScreen(
-                                downloadManager = downloadManager,
-                                downloads = downloads,
-                                onPlayTrack = { title, artist, cover ->
-                                    val match = songs.find { it.title.equals(title, true) }
-                                    if (match != null) playTrack(match)
-                                },
-                                onBack = { showDownloadsScreen = false }
-                            )
-                        }
-                        else -> {
-                            when (currentTab) {
-                                AppTab.HOME -> {
-                                    HomeScreen(
-                                        songs = songs,
-                                        activeAccount = activeAccount,
-                                        isLoading = isLoadingHome,
-                                        onSongSelected = playTrack,
-                                        onOpenSearch = { currentTab = AppTab.EXPLORE },
-                                        onOpenAccountSync = { showAccountSync = true },
-                                        onOpenSettings = { showSettings = true }
-                                    )
-                                }
-                                AppTab.EXPLORE -> {
-                                    ExploreScreen(
-                                        songs = songs,
-                                        onSongSelected = playTrack
-                                    )
-                                }
-                                AppTab.RECOGNITION -> {
-                                    MusicRecognitionScreen(
-                                        recognitionEngine = recognitionEngine,
-                                        recentRecognitions = recentRecognitions,
-                                        onPlayTrack = { title, artist, cover ->
-                                            val found = songs.find { it.title.equals(title, true) }
-                                            if (found != null) {
-                                                playTrack(found)
-                                            } else {
-                                                val dummy = SongEntity(
-                                                    songId = "rec_${System.currentTimeMillis()}",
-                                                    title = title,
-                                                    artistId = null,
-                                                    artistName = artist,
-                                                    coverUrl = cover
-                                                )
-                                                playTrack(dummy)
-                                            }
-                                        },
-                                        onAddToPlaylist = { /* add to playlist */ }
-                                    )
-                                }
-                                AppTab.LIBRARY -> {
-                                    LibraryScreen(
-                                        playlists = playlists,
-                                        likedSongs = likedSongs,
-                                        downloadCount = downloads.size,
-                                        onOpenDownloads = { showDownloadsScreen = true },
-                                        onSongSelected = playTrack,
-                                        onCreatePlaylist = { name, desc ->
-                                            coroutineScope.launch {
-                                                val newEntity = PlaylistEntity(
-                                                    playlistId = "pl_${System.currentTimeMillis()}",
-                                                    name = name,
-                                                    description = desc
-                                                )
-                                                database.playlistDao().upsertPlaylist(newEntity)
-                                            }
-                                            Unit
-                                        },
-                                        onScanLocalFiles = {
-                                            coroutineScope.launch {
-                                                val scanner = com.theneotic.vinylogue.data.local.scanner.LocalSongScanner(context, database)
-                                                scanner.scanLocalMedia()
-                                                songs = database.songDao().getLibrarySongs()
-                                            }
-                                            Unit
-                                        }
-                                    )
-                                }
-                                AppTab.STATS -> {
-                                    StatsScreen(
-                                        totalPlayTimeMs = totalPlayTimeMs,
-                                        totalPlays = totalPlays,
-                                        topArtists = topArtists,
-                                        topSongs = songs.sortedByDescending { it.playCount },
-                                        onSongSelected = playTrack,
-                                        onOpenAccountSync = { showAccountSync = true },
-                                        onShuffleTopSongs = { topList ->
-                                            if (topList.isNotEmpty()) {
-                                                val shuffled = topList.shuffled()
-                                                playTrack(shuffled.first())
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3. Immersive Full-Screen Player Modal
-                if (isPlayerExpanded) {
                     PlayerScreen(
                         song = currentSong,
                         isPlaying = isPlaying,
