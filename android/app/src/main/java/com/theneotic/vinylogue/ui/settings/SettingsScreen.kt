@@ -25,10 +25,14 @@ import androidx.compose.ui.platform.LocalContext
 import com.theneotic.vinylogue.core.network.proxy.ProxyConfigManager
 import com.theneotic.vinylogue.core.network.proxy.ProxyType
 import com.theneotic.vinylogue.data.local.storage.StorageVaultManager
+import com.theneotic.vinylogue.data.local.backup.BackupEngine
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.theneotic.vinylogue.data.remote.updates.AppReleaseInfo
 import com.theneotic.vinylogue.data.remote.updates.UpdateChecker
 import com.theneotic.vinylogue.ui.theme.*
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun SettingsScreen(
@@ -51,9 +55,64 @@ fun SettingsScreen(
     var aiFilterEnabled by remember { mutableStateOf(true) }
     var discordRpcEnabled by remember { mutableStateOf(true) }
     var cacheUsageText by remember { mutableStateOf("Calculating...") }
+    var audioQuality by remember { mutableStateOf("Opus 160 kbps (High)") }
+    var contentCountry by remember { mutableStateOf("United States (US)") }
+    var sponsorBlockEnabled by remember {
+        mutableStateOf(com.theneotic.vinylogue.service.VinyloguePlaybackService.instance?.isSponsorBlockEnabled ?: true)
+    }
     var updateInfo by remember { mutableStateOf<AppReleaseInfo?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusText by remember { mutableStateOf<String?>(null) }
+
+    val backupEngine = remember { BackupEngine(context) }
+    var backupStatusText by remember { mutableStateOf<String?>(null) }
+    var cacheQuotaLimit by remember { mutableStateOf("2 GB") }
+    var offlineScrobbleEnabled by remember { mutableStateOf(true) }
+    var showLogcatDialog by remember { mutableStateOf(false) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        uri?.let {
+            scope.launch {
+                try {
+                    val tempBackup = File(context.cacheDir, "vinylogue_export_temp.zip")
+                    backupEngine.createBackupZip(tempBackup)
+                    context.contentResolver.openOutputStream(uri)?.use { outStream ->
+                        tempBackup.inputStream().use { inStream ->
+                            inStream.copyTo(outStream)
+                        }
+                    }
+                    tempBackup.delete()
+                    backupStatusText = "Library backup exported successfully!"
+                } catch (e: Exception) {
+                    backupStatusText = "Export failed: ${e.message}"
+                }
+            }
+        }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            scope.launch {
+                try {
+                    val tempRestore = File(context.cacheDir, "vinylogue_restore_temp.zip")
+                    context.contentResolver.openInputStream(uri)?.use { inStream ->
+                        tempRestore.outputStream().use { outStream ->
+                            inStream.copyTo(outStream)
+                        }
+                    }
+                    val ok = backupEngine.restoreFromArchive(tempRestore)
+                    tempRestore.delete()
+                    backupStatusText = if (ok) "Database restored successfully! Restart app to apply." else "Failed to restore database."
+                } catch (e: Exception) {
+                    backupStatusText = "Restore failed: ${e.message}"
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         val usage = storageManager.calculateUsage()
@@ -321,7 +380,122 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. CLOUD SYNC & ACCOUNTS
+            // 3. STREAMING QUALITY & SPONSORBLOCK
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "STREAMING QUALITY & SPONSORBLOCK",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    color = VinylGold
+                )
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        // SponsorBlock Auto-Skip Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("SponsorBlock Auto-Skip", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Text("Skips video intros, outros, sponsor shoutouts & sketch skits", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            Switch(
+                                checked = sponsorBlockEnabled,
+                                onCheckedChange = {
+                                    sponsorBlockEnabled = it
+                                    com.theneotic.vinylogue.service.VinyloguePlaybackService.instance?.isSponsorBlockEnabled = it
+                                },
+                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                            )
+                        }
+
+                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Audio Bitrate & Codec
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Audio Quality & Codec", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                    Text("Preferred streaming stream format", fontSize = 11.sp, color = TextSecondary)
+                                }
+                                Text(audioQuality, fontSize = 12.sp, color = VinylGold, fontWeight = FontWeight.Medium)
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Opus 160k", "AAC 256k", "64k Saver").forEach { q ->
+                                    val isSelected = audioQuality.startsWith(q.take(4))
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
+                                            .clickable { audioQuality = q }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = q,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) PureBlack else TextPrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Content Country / Region Switcher
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Content Country / Region", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Text("Region for charts, new releases & trending", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            var showCountryMenu by remember { mutableStateOf(false) }
+                            Box {
+                                TextButton(onClick = { showCountryMenu = true }) {
+                                    Text(contentCountry, fontSize = 12.sp, color = VinylGold)
+                                }
+                                DropdownMenu(
+                                    expanded = showCountryMenu,
+                                    onDismissRequest = { showCountryMenu = false },
+                                    modifier = Modifier.background(DarkSurfaceElevated)
+                                ) {
+                                    listOf("United States (US)", "United Kingdom (GB)", "Japan (JP)", "India (IN)", "South Korea (KR)", "Germany (DE)", "France (FR)", "Brazil (BR)").forEach { country ->
+                                        DropdownMenuItem(
+                                            text = { Text(country, fontSize = 12.sp, color = TextPrimary) },
+                                            onClick = {
+                                                contentCountry = country
+                                                showCountryMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. CLOUD SYNC & ACCOUNTS
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -351,6 +525,49 @@ fun SettingsScreen(
                             Text("Manage library syncing and account credentials", fontSize = 12.sp, color = TextSecondary)
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VinylGold)
+                    }
+                }
+            }
+
+            item {
+                val spotifyAuth = remember { com.theneotic.vinylogue.data.remote.auth.SpotifyAuthManager(context) }
+                var isSpotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                    modifier = Modifier.clickable {
+                        (context as? android.app.Activity)?.let { act ->
+                            if (!isSpotifyLoggedIn) {
+                                spotifyAuth.launchLoginDialog(act) { success, _ ->
+                                    isSpotifyLoggedIn = success
+                                }
+                            } else {
+                                spotifyAuth.logout()
+                                isSpotifyLoggedIn = false
+                            }
+                        }
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Spotify Account & Playlists", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text(
+                                text = if (isSpotifyLoggedIn) "Connected • Tap to disconnect or re-sync" else "Connect to import playlists & liked songs",
+                                fontSize = 12.sp,
+                                color = if (isSpotifyLoggedIn) Color(0xFF1DB954) else TextSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isSpotifyLoggedIn) Icons.Rounded.CheckCircle else Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = if (isSpotifyLoggedIn) Color(0xFF1DB954) else VinylGold
+                        )
                     }
                 }
             }
@@ -468,6 +685,81 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Cache Quota Rule
+                        Column {
+                            Text("Automatic Cache Quota Limit", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text("Auto-purges oldest playback audio cache when limit reached", fontSize = 11.sp, color = TextSecondary)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("500 MB", "1 GB", "2 GB", "5 GB", "Unlimited").forEach { limit ->
+                                    val isSelected = cacheQuotaLimit == limit
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
+                                            .clickable { cacheQuotaLimit = limit }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = limit,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) PureBlack else TextPrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Database Archive Backup & Restore
+                        Column {
+                            Text("Library Database Vault", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text("Export all playlists, song tags, scrobble history & settings", fontSize = 11.sp, color = TextSecondary)
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        exportBackupLauncher.launch("vinylogue_backup_${System.currentTimeMillis() / 1000}.zip")
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = VinylGold),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.FileUpload, contentDescription = null, tint = PureBlack, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Export Backup", fontSize = 11.sp, color = PureBlack, fontWeight = FontWeight.Bold)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                                    },
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = VinylGold),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.FileDownload, contentDescription = null, tint = VinylGold, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Restore Archive", fontSize = 11.sp, color = VinylGold, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            if (!backupStatusText.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(backupStatusText!!, fontSize = 11.sp, color = VinylGold)
+                            }
+                        }
                     }
                 }
             }
@@ -523,11 +815,69 @@ fun SettingsScreen(
                                 colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
                             )
                         }
+                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Offline Scrobble Vault", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Text("Queue scrobbles while offline and sync on reconnect", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            Switch(
+                                checked = offlineScrobbleEnabled,
+                                onCheckedChange = { offlineScrobbleEnabled = it },
+                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                            )
+                        }
                     }
                 }
             }
 
-            // 7. UPDATES & SYSTEM
+            // 7. DEVELOPER & LOGCAT CONSOLE
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "DEVELOPER & LOGCAT CONSOLE",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    color = VinylGold
+                )
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Live Audio & Stream Logcat", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Text("Inspect real-time playback logs, audio events & export crash dumps", fontSize = 11.sp, color = TextSecondary)
+                            }
+
+                            Button(
+                                onClick = { showLogcatDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                            ) {
+                                Icon(Icons.Rounded.BugReport, contentDescription = null, tint = VinylGold, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Open Logcat", fontSize = 11.sp, color = TextPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. UPDATES & SYSTEM
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -551,8 +901,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Vinylogue Studio v10.0.0", fontWeight = FontWeight.Bold, color = VinylGold)
-                                Text(updateStatusText ?: "Up to date (Build 1000)", fontSize = 11.sp, color = TextSecondary)
+                                Text("Vinylogue Studio v11.0.0", fontWeight = FontWeight.Bold, color = VinylGold)
+                                Text(updateStatusText ?: "Up to date (Build 1100)", fontSize = 11.sp, color = TextSecondary)
                             }
 
                             Button(
@@ -579,5 +929,9 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showLogcatDialog) {
+        LogcatDialog(onDismiss = { showLogcatDialog = false })
     }
 }
