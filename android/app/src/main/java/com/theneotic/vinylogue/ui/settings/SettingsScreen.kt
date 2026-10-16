@@ -978,8 +978,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Vinylogue Studio v11.0.0", fontWeight = FontWeight.Bold, color = VinylGold)
-                                Text(updateStatusText ?: "Up to date (Build 1100)", fontSize = 11.sp, color = TextSecondary)
+                                Text("Vinylogue Studio v11.5.0", fontWeight = FontWeight.Bold, color = VinylGold)
+                                Text(updateStatusText ?: "Up to date (Build 1150)", fontSize = 11.sp, color = TextSecondary)
                             }
 
                             Button(

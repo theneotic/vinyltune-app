@@ -23,7 +23,7 @@ class UpdateChecker(
         .build()
 ) {
     companion object {
-        const val CURRENT_VERSION_NAME = "11.0.0"
+        const val CURRENT_VERSION_NAME = "11.5.0"
         const val GITHUB_REPO = "theneotic/vinylogue-app"
     }
 
