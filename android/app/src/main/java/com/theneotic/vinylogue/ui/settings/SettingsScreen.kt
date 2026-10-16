@@ -123,7 +123,7 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         // Top Header
@@ -132,14 +132,14 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "SETTINGS & PREFERENCES",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -156,7 +156,7 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.5.sp,
-                    color = VinylGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -164,14 +164,14 @@ fun SettingsScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "Theme Display",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
@@ -181,7 +181,7 @@ fun SettingsScreen(
                             ThemeMode.values().forEach { mode ->
                                 val isSelected = currentAppearance.themeMode == mode
                                 val label = when (mode) {
-                                    ThemeMode.OLED_BLACK -> "OLED Pure Black"
+                                    ThemeMode.OLED_BLACK -> "OLED Black"
                                     ThemeMode.DARK -> "Dark Studio"
                                     ThemeMode.LIGHT -> "Light Canvas"
                                 }
@@ -189,7 +189,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceHighlight)
                                         .clickable {
                                             onAppearanceChanged(currentAppearance.copy(themeMode = mode))
                                         }
@@ -200,7 +200,7 @@ fun SettingsScreen(
                                         text = label,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) PureBlack else TextPrimary
+                                        color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -213,14 +213,14 @@ fun SettingsScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "Accent Color Palette",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         LazyRow(
@@ -231,7 +231,12 @@ fun SettingsScreen(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.clickable {
-                                        onAppearanceChanged(currentAppearance.copy(accentPalette = palette))
+                                        onAppearanceChanged(
+                                            currentAppearance.copy(
+                                                accentPalette = palette,
+                                                customColorHex = "#%06X".format(0xFFFFFF and palette.primaryColor.value.toInt())
+                                            )
+                                        )
                                     }
                                 ) {
                                     Box(
@@ -249,7 +254,7 @@ fun SettingsScreen(
                                     Text(
                                         text = palette.displayName.split(" ").first(),
                                         fontSize = 10.sp,
-                                        color = if (isSelected) VinylGold else TextSecondary
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else TextSecondary
                                     )
                                 }
                             }
@@ -262,14 +267,14 @@ fun SettingsScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "Album Artwork Corner Shape",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
@@ -282,7 +287,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceHighlight)
                                         .clickable {
                                             onAppearanceChanged(currentAppearance.copy(artworkShape = shape))
                                         }
@@ -293,10 +298,82 @@ fun SettingsScreen(
                                         text = shape.displayName,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) PureBlack else TextPrimary
+                                        color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Backdrop Blur & Mini-Player Appearance Controls
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Backdrop & Mini-Player Effects",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Blur Strength Slider
+                        Text(
+                            text = "Backdrop Blur Strength: ${currentAppearance.blurStrength.toInt()} dp",
+                            fontSize = 13.sp,
+                            color = TextSecondary
+                        )
+                        Slider(
+                            value = currentAppearance.blurStrength,
+                            onValueChange = { onAppearanceChanged(currentAppearance.copy(blurStrength = it)) },
+                            valueRange = 10f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Mini-Player Glow Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Mini-Player Album Aura Glow", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Radiates ambient artwork colors beneath the floating player", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            Switch(
+                                checked = currentAppearance.miniPlayerGlowEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(miniPlayerGlowEnabled = it)) },
+                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Mini-Player Swipe to Skip Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Swipe to Change Song", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Swipe left/right on mini-player to skip next/previous", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            Switch(
+                                checked = currentAppearance.swipeToSkipEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(swipeToSkipEnabled = it)) },
+                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                            )
                         }
                     }
                 }

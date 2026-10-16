@@ -23,8 +23,8 @@ class UpdateChecker(
         .build()
 ) {
     companion object {
-        const val CURRENT_VERSION_NAME = "10.0.0"
-        const val GITHUB_REPO = "theneotic/Vinylogue"
+        const val CURRENT_VERSION_NAME = "11.0.0"
+        const val GITHUB_REPO = "theneotic/vinylogue-app"
     }
 
     suspend fun checkForUpdates(): AppReleaseInfo? = withContext(Dispatchers.IO) {
