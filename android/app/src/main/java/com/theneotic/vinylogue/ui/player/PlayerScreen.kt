@@ -1,10 +1,12 @@
 package com.theneotic.vinylogue.ui.player
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,25 +19,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import android.content.Context
-import android.media.AudioManager
-import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.rememberAsyncImagePainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberAsyncImagePainter
 import com.theneotic.vinylogue.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinylogue.core.database.entity.SongEntity
 import com.theneotic.vinylogue.data.remote.canvas.CanvasArtworkRepository
@@ -44,7 +42,6 @@ import com.theneotic.vinylogue.service.VinyloguePlaybackService
 import com.theneotic.vinylogue.ui.aod.AodPlayerScreen
 import com.theneotic.vinylogue.ui.component.LoopingCanvasVideo
 import com.theneotic.vinylogue.ui.component.VinylTurntable
-import com.theneotic.vinylogue.ui.component.WavySliderExpressive
 import com.theneotic.vinylogue.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -74,6 +71,8 @@ fun PlayerScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
+    val appearance = LocalAppearance.current
+    val artworkRadius = appearance.artworkShape.radius
 
     var showLyrics by remember { mutableStateOf(false) }
     var showDspRack by remember { mutableStateOf(false) }
@@ -81,7 +80,9 @@ fun PlayerScreen(
     var showAod by remember { mutableStateOf(false) }
     var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
-    var showVolumeBar by remember { mutableStateOf(false) }
+    var showTurntableMode by remember { mutableStateOf(false) }
+    var isMoreMenuOpen by remember { mutableStateOf(false) }
+
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var speedLabel by remember { mutableStateOf("45 RPM") }
     var isShuffleActive by remember {
@@ -127,18 +128,18 @@ fun PlayerScreen(
         val totalSec = currentPositionMs / 1000
         val min = totalSec / 60
         val sec = totalSec % 60
-        String.format("%02d:%02d", min, sec)
+        String.format("%d:%02d", min, sec)
     }
 
     val formattedDuration = remember(durationMs) {
         val totalSec = durationMs / 1000
         val min = totalSec / 60
         val sec = totalSec % 60
-        String.format("%02d:%02d", min, sec)
+        String.format("%d:%02d", min, sec)
     }
 
     val playPauseScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.08f else 1.0f,
+        targetValue = if (isPlaying) 1.05f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -149,9 +150,9 @@ fun PlayerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(Color.Black)
     ) {
-        // Dynamic Ambient Artwork Blur Layer
+        // 1. Dynamic Ambient Artwork Blur Backdrop
         if (!song.coverUrl.isNullOrBlank()) {
             Image(
                 painter = rememberAsyncImagePainter(song.coverUrl),
@@ -159,12 +160,12 @@ fun PlayerScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(70.dp)
-                    .alpha(0.24f)
+                    .blur(65.dp)
+                    .alpha(0.35f)
             )
         }
 
-        // Spotify Canvas Looping 8-Second Video Canvas
+        // Spotify Canvas Looping Video
         if (!canvasVideoUrl.isNullOrBlank()) {
             LoopingCanvasVideo(
                 videoUrl = canvasVideoUrl!!,
@@ -174,20 +175,20 @@ fun PlayerScreen(
             )
         }
 
-        // Atmospheric radial aura
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        VinylGold.copy(alpha = 0.16f),
-                        DarkSurface.copy(alpha = 0.5f),
-                        PureBlack
-                    ),
-                    center = center,
-                    radius = size.width * 0.9f
+        // Dark Studio Vignette Gradient Overlay
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.45f),
+                            Color.Black.copy(alpha = 0.65f),
+                            Color.Black.copy(alpha = 0.95f)
+                        )
+                    )
                 )
-            )
-        }
+        )
 
         Column(
             modifier = Modifier
@@ -198,11 +199,11 @@ fun PlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Top Bar with Collapse, Turntable Heading, AOD Button, Queue Button, and Favorite
+            // Top Bar: Collapse Chevron, "Now Playing", Subtitle, Turntable Toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -210,203 +211,271 @@ fun PlayerScreen(
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "Collapse",
-                        tint = TextPrimary,
+                        tint = Color.White,
                         modifier = Modifier.size(32.dp)
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "VINYL AUDIO ENGINE",
-                        fontSize = 11.sp,
+                        text = "Now Playing",
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = VinylGold
+                        color = Color.White
                     )
                     Text(
-                        text = song.albumTitle ?: "Audiophile Master",
-                        fontSize = 13.sp,
+                        text = song.albumTitle ?: "Studio Master",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = TextSecondary,
+                        color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // AOD Button
-                    IconButton(
-                        onClick = { showAod = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bedtime,
-                            contentDescription = "Always On Display",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Sleep Timer Button
-                    val remainingSleepMs = remember(showSleepTimerModal) {
-                        VinyloguePlaybackService.instance?.getSleepTimerRemainingMs() ?: 0L
-                    }
-                    IconButton(
-                        onClick = { showSleepTimerModal = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Timer,
-                            contentDescription = "Sleep Timer",
-                            tint = if (remainingSleepMs > 0L) VinylGold else TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Queue Button
-                    IconButton(
-                        onClick = { showQueueSheet = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
-                            contentDescription = "Queue",
-                            tint = if (showQueueSheet) VinylGold else TextSecondary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    // Favorite Button
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleFavorite()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (song.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = if (song.isLiked) CrimsonVelvet else TextPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                IconButton(
+                    onClick = { showTurntableMode = !showTurntableMode },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showTurntableMode) Icons.Rounded.Album else Icons.Rounded.GraphicEq,
+                        contentDescription = "Toggle Turntable",
+                        tint = if (showTurntableMode) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
 
-            // 2. Center: Spinning Vinyl Record Turntable or Synced Lyrics
+            // Upper Center: Album Artwork Card / Vinyl Turntable / Lyrics
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                if (showLyrics) {
-                    LyricsSheet(
-                        lyrics = lyrics,
-                        currentPositionMs = currentPositionMs,
-                        onSeekTo = onSeekTo,
-                        songTitle = song?.title ?: "Vinylogue Audio",
-                        artistName = song?.artistName ?: "Unknown Artist",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(20.dp))
-                    )
-                } else {
-                    VinylTurntable(
-                        coverUrl = song.coverUrl,
-                        isPlaying = isPlaying,
-                        size = 280.dp
-                    )
+                when {
+                    showLyrics -> {
+                        LyricsSheet(
+                            lyrics = lyrics,
+                            currentPositionMs = currentPositionMs,
+                            onSeekTo = onSeekTo,
+                            songTitle = song.title,
+                            artistName = song.artistName,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(artworkRadius))
+                        )
+                    }
+                    showTurntableMode -> {
+                        VinylTurntable(
+                            coverUrl = song.coverUrl,
+                            isPlaying = isPlaying,
+                            size = 280.dp
+                        )
+                    }
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .size(285.dp)
+                                .clip(RoundedCornerShape(artworkRadius))
+                                .background(DarkSurfaceCard)
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!song.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(song.coverUrl),
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(80.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // 3. Track Info (Title & Artist)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalAlignment = Alignment.Start
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Metadata Row: Title & Artist on left, 3-dots Menu & Like on right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = song.title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = song.artistName,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 4. Expressive Wavy Seekbar
-            Column(modifier = Modifier.fillMaxWidth()) {
-                WavySliderExpressive(
-                    value = progressFraction,
-                    onValueChange = { frac ->
-                        val targetMs = (frac * durationMs).toLong()
-                        onSeekTo(targetMs)
-                    },
-                    isPlaying = isPlaying,
-                    activeColor = VinylGold,
-                    inactiveColor = BorderSubtle
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = formattedCurrentTime, fontSize = 12.sp, color = TextSecondary)
-                    Text(text = formattedDuration, fontSize = 12.sp, color = TextSecondary)
-                }
-            }
-
-            // In-Player Volume Bar Slider
-            AnimatedVisibility(visible = showVolumeBar) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.VolumeDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Slider(
-                        value = currentVolume.toFloat(),
-                        onValueChange = {
-                            currentVolume = it.toInt()
-                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, currentVolume, 0)
-                        },
-                        valueRange = 0f..maxVolume.toFloat(),
-                        colors = SliderDefaults.colors(thumbColor = VinylGold, activeTrackColor = VinylGold),
-                        modifier = Modifier.weight(1f)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = song.artistName,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 3-dots options menu
+                    Box {
+                        IconButton(
+                            onClick = { isMoreMenuOpen = true },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.MoreVert,
+                                contentDescription = "More",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = isMoreMenuOpen,
+                            onDismissRequest = { isMoreMenuOpen = false },
+                            modifier = Modifier.background(DarkSurfaceElevated)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("AOD Ambient Display", color = TextPrimary) },
+                                leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    showAod = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Equalizer & DSP Rack", color = TextPrimary) },
+                                leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    showDspRack = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Playback Speed / RPM", color = TextPrimary) },
+                                leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    showSpeedMenu = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Download Offline", color = TextPrimary) },
+                                leadingIcon = { Icon(Icons.Rounded.Download, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    onDownloadOffline()
+                                }
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.width(8.dp))
-                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+
+                    // Like Heart Button
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleFavorite()
+                        },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                    ) {
+                        Icon(
+                            imageVector = if (song.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            tint = if (song.isLiked) CrimsonVelvet else Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 5. Playback Controls Row
+            // Seek Bar & Time Indicators with Central Format Pill
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Slider(
+                    value = progressFraction,
+                    onValueChange = { frac ->
+                        val targetMs = (frac * durationMs).toLong()
+                        onSeekTo(targetMs)
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = formattedCurrentTime, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+
+                    // Center Audio Format Badge Pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.15f))
+                            .clickable { showDspRack = true }
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "OPUS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Text(text = formattedDuration, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Main Playback Transport (Shuffle, Prev, Big Play/Pause, Next, Repeat)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Shuffle
                 IconButton(onClick = {
                     val newState = !isShuffleActive
                     isShuffleActive = newState
@@ -416,8 +485,8 @@ fun PlayerScreen(
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (isShuffleActive) VinylGold else TextSecondary,
-                        modifier = Modifier.size(22.dp)
+                        tint = if (isShuffleActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
@@ -427,18 +496,23 @@ fun PlayerScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSkipPrevious()
                     },
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(54.dp)
                 ) {
-                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = TextPrimary, modifier = Modifier.size(34.dp))
+                    Icon(
+                        Icons.Rounded.FastRewind,
+                        contentDescription = "Previous",
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp)
+                    )
                 }
 
-                // Play / Pause Button with tactile spring
+                // Play / Pause Button
                 Box(
                     modifier = Modifier
                         .size(68.dp)
                         .scale(playPauseScale)
                         .clip(CircleShape)
-                        .background(VinylGold)
+                        .background(Color.White)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onPlayPause()
@@ -459,12 +533,17 @@ fun PlayerScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSkipNext()
                     },
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(54.dp)
                 ) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = TextPrimary, modifier = Modifier.size(34.dp))
+                    Icon(
+                        Icons.Rounded.FastForward,
+                        contentDescription = "Next",
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp)
+                    )
                 }
 
-                // Repeat Mode (0: Off, 1: Repeat All, 2: Repeat One)
+                // Repeat Mode
                 IconButton(onClick = {
                     repeatMode = (repeatMode + 1) % 3
                     VinyloguePlaybackService.instance?.setRepeatMode(repeatMode)
@@ -473,128 +552,145 @@ fun PlayerScreen(
                     Icon(
                         imageVector = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (repeatMode > 0) VinylGold else TextSecondary,
-                        modifier = Modifier.size(22.dp)
+                        tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 6. Utility Action Dock (Volume, Lyrics, DSP Rack, Speed/Pitch RPM, Download)
+            // Volume Slider Row
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.VolumeMute,
+                        contentDescription = "Mute",
+                        tint = Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Slider(
+                        value = currentVolume.toFloat(),
+                        onValueChange = {
+                            currentVolume = it.toInt()
+                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, currentVolume, 0)
+                        },
+                        valueRange = 0f..maxVolume.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        Icons.Rounded.VolumeUp,
+                        contentDescription = "Volume Up",
+                        tint = Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Format Spec Subtitle
+                Text(
+                    text = "OPUS • 160 kbps • Audiophile 32-bit Float",
+                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Bottom Utility Dock: Queue, Lyrics, Sleep Timer, Audio Output Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Volume Bar Toggle
-                IconButton(onClick = { showVolumeBar = !showVolumeBar }) {
+                // Queue Button
+                IconButton(
+                    onClick = { showQueueSheet = true },
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (showQueueSheet) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f))
+                ) {
                     Icon(
-                        imageVector = if (showVolumeBar) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeDown,
-                        contentDescription = "Volume Bar",
-                        tint = if (showVolumeBar) VinylGold else TextSecondary,
-                        modifier = Modifier.size(24.dp)
+                        Icons.Rounded.QueueMusic,
+                        contentDescription = "Queue",
+                        tint = if (showQueueSheet) MaterialTheme.colorScheme.primary else Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
-                // Lyrics Toggle
-                IconButton(onClick = { showLyrics = !showLyrics }) {
+                // Lyrics Button
+                IconButton(
+                    onClick = { showLyrics = !showLyrics },
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (showLyrics) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f))
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.Article,
+                        Icons.Rounded.ChatBubbleOutline,
                         contentDescription = "Lyrics",
-                        tint = if (showLyrics) VinylGold else TextSecondary,
-                        modifier = Modifier.size(24.dp)
+                        tint = if (showLyrics) MaterialTheme.colorScheme.primary else Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
-                // Hardware Equalizer / Studio DSP Rack Dialog
-                IconButton(onClick = { showDspRack = true }) {
+                // Sleep Timer Button
+                val remainingSleepMs = remember(showSleepTimerModal) {
+                    VinyloguePlaybackService.instance?.getSleepTimerRemainingMs() ?: 0L
+                }
+                IconButton(
+                    onClick = { showSleepTimerModal = true },
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (remainingSleepMs > 0L) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f))
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = "DSP Equalizer",
-                        tint = if (showDspRack) VinylGold else TextSecondary,
-                        modifier = Modifier.size(24.dp)
+                        Icons.Rounded.Bedtime,
+                        contentDescription = "Sleep Timer",
+                        tint = if (remainingSleepMs > 0L) MaterialTheme.colorScheme.primary else Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
-                // Speed / RPM Pitch Selector
+                // Output Selector Pill: [ Speaker ]
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DarkSurfaceCard)
-                        .clickable { showSpeedMenu = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .clickable { showDspRack = true }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
-                    Text(
-                        text = speedLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (playbackSpeed != 1.0f) VinylGold else TextSecondary
-                    )
-
-                    DropdownMenu(
-                        expanded = showSpeedMenu,
-                        onDismissRequest = { showSpeedMenu = false },
-                        modifier = Modifier.background(DarkSurfaceElevated)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("33⅓ RPM (0.75x Vinyl)", color = TextPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                playbackSpeed = 0.75f
-                                speedLabel = "33⅓ RPM"
-                                VinyloguePlaybackService.instance?.setPlaybackSpeedAndPitch(0.75f, 0.75f)
-                                showSpeedMenu = false
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Speaker,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
                         )
-                        DropdownMenuItem(
-                            text = { Text("45 RPM (1.0x Normal)", color = VinylGold, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                            onClick = {
-                                playbackSpeed = 1.0f
-                                speedLabel = "45 RPM"
-                                VinyloguePlaybackService.instance?.setPlaybackSpeedAndPitch(1.0f, 1.0f)
-                                showSpeedMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("78 RPM (1.75x Vintage)", color = TextPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                playbackSpeed = 1.75f
-                                speedLabel = "78 RPM"
-                                VinyloguePlaybackService.instance?.setPlaybackSpeedAndPitch(1.75f, 1.75f)
-                                showSpeedMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Nightcore (1.25x)", color = TextPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                playbackSpeed = 1.25f
-                                speedLabel = "1.25x"
-                                VinyloguePlaybackService.instance?.setPlaybackSpeedAndPitch(1.25f, 1.15f)
-                                showSpeedMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Slowed + Reverb (0.85x)", color = TextPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                playbackSpeed = 0.85f
-                                speedLabel = "0.85x"
-                                VinyloguePlaybackService.instance?.setPlaybackSpeedAndPitch(0.85f, 0.90f)
-                                showSpeedMenu = false
-                            }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Speaker",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
                         )
                     }
-                }
-
-                // Download Offline
-                IconButton(onClick = onDownloadOffline) {
-                    Icon(
-                        imageVector = Icons.Rounded.DownloadForOffline,
-                        contentDescription = "Download Offline",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
             }
         }
@@ -605,8 +701,8 @@ fun PlayerScreen(
             DspRackDialog(
                 equalizerManager = service?.getEqualizerManager(),
                 audioOutputResolver = service?.audioOutputResolver ?: AudioOutputResolver(context),
-                codec = "FLAC / Opus Hi-Res",
-                bitrate = 320,
+                codec = "Opus 160 kbps Hi-Res",
+                bitrate = 160,
                 onDismiss = { showDspRack = false }
             )
         }
@@ -634,7 +730,7 @@ fun PlayerScreen(
                 onDismissRequest = { showSleepTimerModal = false },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = VinylGold)
+                        Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Sleep Timer", fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
@@ -646,7 +742,7 @@ fun PlayerScreen(
                             Text(
                                 text = "Active timer: ~$minsLeft min remaining (with 30s gradual fade-out)",
                                 fontSize = 12.sp,
-                                color = VinylGold,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
                             )
                         } else {
@@ -688,7 +784,7 @@ fun PlayerScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showSleepTimerModal = false }) {
-                        Text("Close", color = VinylGold)
+                        Text("Close", color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 containerColor = DarkSurfaceElevated,
