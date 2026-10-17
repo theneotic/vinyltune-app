@@ -64,6 +64,7 @@ fun PlayerScreen(
     onToggleFavorite: () -> Unit,
     onDownloadOffline: () -> Unit,
     onDismiss: () -> Unit,
+    onLyricsUpdated: (List<LyricsLine>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (song == null) return
@@ -116,6 +117,25 @@ fun PlayerScreen(
             artist = song.artistName,
             isPlaying = isPlaying,
             onDismissAod = { showAod = false }
+        )
+        return
+    }
+
+    if (showLyrics) {
+        LyricsSheet(
+            lyrics = lyrics,
+            currentPositionMs = currentPositionMs,
+            durationMs = durationMs,
+            isPlaying = isPlaying,
+            onSeekTo = onSeekTo,
+            onPlayPause = onPlayPause,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
+            songTitle = song.title,
+            artistName = song.artistName,
+            coverUrl = song.coverUrl,
+            onDismiss = { showLyrics = false },
+            onLyricsUpdated = onLyricsUpdated
         )
         return
     }
@@ -253,50 +273,35 @@ fun PlayerScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    showLyrics -> {
-                        LyricsSheet(
-                            lyrics = lyrics,
-                            currentPositionMs = currentPositionMs,
-                            onSeekTo = onSeekTo,
-                            songTitle = song.title,
-                            artistName = song.artistName,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(artworkRadius))
-                        )
-                    }
-                    showTurntableMode -> {
-                        VinylTurntable(
-                            coverUrl = song.coverUrl,
-                            isPlaying = isPlaying,
-                            size = 280.dp
-                        )
-                    }
-                    else -> {
-                        Box(
-                            modifier = Modifier
-                                .size(285.dp)
-                                .clip(RoundedCornerShape(artworkRadius))
-                                .background(DarkSurfaceCard)
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!song.coverUrl.isNullOrBlank()) {
-                                Image(
-                                    painter = rememberAsyncImagePainter(song.coverUrl),
-                                    contentDescription = song.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.MusicNote,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(80.dp)
-                                )
-                            }
+                if (showTurntableMode) {
+                    VinylTurntable(
+                        coverUrl = song.coverUrl,
+                        isPlaying = isPlaying,
+                        size = 280.dp
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(285.dp)
+                            .clip(RoundedCornerShape(artworkRadius))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!song.coverUrl.isNullOrBlank()) {
+                            Image(
+                                painter = rememberAsyncImagePainter(song.coverUrl),
+                                contentDescription = song.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(80.dp)
+                            )
                         }
                     }
                 }
@@ -351,10 +356,10 @@ fun PlayerScreen(
                         DropdownMenu(
                             expanded = isMoreMenuOpen,
                             onDismissRequest = { isMoreMenuOpen = false },
-                            modifier = Modifier.background(DarkSurfaceElevated)
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                         ) {
                             DropdownMenuItem(
-                                text = { Text("AOD Ambient Display", color = TextPrimary) },
+                                text = { Text("AOD Ambient Display", color = MaterialTheme.colorScheme.onSurface) },
                                 leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     isMoreMenuOpen = false
@@ -362,7 +367,7 @@ fun PlayerScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Equalizer & DSP Rack", color = TextPrimary) },
+                                text = { Text("Equalizer & DSP Rack", color = MaterialTheme.colorScheme.onSurface) },
                                 leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     isMoreMenuOpen = false
@@ -370,7 +375,7 @@ fun PlayerScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Playback Speed / RPM", color = TextPrimary) },
+                                text = { Text("Playback Speed / RPM", color = MaterialTheme.colorScheme.onSurface) },
                                 leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     isMoreMenuOpen = false
@@ -378,7 +383,7 @@ fun PlayerScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Download Offline", color = TextPrimary) },
+                                text = { Text("Download Offline", color = MaterialTheme.colorScheme.onSurface) },
                                 leadingIcon = { Icon(Icons.Rounded.Download, null, tint = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     isMoreMenuOpen = false
@@ -732,7 +737,7 @@ fun PlayerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sleep Timer", fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text("Sleep Timer", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 text = {
@@ -749,7 +754,7 @@ fun PlayerScreen(
                             Text(
                                 text = "Gradually fades out playback volume and pauses when timer ends.",
                                 fontSize = 12.sp,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -762,9 +767,9 @@ fun PlayerScreen(
                                     showSleepTimerModal = false
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
-                                Text("$mins Minutes", color = TextPrimary)
+                                Text("$mins Minutes", color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
 
@@ -787,7 +792,7 @@ fun PlayerScreen(
                         Text("Close", color = MaterialTheme.colorScheme.primary)
                     }
                 },
-                containerColor = DarkSurfaceElevated,
+                containerColor = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(20.dp)
             )
         }

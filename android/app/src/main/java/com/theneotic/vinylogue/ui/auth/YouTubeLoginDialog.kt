@@ -71,8 +71,8 @@ fun YouTubeLoginDialog(
                 onDismiss()
             }
         },
-        containerColor = DarkSurfaceElevated,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = BorderSubtle) }
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) }
     ) {
         Column(
             modifier = Modifier
@@ -89,7 +89,7 @@ fun YouTubeLoginDialog(
                 Icon(
                     imageVector = Icons.Rounded.AccountCircle,
                     contentDescription = null,
-                    tint = VinylGold,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -98,18 +98,18 @@ fun YouTubeLoginDialog(
                         text = "ACCOUNT & CLOUD SYNC",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "YouTube Music & Google Account Library",
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 if (isWebViewOpen) {
                     IconButton(onClick = { isWebViewOpen = false }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close WebView", tint = TextPrimary)
+                        Icon(Icons.Rounded.Close, contentDescription = "Close WebView", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -121,7 +121,7 @@ fun YouTubeLoginDialog(
                 Text(
                     text = "Sign in to your Google Account. Session cookies and playlist tokens will be captured automatically.",
                     fontSize = 12.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
@@ -130,7 +130,7 @@ fun YouTubeLoginDialog(
                         .fillMaxWidth()
                         .height(480.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                 ) {
                     GoogleLoginWebView(
                         onAuthSuccess = { cookies, visitorData, dataSyncId ->
@@ -158,10 +158,10 @@ fun YouTubeLoginDialog(
                 // Active Account Profile Card
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                 ) {
                     Row(
                         modifier = Modifier
@@ -173,7 +173,7 @@ fun YouTubeLoginDialog(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(DarkSurfaceHighlight),
+                                .background(MaterialTheme.colorScheme.surface),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!activeAccount.avatarUrl.isNullOrBlank()) {
@@ -184,44 +184,54 @@ fun YouTubeLoginDialog(
                                             .crossfade(true)
                                             .build()
                                     ),
-                                    contentDescription = "Avatar",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
                                 )
                             } else {
-                                Text(
-                                    text = activeAccount.name.take(1).uppercase(),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = VinylGold
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(32.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = activeAccount.name,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (!activeAccount.channelHandle.isNullOrBlank()) {
+                            Text(
+                                text = activeAccount.email.ifBlank { "Connected to YouTube Music" },
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(EmeraldForest)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = activeAccount.channelHandle,
-                                    fontSize = 13.sp,
-                                    color = TextSecondary
+                                    text = "Library Sync Active",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = EmeraldForest
                                 )
                             }
-                            Text(
-                                text = "Status: Connected & Active",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = EmeraldForest
-                            )
                         }
                     }
                 }
@@ -232,7 +242,7 @@ fun YouTubeLoginDialog(
                 Button(
                     onClick = {
                         isSyncing = true
-                        syncResultText = null
+                        syncResultText = "Syncing with cloud library..."
                         coroutineScope.launch {
                             val res = syncManager.syncLibrary(
                                 cookies = activeAccount.cookie ?: "",
@@ -249,7 +259,7 @@ fun YouTubeLoginDialog(
                         }
                     },
                     enabled = !isSyncing,
-                    colors = ButtonDefaults.buttonColors(containerColor = VinylGold, contentColor = PureBlack),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
@@ -274,19 +284,19 @@ fun YouTubeLoginDialog(
                 OutlinedButton(
                     onClick = { isWebViewOpen = true },
                     shape = RoundedCornerShape(12.dp),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(BorderSubtle)),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))),
                     modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {
-                    Icon(Icons.Rounded.SwitchAccount, contentDescription = null, modifier = Modifier.size(18.dp), tint = TextSecondary)
+                    Icon(Icons.Rounded.SwitchAccount, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Switch / Re-authenticate Account", color = TextSecondary)
+                    Text("Switch / Re-authenticate Account", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 // Not Logged In State
                 Text(
                     text = "Sign in to synchronize your YouTube Music playlists, liked songs, and listening history directly with Vinylogue's offline engine.",
                     fontSize = 13.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 18.sp
                 )
 
@@ -295,7 +305,7 @@ fun YouTubeLoginDialog(
                 // Primary Action: In-App Google Sign-In WebView
                 Button(
                     onClick = { isWebViewOpen = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = VinylGold, contentColor = PureBlack),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
@@ -313,7 +323,7 @@ fun YouTubeLoginDialog(
                     Text(
                         text = if (showManualTokenInput) "Hide advanced token login" else "Advanced: Login with token or cookie",
                         fontSize = 12.sp,
-                        color = TextTertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -327,10 +337,10 @@ fun YouTubeLoginDialog(
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VinylGold,
-                                unfocusedBorderColor = BorderSubtle,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
 
@@ -353,7 +363,7 @@ fun YouTubeLoginDialog(
                                 }
                             },
                             enabled = manualTokenText.isNotBlank() && !isSyncing,
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight, contentColor = TextPrimary),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(10.dp)
                         ) {

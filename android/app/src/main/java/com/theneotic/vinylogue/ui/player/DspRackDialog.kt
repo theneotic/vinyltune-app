@@ -19,11 +19,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.theneotic.vinylogue.core.audio.equalizer.HardwareEqualizerManager
 import com.theneotic.vinylogue.core.audio.offload.AudioOutputResolver
-import com.theneotic.vinylogue.ui.theme.DarkSurfaceCard
-import com.theneotic.vinylogue.ui.theme.PureBlack
-import com.theneotic.vinylogue.ui.theme.TextMuted
-import com.theneotic.vinylogue.ui.theme.TextPrimary
-import com.theneotic.vinylogue.ui.theme.VinylGold
 
 @Composable
 fun DspRackDialog(
@@ -47,7 +42,7 @@ fun DspRackDialog(
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
                 .clip(RoundedCornerShape(24.dp)),
-            color = PureBlack
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -65,18 +60,18 @@ fun DspRackDialog(
                             text = "STUDIO DSP & HARDWARE EQ",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = VinylGold,
+                            color = MaterialTheme.colorScheme.primary,
                             letterSpacing = 1.sp
                         )
                         Text(
                             text = "Audiophile Digital Signal Processor",
                             fontSize = 12.sp,
-                            color = TextMuted
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
                     TextButton(onClick = onDismiss) {
-                        Text("Done", color = VinylGold, fontWeight = FontWeight.Bold)
+                        Text("Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -92,7 +87,7 @@ fun DspRackDialog(
                             text = "Acoustic Curves",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,7 +96,7 @@ fun DspRackDialog(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (isSelected) VinylGold else DarkSurfaceCard)
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable {
                                             selectedPreset = preset
                                             equalizerManager?.applyPreset(preset)
@@ -112,7 +107,7 @@ fun DspRackDialog(
                                         text = preset,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (isSelected) PureBlack else TextPrimary
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -122,7 +117,7 @@ fun DspRackDialog(
                     // 2. Hardware Bass Boost Slider
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -130,8 +125,8 @@ fun DspRackDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Hardware Bass Boost", fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
-                                    Text("${(bassBoostVal / 10).toInt()}%", fontSize = 12.sp, color = VinylGold)
+                                    Text("Hardware Bass Boost", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                                    Text("${(bassBoostVal / 10).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Slider(
                                     value = bassBoostVal,
@@ -141,9 +136,8 @@ fun DspRackDialog(
                                     },
                                     valueRange = 0f..1000f,
                                     colors = SliderDefaults.colors(
-                                        thumbColor = VinylGold,
-                                        activeTrackColor = VinylGold,
-                                        inactiveTrackColor = Color.DarkGray
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
                                     )
                                 )
                             }
@@ -153,7 +147,7 @@ fun DspRackDialog(
                     // 3. 3D Spatial Virtualizer
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -161,8 +155,8 @@ fun DspRackDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("3D Soundstage Virtualizer", fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
-                                    Text("${(virtualizerVal / 10).toInt()}%", fontSize = 12.sp, color = VinylGold)
+                                    Text("3D Soundstage Virtualizer", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                                    Text("${(virtualizerVal / 10).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Slider(
                                     value = virtualizerVal,
@@ -172,9 +166,8 @@ fun DspRackDialog(
                                     },
                                     valueRange = 0f..1000f,
                                     colors = SliderDefaults.colors(
-                                        thumbColor = VinylGold,
-                                        activeTrackColor = VinylGold,
-                                        inactiveTrackColor = Color.DarkGray
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
                                     )
                                 )
                             }
@@ -184,7 +177,7 @@ fun DspRackDialog(
                     // 4. EBU R128 Loudness Normalization
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -195,15 +188,15 @@ fun DspRackDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("EBU R128 Loudness Normalizer", fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
-                                    Text("Targets -14 LUFS broadcast gain compensation", fontSize = 11.sp, color = TextMuted)
+                                    Text("EBU R128 Loudness Normalizer", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                                    Text("Targets -14 LUFS broadcast gain compensation", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(
                                     checked = ebuR128Enabled,
                                     onCheckedChange = { ebuR128Enabled = it },
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = PureBlack,
-                                        checkedTrackColor = VinylGold
+                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
                                     )
                                 )
                             }
@@ -214,7 +207,7 @@ fun DspRackDialog(
                     item {
                         var monoEnabled by remember { mutableStateOf(false) }
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -225,44 +218,44 @@ fun DspRackDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Mono Audio Downmix", fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
-                                    Text("Combines stereo channels for single earbud or mono speakers", fontSize = 11.sp, color = TextMuted)
+                                    Text("Mono Audio Downmix", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                                    Text("Combines stereo channels for single earbud or mono speakers", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(
                                     checked = monoEnabled,
                                     onCheckedChange = { monoEnabled = it },
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = PureBlack,
-                                        checkedTrackColor = VinylGold
+                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
                                     )
                                 )
                             }
                         }
                     }
 
-                    // 5. Technical Audio Specs Inspector (Feature 49)
+                    // 6. Technical Audio Specs Inspector
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("AUDIO SPECS INSPECTOR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = VinylGold, letterSpacing = 1.sp)
+                                Text("AUDIO SPECS INSPECTOR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Codec & Bitrate", fontSize = 12.sp, color = TextMuted)
-                                    Text("${codec ?: "Opus"} @ ${bitrate ?: 256} kbps", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("Codec & Bitrate", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${codec ?: "Opus"} @ ${bitrate ?: 256} kbps", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Audio Output", fontSize = 12.sp, color = TextMuted)
-                                    Text(outputSpecs.deviceName, fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("Audio Output", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(outputSpecs.deviceName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Bit-Perfect DAC", fontSize = 12.sp, color = TextMuted)
-                                    Text(if (outputSpecs.isUsbDac) "Active (Hi-Res Passthrough)" else "Direct PCM", fontSize = 12.sp, color = if (outputSpecs.isUsbDac) VinylGold else TextPrimary)
+                                    Text("Bit-Perfect DAC", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(if (outputSpecs.isUsbDac) "Active (Hi-Res Passthrough)" else "Direct PCM", fontSize = 12.sp, color = if (outputSpecs.isUsbDac) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Target Loudness", fontSize = 12.sp, color = TextMuted)
-                                    Text("-14.0 LUFS", fontSize = 12.sp, color = TextPrimary)
+                                    Text("Target Loudness", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("-14.0 LUFS", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }

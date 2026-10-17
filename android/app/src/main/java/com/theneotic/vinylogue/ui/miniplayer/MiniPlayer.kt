@@ -86,12 +86,12 @@ fun MiniPlayer(
                         val w = size.width
                         val h = size.height
                         val leftGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.45f), primaryColor.copy(alpha = 0.15f), Color.Transparent),
+                            colors = listOf(primaryColor.copy(alpha = 0.40f), primaryColor.copy(alpha = 0.12f), Color.Transparent),
                             center = Offset(w * 0.2f, h * 0.5f),
                             radius = w * 0.5f
                         )
                         val rightGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.35f), Color.Transparent),
+                            colors = listOf(primaryColor.copy(alpha = 0.30f), Color.Transparent),
                             center = Offset(w * 0.8f, h * 0.5f),
                             radius = w * 0.5f
                         )
@@ -151,11 +151,11 @@ fun MiniPlayer(
             Card(
                 shape = RoundedCornerShape(artworkRadius.coerceAtLeast(16.dp)),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f)
                 ),
                 border = CardDefaults.outlinedCardBorder().copy(
                     brush = androidx.compose.ui.graphics.SolidColor(
-                        if (isGlowEnabled) primaryColor.copy(alpha = 0.35f) else BorderSubtle.copy(alpha = 0.6f)
+                        if (isGlowEnabled) primaryColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                     )
                 ),
                 modifier = Modifier
@@ -177,7 +177,7 @@ fun MiniPlayer(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(RoundedCornerShape(artworkRadius.coerceAtMost(10.dp)))
-                                .background(DarkSurfaceCard),
+                                .background(MaterialTheme.colorScheme.surface),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!currentSong.coverUrl.isNullOrBlank()) {
@@ -221,7 +221,7 @@ fun MiniPlayer(
                                 text = currentSong.artistName,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -238,7 +238,7 @@ fun MiniPlayer(
                             Icon(
                                 imageVector = if (currentSong.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 contentDescription = "Favorite",
-                                tint = if (currentSong.isLiked) CrimsonVelvet else TextSecondary,
+                                tint = if (currentSong.isLiked) CrimsonVelvet else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -263,7 +263,7 @@ fun MiniPlayer(
                                 Icon(
                                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = "Play/Pause",
-                                    tint = PureBlack,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -286,14 +286,14 @@ fun MiniPlayer(
                         }
                     }
 
-                    // Micro Progress Bar running across the bottom
+                    // Progress Bar at Bottom of MiniPlayer
                     LinearProgressIndicator(
-                        progress = { progressFraction.coerceIn(0f, 1f) },
+                        progress = { progressFraction },
+                        color = primaryColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(2.5.dp),
-                        color = primaryColor,
-                        trackColor = BorderSubtle.copy(alpha = 0.3f),
+                            .height(2.5.dp)
                     )
                 }
             }

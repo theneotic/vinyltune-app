@@ -29,16 +29,15 @@ fun MusicTogetherDialog(
     val roomState by togetherHost.roomState.collectAsState()
     var inputCode by remember { mutableStateOf("") }
     var userName by remember { mutableStateOf("Vinyl Listener") }
-    var isHostingMode by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
         ) {
             Column(
                 modifier = Modifier.padding(22.dp),
@@ -51,18 +50,18 @@ fun MusicTogetherDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Group, contentDescription = null, tint = VinylGold, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Group, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "MUSIC TOGETHER",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.5.sp,
-                            color = VinylGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextSecondary)
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -72,29 +71,29 @@ fun MusicTogetherDialog(
                     // Active Room State
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureBlack),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("ACTIVE SESSION CODE", fontSize = 11.sp, color = TextSecondary, letterSpacing = 1.sp)
+                            Text("ACTIVE SESSION CODE", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.sp)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = roomState.roomCode,
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = VinylGold,
+                                color = MaterialTheme.colorScheme.primary,
                                 letterSpacing = 4.sp
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = if (roomState.isHost) "Hosting Session • ${roomState.participants.size} Connected" else "Connected to Host",
                                 fontSize = 12.sp,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -115,7 +114,7 @@ fun MusicTogetherDialog(
                     Text(
                         text = "Listen synchronously in real-time across devices with friends.",
                         fontSize = 12.sp,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
 
@@ -124,13 +123,13 @@ fun MusicTogetherDialog(
                     OutlinedTextField(
                         value = userName,
                         onValueChange = { userName = it },
-                        label = { Text("Your Display Name", fontSize = 11.sp, color = TextSecondary) },
+                        label = { Text("Your Display Name", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            focusedBorderColor = VinylGold,
-                            unfocusedBorderColor = BorderSubtle
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -142,12 +141,12 @@ fun MusicTogetherDialog(
                         onClick = {
                             togetherHost.createRoom(userName.ifBlank { "Host" })
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = VinylGold),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.AddCircleOutline, contentDescription = null, tint = PureBlack, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.AddCircleOutline, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Host New Room", color = PureBlack, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Host New Room", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -156,9 +155,9 @@ fun MusicTogetherDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderSubtle)
-                        Text("  OR JOIN  ", fontSize = 11.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderSubtle)
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        Text("  OR JOIN  ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -171,13 +170,13 @@ fun MusicTogetherDialog(
                         OutlinedTextField(
                             value = inputCode,
                             onValueChange = { if (it.length <= 4) inputCode = it },
-                            placeholder = { Text("4-digit code", color = TextSecondary, fontSize = 12.sp) },
+                            placeholder = { Text("4-digit code", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                focusedBorderColor = VinylGold,
-                                unfocusedBorderColor = BorderSubtle
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier.weight(1f)
                         )
@@ -189,9 +188,9 @@ fun MusicTogetherDialog(
                                 }
                             },
                             enabled = inputCode.length == 4,
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Join", fontWeight = FontWeight.Bold, color = if (inputCode.length == 4) VinylGold else TextSecondary)
+                            Text("Join", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                         }
                     }
                 }

@@ -35,11 +35,11 @@ fun TagEditorSheet(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -55,10 +55,10 @@ fun TagEditorSheet(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextSecondary)
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -67,13 +67,13 @@ fun TagEditorSheet(
                 OutlinedTextField(
                     value = editedTitle,
                     onValueChange = { editedTitle = it },
-                    label = { Text("Song Title", color = TextSecondary, fontSize = 12.sp) },
+                    label = { Text("Song Title", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = VinylGold,
-                        unfocusedBorderColor = BorderSubtle
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -83,13 +83,13 @@ fun TagEditorSheet(
                 OutlinedTextField(
                     value = editedArtist,
                     onValueChange = { editedArtist = it },
-                    label = { Text("Artist / Band", color = TextSecondary, fontSize = 12.sp) },
+                    label = { Text("Artist / Band", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = VinylGold,
-                        unfocusedBorderColor = BorderSubtle
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -99,13 +99,13 @@ fun TagEditorSheet(
                 OutlinedTextField(
                     value = editedAlbum,
                     onValueChange = { editedAlbum = it },
-                    label = { Text("Album Title", color = TextSecondary, fontSize = 12.sp) },
+                    label = { Text("Album Title", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = VinylGold,
-                        unfocusedBorderColor = BorderSubtle
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -115,13 +115,13 @@ fun TagEditorSheet(
                 OutlinedTextField(
                     value = editedCoverUrl,
                     onValueChange = { editedCoverUrl = it },
-                    label = { Text("Cover Artwork URL", color = TextSecondary, fontSize = 12.sp) },
+                    label = { Text("Cover Artwork URL", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = VinylGold,
-                        unfocusedBorderColor = BorderSubtle
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -135,7 +135,7 @@ fun TagEditorSheet(
                     OutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                     ) {
                         Text("Cancel", fontSize = 12.sp)
                     }
@@ -152,11 +152,11 @@ fun TagEditorSheet(
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = VinylGold)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Icon(Icons.Rounded.Done, contentDescription = null, tint = PureBlack, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Done, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save Tags", fontSize = 12.sp, color = PureBlack, fontWeight = FontWeight.Bold)
+                        Text("Save Tags", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             }

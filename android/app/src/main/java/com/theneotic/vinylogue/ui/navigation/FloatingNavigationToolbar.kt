@@ -10,10 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +47,23 @@ fun FloatingNavigationToolbar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val appearance = LocalAppearance.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    val isLight = appearance.themeMode == ThemeMode.LIGHT
+    val barBgColors = if (isLight) {
+        listOf(Color(0xF5FFFFFF), Color(0xEEF2F4F7))
+    } else if (appearance.themeMode == ThemeMode.OLED_BLACK) {
+        listOf(Color(0xF0101014), PureBlack)
+    } else {
+        listOf(Color(0xEE1A1A22), Color(0xF50D0D10))
+    }
+
+    val barBorderColor = if (isLight) {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    } else {
+        BorderSubtle.copy(alpha = 0.8f)
+    }
 
     Box(
         modifier = modifier
@@ -58,17 +75,10 @@ fun FloatingNavigationToolbar(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xEE1A1A22),
-                            Color(0xF50D0D10)
-                        )
-                    )
-                )
+                .background(Brush.verticalGradient(colors = barBgColors))
                 .border(
                     width = 1.dp,
-                    color = BorderSubtle.copy(alpha = 0.8f),
+                    color = barBorderColor,
                     shape = CircleShape
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -88,12 +98,12 @@ fun FloatingNavigationToolbar(
                 )
 
                 val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) VinylGold else TextSecondary,
+                    targetValue = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     label = "tabColor"
                 )
 
                 val pillBackground by animateColorAsState(
-                    targetValue = if (isSelected) VinylGold.copy(alpha = 0.16f) else Color.Transparent,
+                    targetValue = if (isSelected) primaryColor.copy(alpha = 0.16f) else Color.Transparent,
                     label = "tabPillBg"
                 )
 

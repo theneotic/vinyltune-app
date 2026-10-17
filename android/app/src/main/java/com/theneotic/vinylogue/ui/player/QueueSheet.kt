@@ -22,11 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.theneotic.vinylogue.core.database.entity.SongEntity
-import com.theneotic.vinylogue.ui.theme.DarkSurfaceCard
-import com.theneotic.vinylogue.ui.theme.PureBlack
-import com.theneotic.vinylogue.ui.theme.TextMuted
-import com.theneotic.vinylogue.ui.theme.TextPrimary
-import com.theneotic.vinylogue.ui.theme.VinylGold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,8 +35,8 @@ fun QueueSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = PureBlack,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = VinylGold.copy(alpha = 0.5f)) }
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) }
     ) {
         Column(
             modifier = Modifier
@@ -60,18 +55,17 @@ fun QueueSheet(
                         text = "PLAYBACK QUEUE",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = VinylGold,
+                        color = MaterialTheme.colorScheme.primary,
                         letterSpacing = 1.sp
                     )
                     Text(
                         text = "${queue.size} tracks queued",
                         fontSize = 12.sp,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Auto-Mix Radio Toggle (Feature 12)
                     FilterChip(
                         selected = isAutoMixEnabled,
                         onClick = onToggleAutoMix,
@@ -80,13 +74,14 @@ fun QueueSheet(
                             Icon(Icons.Rounded.Radio, contentDescription = null, modifier = Modifier.size(14.dp))
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VinylGold,
-                            selectedLabelColor = PureBlack
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextPrimary)
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -103,7 +98,7 @@ fun QueueSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isCurrent) VinylGold.copy(alpha = 0.12f) else DarkSurfaceCard)
+                            .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onSelectTrack(song) }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +109,7 @@ fun QueueSheet(
                             text = if (isCurrent) "▶" else "${index + 1}",
                             fontSize = 12.sp,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCurrent) VinylGold else TextMuted,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.width(20.dp)
                         )
 
@@ -133,14 +128,14 @@ fun QueueSheet(
                                 text = song.title,
                                 fontSize = 13.sp,
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isCurrent) VinylGold else TextPrimary,
+                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = song.artistName,
                                 fontSize = 11.sp,
-                                color = TextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -150,7 +145,7 @@ fun QueueSheet(
                         Icon(
                             imageVector = Icons.Rounded.DragHandle,
                             contentDescription = "Reorder",
-                            tint = TextMuted,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
