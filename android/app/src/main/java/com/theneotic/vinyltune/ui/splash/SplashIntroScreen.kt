@@ -28,11 +28,25 @@ import com.theneotic.vinyltune.R
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.delay
 
+import com.theneotic.vinyltune.data.appicon.VinyltuneAppIcon
+
 @Composable
 fun SplashIntroScreen(
+    activeIcon: VinyltuneAppIcon? = null,
     onAnimationFinished: () -> Unit
 ) {
     var startAnim by remember { mutableStateOf(false) }
+
+    val iconRes = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: R.drawable.app_logo
+    val accentColor = remember(activeIcon) {
+        try {
+            if (!activeIcon?.accentHex.isNullOrBlank()) {
+                Color(android.graphics.Color.parseColor(activeIcon.accentHex))
+            } else VinylGold
+        } catch (_: Exception) {
+            VinylGold
+        }
+    }
 
     val scale by animateFloatAsState(
         targetValue = if (startAnim) 1f else 0.6f,
@@ -88,8 +102,8 @@ fun SplashIntroScreen(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        VinylGold.copy(alpha = 0.22f * pulseGlow),
-                        VinylGoldDim.copy(alpha = 0.08f * pulseGlow),
+                        accentColor.copy(alpha = 0.22f * pulseGlow),
+                        accentColor.copy(alpha = 0.08f * pulseGlow),
                         Color.Transparent
                     ),
                     center = center,
@@ -130,16 +144,16 @@ fun SplashIntroScreen(
                     .shadow(
                         elevation = 28.dp,
                         shape = RoundedCornerShape(32.dp),
-                        ambientColor = VinylGold,
-                        spotColor = VinylGold
+                        ambientColor = accentColor,
+                        spotColor = accentColor
                     )
                     .clip(RoundedCornerShape(32.dp))
                     .background(PureBlack),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.app_logo),
-                    contentDescription = "Vinyltune Logo",
+                    painter = painterResource(id = iconRes),
+                    contentDescription = activeIcon?.title ?: "Vinyltune Logo",
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -157,11 +171,11 @@ fun SplashIntroScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "AUDIOPHILE TURNTABLE EXPERIENCE",
+                text = activeIcon?.subtitle?.uppercase() ?: "AUDIOPHILE TURNTABLE EXPERIENCE",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 2.5.sp,
-                color = VinylGold
+                color = accentColor
             )
         }
     }
