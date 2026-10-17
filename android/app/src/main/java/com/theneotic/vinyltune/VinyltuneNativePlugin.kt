@@ -49,7 +49,7 @@ class VinyltuneNativePlugin : Plugin() {
         database = VinyltuneDatabase.getInstance(context)
         logcatRepo = LogcatRepository(context)
         backupEngine = BackupEngine(context)
-        scrobbleManager = OfflineScrobbleManager(database.songDao(), database.scrobbleDao())
+        scrobbleManager = OfflineScrobbleManager(database.songDao(), database.scrobbleDao(), context)
         googleAuthManager = GoogleAuthManager(context)
         spotifyAuthManager = SpotifyAuthManager(context)
         lyricsManager = SyncedLyricsManager(context)
@@ -431,6 +431,38 @@ class VinyltuneNativePlugin : Plugin() {
             }
             call.resolve(JSObject().apply { put("scrobbles", array) })
         }
+    }
+
+    @PluginMethod
+    fun flushPendingScrobbles(call: PluginCall) {
+        pluginScope.launch {
+            val count = scrobbleManager.flushPendingScrobbles()
+            call.resolve(JSObject().apply { put("flushedCount", count) })
+        }
+    }
+
+    @PluginMethod
+    fun getLastFmStatus(call: PluginCall) {
+        val lastFm = com.theneotic.vinyltune.data.remote.scrobbler.LastFmManager(context)
+        val ret = JSObject().apply {
+            put("connected", lastFm.isConnected())
+            put("username", lastFm.username)
+            put("scrobbleEnabled", lastFm.isScrobbleEnabled)
+            put("nowPlayingEnabled", lastFm.isNowPlayingEnabled)
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun getListenBrainzStatus(call: PluginCall) {
+        val lb = com.theneotic.vinyltune.data.remote.scrobbler.ListenBrainzManager(context)
+        val ret = JSObject().apply {
+            put("connected", lb.isConnected())
+            put("username", lb.username)
+            put("scrobbleEnabled", lb.isScrobbleEnabled)
+            put("nowPlayingEnabled", lb.isNowPlayingEnabled)
+        }
+        call.resolve(ret)
     }
 
     // ══════════════════════════════════════════════════════════════

@@ -1478,22 +1478,42 @@ private fun IntegrationsSubPage(
     discordRpcEnabled: Boolean,
     onDiscordRpcChanged: (Boolean) -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
     val spotifyAuth = remember { com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager(context) }
     var isSpotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
+
+    val lastFmManager = remember { com.theneotic.vinyltune.data.remote.scrobbler.LastFmManager(context) }
+    var isLastFmConnected by remember { mutableStateOf(lastFmManager.isConnected()) }
+    var lastFmUsername by remember { mutableStateOf(lastFmManager.username) }
+    var lastFmScrobbleEnabled by remember { mutableStateOf(lastFmManager.isScrobbleEnabled) }
+    var lastFmNowPlayingEnabled by remember { mutableStateOf(lastFmManager.isNowPlayingEnabled) }
+    var showLastFmDialog by remember { mutableStateOf(false) }
+
+    val listenBrainzManager = remember { com.theneotic.vinyltune.data.remote.scrobbler.ListenBrainzManager(context) }
+    var isListenBrainzConnected by remember { mutableStateOf(listenBrainzManager.isConnected()) }
+    var listenBrainzUsername by remember { mutableStateOf(listenBrainzManager.username) }
+    var listenBrainzScrobbleEnabled by remember { mutableStateOf(listenBrainzManager.isScrobbleEnabled) }
+    var listenBrainzNowPlayingEnabled by remember { mutableStateOf(listenBrainzManager.isNowPlayingEnabled) }
+    var showListenBrainzDialog by remember { mutableStateOf(false) }
+
+    var isFlushing by remember { mutableStateOf(false) }
+    var flushFeedback by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Connected Accounts Card
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Connected Services", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Connected Streaming & Social Services", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // Discord RPC
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1511,6 +1531,7 @@ private fun IntegrationsSubPage(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
+                    // Spotify
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1539,7 +1560,500 @@ private fun IntegrationsSubPage(
                 }
             }
         }
+
+        // Last.fm Scrobbler Card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isLastFmConnected) Color(0xFF4CAF50) else Color(0xFF888888))
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Last.fm Scrobbler", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+                            }
+                            Text(
+                                if (isLastFmConnected) "Connected as @$lastFmUsername" else "Scrobble tracks & sync listening history to Last.fm",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (isLastFmConnected) {
+                                    lastFmManager.disconnect()
+                                    isLastFmConnected = false
+                                    lastFmUsername = ""
+                                } else {
+                                    showLastFmDialog = true
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (isLastFmConnected) MaterialTheme.colorScheme.error else Color(0xFFD51007))
+                        ) {
+                            Text(if (isLastFmConnected) "Disconnect" else "Connect", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+
+                    if (isLastFmConnected) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Scrobble Played Tracks", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Submit tracks after 50% or 4 minutes of playback", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = lastFmScrobbleEnabled,
+                                onCheckedChange = {
+                                    lastFmScrobbleEnabled = it
+                                    lastFmManager.isScrobbleEnabled = it
+                                }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Now Playing Broadcast", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Show currently active song on your Last.fm profile", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = lastFmNowPlayingEnabled,
+                                onCheckedChange = {
+                                    lastFmNowPlayingEnabled = it
+                                    lastFmManager.isNowPlayingEnabled = it
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ListenBrainz Scrobbler Card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isListenBrainzConnected) Color(0xFF4CAF50) else Color(0xFF888888))
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("ListenBrainz Integration", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+                            }
+                            Text(
+                                if (isListenBrainzConnected) "Connected as @$listenBrainzUsername" else "Open scrobbling powered by MusicBrainz",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (isListenBrainzConnected) {
+                                    listenBrainzManager.disconnect()
+                                    isListenBrainzConnected = false
+                                    listenBrainzUsername = ""
+                                } else {
+                                    showListenBrainzDialog = true
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (isListenBrainzConnected) MaterialTheme.colorScheme.error else Color(0xFFEB743B))
+                        ) {
+                            Text(if (isListenBrainzConnected) "Disconnect" else "Connect", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+
+                    if (isListenBrainzConnected) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Scrobble Played Tracks", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Submit listens to your ListenBrainz library", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = listenBrainzScrobbleEnabled,
+                                onCheckedChange = {
+                                    listenBrainzScrobbleEnabled = it
+                                    listenBrainzManager.isScrobbleEnabled = it
+                                }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Now Playing Broadcast", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Broadcast real-time listens to ListenBrainz profile", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = listenBrainzNowPlayingEnabled,
+                                onCheckedChange = {
+                                    listenBrainzNowPlayingEnabled = it
+                                    listenBrainzManager.isNowPlayingEnabled = it
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Offline Scrobble Vault Flush Action Card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Offline Scrobble Vault", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Scrobbles queued during offline sessions are securely cached on device and dispatched when connectivity is restored.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        flushFeedback?.let {
+                            Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        } ?: Spacer(modifier = Modifier.weight(1f))
+
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    isFlushing = true
+                                    val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+                                    val scrobbler = com.theneotic.vinyltune.data.remote.scrobbler.OfflineScrobbleManager(db.songDao(), db.scrobbleDao(), context)
+                                    val flushed = scrobbler.flushPendingScrobbles()
+                                    isFlushing = false
+                                    flushFeedback = if (flushed > 0) "Dispatched $flushed scrobbles" else "Vault is in sync"
+                                }
+                            },
+                            enabled = !isFlushing
+                        ) {
+                            if (isFlushing) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("Flush Vault Now", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    if (showLastFmDialog) {
+        LastFmConnectDialog(
+            lastFmManager = lastFmManager,
+            onDismiss = { showLastFmDialog = false },
+            onConnected = { uname ->
+                isLastFmConnected = true
+                lastFmUsername = uname
+                showLastFmDialog = false
+            }
+        )
+    }
+
+    if (showListenBrainzDialog) {
+        ListenBrainzConnectDialog(
+            listenBrainzManager = listenBrainzManager,
+            onDismiss = { showListenBrainzDialog = false },
+            onConnected = { uname ->
+                isListenBrainzConnected = true
+                listenBrainzUsername = uname
+                showListenBrainzDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun LastFmConnectDialog(
+    lastFmManager: com.theneotic.vinyltune.data.remote.scrobbler.LastFmManager,
+    onDismiss: () -> Unit,
+    onConnected: (String) -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    var username by remember { mutableStateOf(lastFmManager.username) }
+    var password by remember { mutableStateOf("") }
+    var sessionKeyInput by remember { mutableStateOf("") }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var customApiKey by remember { mutableStateOf(lastFmManager.apiKey) }
+    var customSecret by remember { mutableStateOf(lastFmManager.secret) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isWaitingWebAuth by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Connect Last.fm", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Sign in with your Last.fm account or session key to scrobble and broadcast currently spinning vinyl.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username or Email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password (or Session Key below)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                        Text(if (showAdvanced) "Hide Advanced" else "Direct Session / API Keys", fontSize = 11.sp)
+                    }
+
+                    TextButton(onClick = {
+                        coroutineScope.launch {
+                            isLoading = true
+                            errorMessage = null
+                            val res = lastFmManager.startWebAuth(customApiKey, customSecret)
+                            isLoading = false
+                            if (res.isSuccess) {
+                                isWaitingWebAuth = true
+                            } else {
+                                errorMessage = res.exceptionOrNull()?.message ?: "Web auth error"
+                            }
+                        }
+                    }) {
+                        Text("Web Browser Auth", fontSize = 11.sp)
+                    }
+                }
+
+                if (showAdvanced) {
+                    OutlinedTextField(
+                        value = sessionKeyInput,
+                        onValueChange = { sessionKeyInput = it },
+                        label = { Text("Session Key (Direct)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = customApiKey,
+                        onValueChange = { customApiKey = it },
+                        label = { Text("Custom API Key (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = customSecret,
+                        onValueChange = { customSecret = it },
+                        label = { Text("Custom Secret (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (isWaitingWebAuth) {
+                    Text(
+                        "Browser opened! Please click 'Yes, allow access' in Last.fm, then click Complete below.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                errorMessage?.let {
+                    Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    coroutineScope.launch {
+                        isLoading = true
+                        errorMessage = null
+                        if (isWaitingWebAuth) {
+                            val res = lastFmManager.completeWebAuth()
+                            isLoading = false
+                            if (res.isSuccess) {
+                                onConnected(res.getOrNull() ?: username)
+                            } else {
+                                errorMessage = res.exceptionOrNull()?.message ?: "Session error"
+                            }
+                        } else if (sessionKeyInput.isNotBlank()) {
+                            lastFmManager.saveSession(username.ifBlank { "Last.fm User" }, sessionKeyInput, customApiKey, customSecret)
+                            isLoading = false
+                            onConnected(username.ifBlank { "User" })
+                        } else if (username.isNotBlank() && password.isNotBlank()) {
+                            val res = lastFmManager.loginWithMobileSession(username, password, customApiKey, customSecret)
+                            isLoading = false
+                            if (res.isSuccess) {
+                                onConnected(res.getOrNull() ?: username)
+                            } else {
+                                errorMessage = res.exceptionOrNull()?.message ?: "Login failed"
+                            }
+                        } else {
+                            isLoading = false
+                            errorMessage = "Please enter your username and password, or session key."
+                        }
+                    }
+                },
+                enabled = !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(if (isWaitingWebAuth) "Complete Auth" else "Connect")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ListenBrainzConnectDialog(
+    listenBrainzManager: com.theneotic.vinyltune.data.remote.scrobbler.ListenBrainzManager,
+    onDismiss: () -> Unit,
+    onConnected: (String) -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    var userToken by remember { mutableStateOf(listenBrainzManager.userToken) }
+    var username by remember { mutableStateOf(listenBrainzManager.username) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Connect ListenBrainz", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Enter your ListenBrainz User Token to scrobble and share listens with MusicBrainz.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = userToken,
+                    onValueChange = { userToken = it },
+                    label = { Text("User Token") },
+                    placeholder = { Text("Find at listenbrainz.org/profile") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username (Optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                errorMessage?.let {
+                    Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    coroutineScope.launch {
+                        isLoading = true
+                        errorMessage = null
+                        val res = listenBrainzManager.validateAndConnect(userToken, username)
+                        isLoading = false
+                        if (res.isSuccess) {
+                            onConnected(res.getOrNull() ?: username.ifBlank { "User" })
+                        } else {
+                            errorMessage = res.exceptionOrNull()?.message ?: "Validation failed"
+                        }
+                    }
+                },
+                enabled = !isLoading && userToken.isNotBlank()
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text("Validate & Connect")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable

@@ -1,6 +1,6 @@
 {
   "name": "vinyltune-app",
-  "version": "11.8.0",
+  "version": "11.9.0",
   "description": "Vinyltune Android App",
   "main": "index.js",
   "scripts": {

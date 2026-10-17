@@ -21,6 +21,9 @@ import com.theneotic.vinyltune.core.audio.equalizer.HardwareEqualizerManager
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.audio.preload.AudioPreloadManager
 import com.theneotic.vinyltune.data.remote.discord.DiscordPresenceClient
+import com.theneotic.vinyltune.data.remote.scrobbler.LastFmManager
+import com.theneotic.vinyltune.data.remote.scrobbler.ListenBrainzManager
+import com.theneotic.vinyltune.data.remote.scrobbler.OfflineScrobbleManager
 import com.theneotic.vinyltune.data.remote.sponsorblock.SponsorBlockRepository
 import com.theneotic.vinyltune.data.remote.sponsorblock.SponsorSegment
 import kotlinx.coroutines.*
@@ -37,6 +40,12 @@ class VinyltunePlaybackService : MediaSessionService() {
     val preloadManager: AudioPreloadManager by lazy { AudioPreloadManager(this) }
     val sponsorBlockRepository = SponsorBlockRepository()
     val discordClient = DiscordPresenceClient()
+    val lastFmManager: LastFmManager by lazy { LastFmManager(this) }
+    val listenBrainzManager: ListenBrainzManager by lazy { ListenBrainzManager(this) }
+    val scrobbleManager: OfflineScrobbleManager by lazy {
+        val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(this)
+        OfflineScrobbleManager(db.songDao(), db.scrobbleDao(), this)
+    }
 
     private val loudnessProcessor = EbuR128LoudnessProcessor()
     private val crossfadeProcessor = GaplessCrossfadeProcessor()
@@ -101,6 +110,25 @@ class VinyltunePlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     startSponsorBlockWatcher()
+                }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    val durationMs = exoPlayer.duration.takeIf { it > 0 } ?: 180000L
+                    serviceScope.launch(Dispatchers.IO) {
+                        try {
+                            scrobbleManager.onTrackPlaybackProgress(
+                                songId = currentTitle + "_" + currentArtist,
+                                title = currentTitle,
+                                artist = currentArtist,
+                                durationMs = durationMs,
+                                currentPlayMs = durationMs
+                            )
+                        } catch (e: Exception) {
+                            Timber.w(e, "Error auto-scrobbling on track end")
+                        }
+                    }
                 }
             }
 
@@ -212,6 +240,16 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         // Broadcast to Discord Presence
         discordClient.updatePresence(title, artist, coverUrl, System.currentTimeMillis() / 1000)
+
+        // Broadcast to Last.fm & ListenBrainz Now Playing
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                lastFmManager.updateNowPlaying(artist, title)
+                listenBrainzManager.updateNowPlaying(artist, title)
+            } catch (e: Exception) {
+                Timber.w(e, "Scrobblers Now Playing error")
+            }
+        }
     }
 
     fun preloadUpcoming(songId: String, audioUrl: String) {
