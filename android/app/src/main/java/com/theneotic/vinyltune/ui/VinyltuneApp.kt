@@ -32,11 +32,13 @@ import com.theneotic.vinyltune.ui.downloads.DownloadsScreen
 import com.theneotic.vinyltune.ui.explore.ExploreScreen
 import com.theneotic.vinyltune.ui.home.HomeScreen
 import com.theneotic.vinyltune.ui.library.LibraryScreen
+import com.theneotic.vinyltune.data.appicon.VinyltuneAppIconManager
 import com.theneotic.vinyltune.ui.miniplayer.MiniPlayer
 import com.theneotic.vinyltune.ui.navigation.AppTab
 import com.theneotic.vinyltune.ui.navigation.FloatingNavigationToolbar
 import com.theneotic.vinyltune.ui.player.PlayerScreen
 import com.theneotic.vinyltune.ui.recognition.MusicRecognitionScreen
+import com.theneotic.vinyltune.ui.settings.IconPackSheet
 import com.theneotic.vinyltune.ui.settings.SettingsScreen
 import com.theneotic.vinyltune.ui.splash.SplashIntroScreen
 import com.theneotic.vinyltune.ui.stats.StatsScreen
@@ -63,6 +65,12 @@ fun VinyltuneApp(
     // State: Persistent Theme & Appearance
     var appearance by remember { mutableStateOf(ThemeRepository.loadAppearance(context)) }
 
+    // State: App Icon & Pack Customization
+    val iconManager = remember { VinyltuneAppIconManager(context) }
+    val activeIconId by iconManager.activeIconId.collectAsState()
+    val activeIcon = remember(activeIconId) { iconManager.getActiveIcon() }
+    var showIconPackSheet by remember { mutableStateOf(false) }
+
     // State: Splash Intro
     var showSplash by remember { mutableStateOf(true) }
 
@@ -78,6 +86,7 @@ fun VinyltuneApp(
 
     BackHandler {
         when {
+            showIconPackSheet -> showIconPackSheet = false
             isPlayerExpanded -> isPlayerExpanded = false
             showSettings -> showSettings = false
             showDownloadsScreen -> showDownloadsScreen = false
@@ -283,6 +292,7 @@ fun VinyltuneApp(
     VinyltuneTheme(appearance = appearance, dynamicColor = dynamicTrackColor) {
         if (showSplash) {
             SplashIntroScreen(
+                activeIcon = activeIcon,
                 onAnimationFinished = {
                     showSplash = false
                 }
@@ -363,7 +373,9 @@ fun VinyltuneApp(
                                             onSongSelected = playTrack,
                                             onOpenSearch = { currentTab = AppTab.EXPLORE },
                                             onOpenAccountSync = { showAccountSync = true },
-                                            onOpenSettings = { showSettings = true }
+                                            onOpenSettings = { showSettings = true },
+                                            activeIcon = activeIcon,
+                                            onOpenIconPack = { showIconPackSheet = true }
                                         )
                                     }
                                     AppTab.EXPLORE -> {
@@ -505,6 +517,13 @@ fun VinyltuneApp(
                             }
                             Unit
                         }
+                    )
+                }
+
+                // 5. App Icon & Icon Pack Customization Sheet
+                if (showIconPackSheet) {
+                    IconPackSheet(
+                        onDismiss = { showIconPackSheet = false }
                     )
                 }
             }
