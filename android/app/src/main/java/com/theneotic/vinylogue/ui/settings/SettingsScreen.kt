@@ -1,5 +1,8 @@
 package com.theneotic.vinylogue.ui.settings
 
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,17 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import com.theneotic.vinylogue.core.network.proxy.ProxyConfigManager
 import com.theneotic.vinylogue.core.network.proxy.ProxyType
-import com.theneotic.vinylogue.data.local.storage.StorageVaultManager
 import com.theneotic.vinylogue.data.local.backup.BackupEngine
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.theneotic.vinylogue.data.local.storage.StorageVaultManager
 import com.theneotic.vinylogue.data.remote.updates.AppReleaseInfo
 import com.theneotic.vinylogue.data.remote.updates.UpdateChecker
 import com.theneotic.vinylogue.ui.theme.*
@@ -137,7 +138,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "SETTINGS & PREFERENCES",
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -147,447 +148,17 @@ fun SettingsScreen(
 
         LazyColumn(
             contentPadding = PaddingValues(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. APPEARANCE & THEME SECTION
+            // 1. ACCOUNT & CLOUD SYNC
             item {
-                Text(
-                    text = "APPEARANCE & THEMES",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            // Theme Mode Selector
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Theme Display",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemeMode.values().forEach { mode ->
-                                val isSelected = currentAppearance.themeMode == mode
-                                val label = when (mode) {
-                                    ThemeMode.OLED_BLACK -> "OLED Black"
-                                    ThemeMode.DARK -> "Dark Studio"
-                                    ThemeMode.LIGHT -> "Light Canvas"
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceHighlight)
-                                        .clickable {
-                                            onAppearanceChanged(currentAppearance.copy(themeMode = mode))
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Accent Palette Swatches
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Accent Color Palette",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            items(AccentPalette.values()) { palette ->
-                                val isSelected = currentAppearance.accentPalette == palette
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.clickable {
-                                        onAppearanceChanged(
-                                            currentAppearance.copy(
-                                                accentPalette = palette,
-                                                customColorHex = "#%06X".format(0xFFFFFF and palette.primaryColor.value.toInt())
-                                            )
-                                        )
-                                    }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.primaryColor)
-                                            .border(
-                                                width = if (isSelected) 3.dp else 1.dp,
-                                                color = if (isSelected) Color.White else BorderSubtle,
-                                                shape = CircleShape
-                                            )
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = palette.displayName.split(" ").first(),
-                                        fontSize = 10.sp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else TextSecondary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Artwork Shape Customizer
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Album Artwork Corner Shape",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ArtworkCornerShape.values().forEach { shape ->
-                                val isSelected = currentAppearance.artworkShape == shape
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceHighlight)
-                                        .clickable {
-                                            onAppearanceChanged(currentAppearance.copy(artworkShape = shape))
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = shape.displayName,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Backdrop Blur & Mini-Player Appearance Controls
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Backdrop & Mini-Player Effects",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Blur Strength Slider
-                        Text(
-                            text = "Backdrop Blur Strength: ${currentAppearance.blurStrength.toInt()} dp",
-                            fontSize = 13.sp,
-                            color = TextSecondary
-                        )
-                        Slider(
-                            value = currentAppearance.blurStrength,
-                            onValueChange = { onAppearanceChanged(currentAppearance.copy(blurStrength = it)) },
-                            valueRange = 10f..100f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Mini-Player Glow Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Mini-Player Album Aura Glow", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                                Text("Radiates ambient artwork colors beneath the floating player", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = currentAppearance.miniPlayerGlowEnabled,
-                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(miniPlayerGlowEnabled = it)) },
-                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Mini-Player Swipe to Skip Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Swipe to Change Song", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                                Text("Swipe left/right on mini-player to skip next/previous", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = currentAppearance.swipeToSkipEnabled,
-                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(swipeToSkipEnabled = it)) },
-                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. PLAYBACK & AUDIO ENGINE
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "PLAYBACK & DSP ENGINE",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                SettingsSectionHeader("ACCOUNT & CLOUD SYNC")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        // EBU R128 Loudness
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("EBU R128 ReplayGain", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Automatic volume normalization across tracks", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = ebuR128Enabled,
-                                onCheckedChange = { ebuR128Enabled = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
-                            )
-                        }
-
-                        Divider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
-
-                        // Crossfade Duration
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Dual-Sink Bezier Crossfade", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("${crossfadeSeconds.toInt()} seconds gapless overlap", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Slider(
-                                value = crossfadeSeconds,
-                                onValueChange = { crossfadeSeconds = it },
-                                valueRange = 0f..12f,
-                                modifier = Modifier.width(110.dp),
-                                colors = SliderDefaults.colors(thumbColor = VinylGold, activeTrackColor = VinylGold)
-                            )
-                        }
-
-                        Divider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
-
-                        // Bit-Perfect Audio Offload
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Bit-Perfect Audio Offload", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Direct hardware DAC decoding for audiophile playback", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = bitPerfectOffload,
-                                onCheckedChange = { bitPerfectOffload = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3. STREAMING QUALITY & SPONSORBLOCK
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "STREAMING QUALITY & SPONSORBLOCK",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        // SponsorBlock Auto-Skip Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("SponsorBlock Auto-Skip", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Skips video intros, outros, sponsor shoutouts & sketch skits", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = sponsorBlockEnabled,
-                                onCheckedChange = {
-                                    sponsorBlockEnabled = it
-                                    com.theneotic.vinylogue.service.VinyloguePlaybackService.instance?.isSponsorBlockEnabled = it
-                                },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
-                            )
-                        }
-
-                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
-
-                        // Audio Bitrate & Codec
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Audio Quality & Codec", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                    Text("Preferred streaming stream format", fontSize = 11.sp, color = TextSecondary)
-                                }
-                                Text(audioQuality, fontSize = 12.sp, color = VinylGold, fontWeight = FontWeight.Medium)
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Opus 160k", "AAC 256k", "64k Saver").forEach { q ->
-                                    val isSelected = audioQuality.startsWith(q.take(4))
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
-                                            .clickable { audioQuality = q }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = q,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) PureBlack else TextPrimary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
-
-                        // Content Country / Region Switcher
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Content Country / Region", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Region for charts, new releases & trending", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            var showCountryMenu by remember { mutableStateOf(false) }
-                            Box {
-                                TextButton(onClick = { showCountryMenu = true }) {
-                                    Text(contentCountry, fontSize = 12.sp, color = VinylGold)
-                                }
-                                DropdownMenu(
-                                    expanded = showCountryMenu,
-                                    onDismissRequest = { showCountryMenu = false },
-                                    modifier = Modifier.background(DarkSurfaceElevated)
-                                ) {
-                                    listOf("United States (US)", "United Kingdom (GB)", "Japan (JP)", "India (IN)", "South Korea (KR)", "Germany (DE)", "France (FR)", "Brazil (BR)").forEach { country ->
-                                        DropdownMenuItem(
-                                            text = { Text(country, fontSize = 12.sp, color = TextPrimary) },
-                                            onClick = {
-                                                contentCountry = country
-                                                showCountryMenu = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. CLOUD SYNC & ACCOUNTS
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "ACCOUNTS & CLOUD SYNC",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.clickable { onOpenAccountSync() }
                 ) {
                     Row(
@@ -597,11 +168,23 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("YouTube Music & Google Account", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Manage library syncing and account credentials", fontSize = 12.sp, color = TextSecondary)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("YouTube Music & Google Account", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Sync library, import playlists & credentials", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VinylGold)
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -611,7 +194,7 @@ fun SettingsScreen(
                 var isSpotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.clickable {
                         (context as? android.app.Activity)?.let { act ->
                             if (!isSpotifyLoggedIn) {
@@ -632,39 +215,507 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Spotify Account & Playlists", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text(
-                                text = if (isSpotifyLoggedIn) "Connected • Tap to disconnect or re-sync" else "Connect to import playlists & liked songs",
-                                fontSize = 12.sp,
-                                color = if (isSpotifyLoggedIn) Color(0xFF1DB954) else TextSecondary
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1DB954).copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Sync, contentDescription = null, tint = Color(0xFF1DB954))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("Spotify Account & Playlists", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text(
+                                    text = if (isSpotifyLoggedIn) "Connected • Tap to disconnect or re-sync" else "Connect to import playlists & liked songs",
+                                    fontSize = 11.sp,
+                                    color = if (isSpotifyLoggedIn) Color(0xFF1DB954) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Icon(
                             imageVector = if (isSpotifyLoggedIn) Icons.Rounded.CheckCircle else Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = if (isSpotifyLoggedIn) Color(0xFF1DB954) else VinylGold
+                            tint = if (isSpotifyLoggedIn) Color(0xFF1DB954) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            // 4. NETWORK & PRIVACY
+            // 2. APPEARANCE & THEME ENGINE
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "NETWORK & PRIVACY",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("APPEARANCE & THEMES")
+            }
+
+            // Theme Display Mode Selector
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Theme Display Mode",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ThemeMode.values().forEach { mode ->
+                                val isSelected = currentAppearance.themeMode == mode
+                                val label = when (mode) {
+                                    ThemeMode.OLED_BLACK -> "OLED Black"
+                                    ThemeMode.DARK -> "Dark Studio"
+                                    ThemeMode.LIGHT -> "Light Canvas"
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                        .clickable {
+                                            onAppearanceChanged(currentAppearance.copy(themeMode = mode))
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 14.dp))
+
+                        // Dynamic Album Art Coloring Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Dynamic Track Theming", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Extract vibrant colors from album artwork to tint surfaces & accents", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = currentAppearance.dynamicAlbumColorsEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(dynamicAlbumColorsEnabled = it)) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 14.dp))
+
+                        // Accent Palette Swatches
+                        Text(
+                            text = "Base Accent Color Palette",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(AccentPalette.values()) { palette ->
+                                val isSelected = currentAppearance.accentPalette == palette && currentAppearance.customColorHex == null
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable {
+                                        onAppearanceChanged(
+                                            currentAppearance.copy(
+                                                accentPalette = palette,
+                                                customColorHex = null
+                                            )
+                                        )
+                                    }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.primaryColor)
+                                            .border(
+                                                width = if (isSelected) 3.dp else 1.dp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                                                shape = CircleShape
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = palette.displayName.split(" ").first(),
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Artwork Shape Customizer
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Album Artwork Corner Shape",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ArtworkCornerShape.values().forEach { shape ->
+                                val isSelected = currentAppearance.artworkShape == shape
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                        .clickable {
+                                            onAppearanceChanged(currentAppearance.copy(artworkShape = shape))
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = shape.displayName,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Backdrop Blur & Mini-Player Appearance Controls
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Studio Canvas & Mini-Player Effects",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Blur Strength Slider
+                        Text(
+                            text = "Backdrop Blur Strength: ${currentAppearance.blurStrength.toInt()} dp",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Slider(
+                            value = currentAppearance.blurStrength,
+                            onValueChange = { onAppearanceChanged(currentAppearance.copy(blurStrength = it)) },
+                            valueRange = 10f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Mini-Player Glow Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Mini-Player Album Aura Glow", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Radiates ambient artwork colors beneath the floating player", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = currentAppearance.miniPlayerGlowEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(miniPlayerGlowEnabled = it)) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Mini-Player Swipe to Skip Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Swipe to Change Song", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Swipe left/right on mini-player to skip next/previous", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = currentAppearance.swipeToSkipEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(swipeToSkipEnabled = it)) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Wavy Seekbar Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Expressive Wavy Seekbar", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Dynamic sinusoidal waveform animation on the playback progress track", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = currentAppearance.wavySeekbarEnabled,
+                                onCheckedChange = { onAppearanceChanged(currentAppearance.copy(wavySeekbarEnabled = it)) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. PLAYBACK & DSP ENGINE
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("PLAYBACK & DSP ENGINE")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        // EBU R128 Loudness
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("EBU R128 ReplayGain", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Automatic volume normalization across tracks", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = ebuR128Enabled,
+                                onCheckedChange = { ebuR128Enabled = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Crossfade Duration
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Dual-Sink Bezier Crossfade", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("${crossfadeSeconds.toInt()} seconds gapless overlap", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Slider(
+                                value = crossfadeSeconds,
+                                onValueChange = { crossfadeSeconds = it },
+                                valueRange = 0f..12f,
+                                modifier = Modifier.width(110.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Bit-Perfect Audio Offload
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Bit-Perfect Audio Offload", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Direct hardware DAC decoding for audiophile playback", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = bitPerfectOffload,
+                                onCheckedChange = { bitPerfectOffload = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. STREAMING QUALITY & SPONSORBLOCK
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("STREAMING QUALITY & REGION")
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        // SponsorBlock Auto-Skip Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("SponsorBlock Auto-Skip", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Skips video intros, outros, sponsor shoutouts & sketch skits", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = sponsorBlockEnabled,
+                                onCheckedChange = {
+                                    sponsorBlockEnabled = it
+                                    com.theneotic.vinylogue.service.VinyloguePlaybackService.instance?.isSponsorBlockEnabled = it
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Audio Bitrate & Codec
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Audio Quality & Codec", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                    Text("Preferred streaming stream format", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(audioQuality, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Opus 160k", "AAC 256k", "64k Saver").forEach { q ->
+                                    val isSelected = audioQuality.startsWith(q.take(4))
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                            .clickable { audioQuality = q }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = q,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        // Content Country / Region Switcher
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Content Country / Region", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Region for charts, new releases & trending", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            var showCountryMenu by remember { mutableStateOf(false) }
+                            Box {
+                                TextButton(onClick = { showCountryMenu = true }) {
+                                    Text(contentCountry, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                                DropdownMenu(
+                                    expanded = showCountryMenu,
+                                    onDismissRequest = { showCountryMenu = false },
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                                ) {
+                                    listOf("United States (US)", "United Kingdom (GB)", "Japan (JP)", "India (IN)", "South Korea (KR)", "Germany (DE)", "France (FR)", "Brazil (BR)").forEach { country ->
+                                        DropdownMenuItem(
+                                            text = { Text(country, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface) },
+                                            onClick = {
+                                                contentCountry = country
+                                                showCountryMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. NETWORK & PRIVACY
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("NETWORK & PRIVACY")
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -673,17 +724,20 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("DNS-over-HTTPS (DoH)", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Cloudflare 1.1.1.1 encrypted DNS resolution", fontSize = 11.sp, color = TextSecondary)
+                                Text("DNS-over-HTTPS (DoH)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Cloudflare 1.1.1.1 encrypted DNS resolution", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = dohEnabled,
                                 onCheckedChange = { dohEnabled = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
 
-                        Divider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -691,35 +745,32 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Incognito Turntable Mode", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Pause history tracking and offline scrobbles", fontSize = 11.sp, color = TextSecondary)
+                                Text("Incognito Turntable Mode", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Pause history tracking and offline scrobbles", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = incognitoMode,
                                 onCheckedChange = { incognitoMode = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
                     }
                 }
             }
 
-            // 5. STORAGE VAULT & CACHE
+            // 6. STORAGE VAULT & BACKUPS
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "STORAGE VAULT & PURGE",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("STORAGE VAULT & UNIVERSAL BACKUP")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -728,8 +779,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Storage Footprint", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text(cacheUsageText, fontSize = 12.sp, color = VinylGold)
+                                Text("Storage Footprint", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text(cacheUsageText, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                             }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -741,10 +792,10 @@ fun SettingsScreen(
                                             cacheUsageText = "${usage.totalBytes / (1024 * 1024)} MB cached"
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Clear Audio", fontSize = 11.sp, color = TextPrimary)
+                                    Text("Clear Audio", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
 
                                 Button(
@@ -755,20 +806,20 @@ fun SettingsScreen(
                                             cacheUsageText = "${usage.totalBytes / (1024 * 1024)} MB cached"
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Clear Images", fontSize = 11.sp, color = TextPrimary)
+                                    Text("Clear Images", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
 
-                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
                         // Cache Quota Rule
                         Column {
-                            Text("Automatic Cache Quota Limit", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Auto-purges oldest playback audio cache when limit reached", fontSize = 11.sp, color = TextSecondary)
+                            Text("Automatic Cache Quota Limit", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Auto-purges oldest playback audio cache when limit reached", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -779,7 +830,7 @@ fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSelected) VinylGold else DarkSurfaceHighlight)
+                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                                             .clickable { cacheQuotaLimit = limit }
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
@@ -787,19 +838,19 @@ fun SettingsScreen(
                                             text = limit,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) PureBlack else TextPrimary
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
                             }
                         }
 
-                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
                         // Database Archive Backup & Restore
                         Column {
-                            Text("Library Database Vault", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Export all playlists, song tags, scrobble history & settings", fontSize = 11.sp, color = TextSecondary)
+                            Text("Universal Library Backup Vault", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Export and import playlists, song tags, scrobble history & settings backup", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                             Spacer(modifier = Modifier.height(10.dp))
 
@@ -811,52 +862,46 @@ fun SettingsScreen(
                                     onClick = {
                                         exportBackupLauncher.launch("vinylogue_backup_${System.currentTimeMillis() / 1000}.zip")
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = VinylGold),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(Icons.Rounded.FileUpload, contentDescription = null, tint = PureBlack, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export Backup", fontSize = 11.sp, color = PureBlack, fontWeight = FontWeight.Bold)
+                                    Text("Export Backup", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                                 }
 
                                 OutlinedButton(
                                     onClick = {
                                         restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                                     },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = VinylGold),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(Icons.Rounded.FileDownload, contentDescription = null, tint = VinylGold, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Restore Archive", fontSize = 11.sp, color = VinylGold, fontWeight = FontWeight.Bold)
+                                    Text("Restore Archive", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 }
                             }
 
                             if (!backupStatusText.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text(backupStatusText!!, fontSize = 11.sp, color = VinylGold)
+                                Text(backupStatusText!!, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                 }
             }
 
-            // 6. AI FILTER & DISCORD RPC
+            // 7. CONTENT INTELLIGENCE & SOCIAL
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "CONTENT INTELLIGENCE & SOCIAL",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("CONTENT INTELLIGENCE & SOCIAL")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -865,17 +910,20 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Filter AI Music Spam", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Automatically block synthetic AI clone tracks", fontSize = 11.sp, color = TextSecondary)
+                                Text("Filter AI Music Spam", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Automatically block synthetic AI clone tracks", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = aiFilterEnabled,
                                 onCheckedChange = { aiFilterEnabled = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
 
-                        Divider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -883,16 +931,20 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Discord Rich Presence", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Broadcast currently spinning vinyl on Discord", fontSize = 11.sp, color = TextSecondary)
+                                Text("Discord Rich Presence", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Broadcast currently spinning vinyl on Discord", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = discordRpcEnabled,
                                 onCheckedChange = { discordRpcEnabled = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
-                        HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -900,35 +952,32 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Offline Scrobble Vault", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Queue scrobbles while offline and sync on reconnect", fontSize = 11.sp, color = TextSecondary)
+                                Text("Offline Scrobble Vault", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Queue scrobbles while offline and sync on reconnect", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = offlineScrobbleEnabled,
                                 onCheckedChange = { offlineScrobbleEnabled = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = VinylGold, checkedTrackColor = DarkSurfaceHighlight)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
                         }
                     }
                 }
             }
 
-            // 7. DEVELOPER & LOGCAT CONSOLE
+            // 8. DEVELOPER & LOGCAT CONSOLE
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "DEVELOPER & LOGCAT CONSOLE",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("DEVELOPER & LOGCAT CONSOLE")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -937,39 +986,33 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Live Audio & Stream Logcat", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("Inspect real-time playback logs, audio events & export crash dumps", fontSize = 11.sp, color = TextSecondary)
+                                Text("Live Audio & Stream Logcat", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Inspect real-time playback logs, audio events & export crash dumps", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             Button(
                                 onClick = { showLogcatDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceHighlight)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
-                                Icon(Icons.Rounded.BugReport, contentDescription = null, tint = VinylGold, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open Logcat", fontSize = 11.sp, color = TextPrimary)
+                                Text("Open Logcat", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
                 }
             }
 
-            // 8. UPDATES & SYSTEM
+            // 9. UPDATES & SYSTEM
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "SOFTWARE UPDATES",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = VinylGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsSectionHeader("SOFTWARE UPDATES & ABOUT")
             }
 
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -978,8 +1021,8 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Vinylogue Studio v11.5.0", fontWeight = FontWeight.Bold, color = VinylGold)
-                                Text(updateStatusText ?: "Up to date (Build 1150)", fontSize = 11.sp, color = TextSecondary)
+                                Text("Vinylogue Studio v11.5.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                                Text(updateStatusText ?: "Up to date (Build 1150)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             Button(
@@ -996,10 +1039,10 @@ fun SettingsScreen(
                                         }
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = VinylGold),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 enabled = !isCheckingUpdate
                             ) {
-                                Text(if (isCheckingUpdate) "Checking..." else "Check Updates", color = PureBlack, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(if (isCheckingUpdate) "Checking..." else "Check Updates", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -1011,4 +1054,15 @@ fun SettingsScreen(
     if (showLogcatDialog) {
         LogcatDialog(onDismiss = { showLogcatDialog = false })
     }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.5.sp,
+        color = MaterialTheme.colorScheme.primary
+    )
 }
