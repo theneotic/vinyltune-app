@@ -81,7 +81,7 @@ fun PlayerScreen(
     var showAod by remember { mutableStateOf(false) }
     var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
-    var showTurntableMode by remember { mutableStateOf(false) }
+    var showTurntableMode by remember { mutableStateOf(true) }
     var isMoreMenuOpen by remember { mutableStateOf(false) }
 
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
