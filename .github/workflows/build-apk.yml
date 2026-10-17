@@ -56,9 +56,9 @@ jobs:
           ./gradlew assembleRelease --stacktrace
         working-directory: android
         env:
-          KEYSTORE_PASSWORD: vinylogue123
-          KEY_ALIAS: vinylogue
-          KEY_PASSWORD: vinylogue123
+          KEYSTORE_PASSWORD: vinyltune123
+          KEY_ALIAS: vinyltune
+          KEY_PASSWORD: vinyltune123
 
       - name: Extract App Version
         id: get_version
@@ -71,15 +71,15 @@ jobs:
         run: |
           mkdir -p build-output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/vinylogue-release.apk
-            cp android/app/build/outputs/apk/release/app-release.apk "build-output/Vinylogue-v${{ env.APP_VERSION }}-release.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/vinyltune-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk "build-output/Vinyltune-v${{ env.APP_VERSION }}-release.apk"
           fi
           ls -la build-output/
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vinylogue-apks
+          name: vinyltune-apks
           path: build-output/*.apk
           retention-days: 30
 
@@ -88,15 +88,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
-          name: "Vinylogue v${{ env.APP_VERSION }} (Android Release)"
+          name: "Vinyltune v${{ env.APP_VERSION }} (Android Release)"
           body: |
-            ## Vinylogue for Android — v${{ env.APP_VERSION }}
+            ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
             Universal release featuring native Kotlin architecture: Media3 (ExoPlayer) playback engine, Room SQLite offline-first database, warm vintage vinyl AudioFX, and in-app diagnostics.
 
             ### Downloads
-            - **[Vinylogue-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v${{ env.APP_VERSION }}/Vinylogue-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
-            - **[vinylogue-release.apk](https://github.com/theneotic/vinylogue-app/releases/download/v${{ env.APP_VERSION }}/vinylogue-release.apk)** (Standard release link)
+            - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
+            - **[vinyltune-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/vinyltune-release.apk)** (Standard release link)
           files: build-output/*.apk
           draft: false
           prerelease: false

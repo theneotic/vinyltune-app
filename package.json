@@ -1,7 +1,7 @@
 {
-  "name": "vinylogue-app",
+  "name": "vinyltune-app",
   "version": "11.6.0",
-  "description": "Vinylogue Android App",
+  "description": "Vinyltune Android App",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

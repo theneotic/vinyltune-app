@@ -1,0 +1,81 @@
+package com.theneotic.vinyltune
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import com.theneotic.vinyltune.core.database.VinyltuneDatabase
+import com.theneotic.vinyltune.core.logcat.GlobalLog
+import com.theneotic.vinyltune.core.logcat.GlobalLogTree
+import com.theneotic.vinyltune.service.VinyltunePlaybackService
+import timber.log.Timber
+
+class VinyltuneApplication : Application() {
+
+    lateinit var database: VinyltuneDatabase
+        private set
+
+    companion object {
+        lateinit var instance: VinyltuneApplication
+            private set
+
+        const val PLAYBACK_CHANNEL_ID = VinyltunePlaybackService.CHANNEL_ID
+        const val DOWNLOADS_CHANNEL_ID = "vinyltune_downloads_channel"
+        const val RECOGNITION_CHANNEL_ID = "vinyltune_recognition_channel"
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+
+        // Initialize logging
+        try {
+            Timber.plant(GlobalLogTree())
+            GlobalLog.append(android.util.Log.INFO, "Vinyltune", "Vinyltune Application launching native core...")
+        } catch (_: Exception) {}
+
+        // Initialize Room Database
+        database = VinyltuneDatabase.getInstance(this)
+
+        // Setup notification channels
+        createNotificationChannels()
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            val playbackChannel = NotificationChannel(
+                PLAYBACK_CHANNEL_ID,
+                "Playback Controls",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Foreground playback notification with album art and audio controls"
+                setShowBadge(false)
+            }
+
+            val downloadsChannel = NotificationChannel(
+                DOWNLOADS_CHANNEL_ID,
+                "Offline Downloads",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Offline audio download progress and status notifications"
+                setShowBadge(false)
+            }
+
+            val recognitionChannel = NotificationChannel(
+                RECOGNITION_CHANNEL_ID,
+                "Acoustic Recognition",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Acoustic song recognition alerts and matched track cards"
+                setShowBadge(true)
+            }
+
+            notificationManager.createNotificationChannels(
+                listOf(playbackChannel, downloadsChannel, recognitionChannel)
+            )
+        }
+    }
+}

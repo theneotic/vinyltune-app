@@ -4,10 +4,10 @@ apply plugin: 'kotlin-kapt'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 android {
-    namespace = "com.theneotic.vinylogue"
+    namespace = "com.theneotic.vinyltune"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.theneotic.vinylogue"
+        applicationId "com.theneotic.vinyltune"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1160
@@ -24,9 +24,9 @@ android {
             def keystoreFile = file("release.keystore")
             if (keystoreFile.exists()) {
                 storeFile keystoreFile
-                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "vinylogue123"
-                keyAlias System.getenv("KEY_ALIAS") ?: "vinylogue"
-                keyPassword System.getenv("KEY_PASSWORD") ?: "vinylogue123"
+                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "vinyltune123"
+                keyAlias System.getenv("KEY_ALIAS") ?: "vinyltune"
+                keyPassword System.getenv("KEY_PASSWORD") ?: "vinyltune123"
             }
         }
     }

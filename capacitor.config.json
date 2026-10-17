@@ -1,11 +1,11 @@
 {
-  "appId": "com.theneotic.vinylogue",
-  "appName": "Vinylogue",
+  "appId": "com.theneotic.vinyltune",
+  "appName": "Vinyltune",
   "webDir": "www",
   "server": {
     "androidScheme": "https",
     "allowNavigation": [
-      "vinylogue.vercel.app",
+      "vinyltune.vercel.app",
       "music.youtube.com",
       "www.youtube.com"
     ]

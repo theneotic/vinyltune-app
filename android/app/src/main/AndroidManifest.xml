@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:name=".VinylogueApplication"
+        android:name=".VinyltuneApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -163,7 +163,7 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <service
-            android:name=".service.VinyloguePlaybackService"
+            android:name=".service.VinyltunePlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -173,7 +173,7 @@
         </service>
 
         <service
-            android:name=".service.VinylogueAutoService"
+            android:name=".service.VinyltuneAutoService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -184,7 +184,7 @@
 
         <service
             android:name=".service.MusicRecognitionTileService"
-            android:label="Vinylogue Identify"
+            android:label="Vinyltune Identify"
             android:icon="@drawable/ic_vinyl"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">

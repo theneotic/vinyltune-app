@@ -1,4 +1,4 @@
-# Project specific ProGuard & R8 Optimization Rules for Vinylogue
+# Project specific ProGuard & R8 Optimization Rules for Vinyltune
 
 # Room Database Preservation
 -keepclassmembers class * extends androidx.room.RoomDatabase {

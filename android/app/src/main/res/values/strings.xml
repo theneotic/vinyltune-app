@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Vinyltune</string>
     <string name="title_activity_main">Vinyltune</string>
-    <string name="package_name">com.theneotic.vinylogue</string>
-    <string name="custom_url_scheme">com.theneotic.vinylogue</string>
+    <string name="package_name">com.theneotic.vinyltune</string>
+    <string name="custom_url_scheme">com.theneotic.vinyltune</string>
 </resources>
