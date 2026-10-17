@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.theneotic.vinylogue.ui.theme.DarkSurfaceCard
-import com.theneotic.vinylogue.ui.theme.DarkSurfaceHighlight
+import androidx.compose.material3.MaterialTheme
 
 fun Modifier.shimmer(): Modifier = composed {
     val transition = rememberInfiniteTransition(label = "shimmerTransition")
@@ -31,10 +31,12 @@ fun Modifier.shimmer(): Modifier = composed {
         label = "shimmerTranslate"
     )
 
+    val baseColor = MaterialTheme.colorScheme.surfaceVariant
+    val highlightColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
     val shimmerColors = listOf(
-        DarkSurfaceCard.copy(alpha = 0.6f),
-        DarkSurfaceHighlight.copy(alpha = 0.85f),
-        DarkSurfaceCard.copy(alpha = 0.6f)
+        baseColor.copy(alpha = 0.5f),
+        baseColor,
+        baseColor.copy(alpha = 0.5f)
     )
 
     val brush = Brush.linearGradient(
