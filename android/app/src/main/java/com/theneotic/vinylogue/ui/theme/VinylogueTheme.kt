@@ -1,7 +1,6 @@
 package com.theneotic.vinylogue.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,41 +10,64 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+fun blendColors(base: Color, overlay: Color, factor: Float): Color {
+    val r = base.red + (overlay.red - base.red) * factor
+    val g = base.green + (overlay.green - base.green) * factor
+    val b = base.blue + (overlay.blue - base.blue) * factor
+    return Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f), base.alpha)
+}
+
+fun isLight(color: Color): Boolean {
+    val luminance = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    return luminance > 0.5f
+}
+
 @Composable
 fun VinylogueTheme(
     appearance: VinylogueAppearance = VinylogueAppearance(),
+    dynamicColor: Color? = null,
     content: @Composable () -> Unit
 ) {
-    val primaryColor = appearance.customColorHex?.let {
-        runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
-    } ?: appearance.accentPalette.primaryColor
+    val effectivePrimary = if (appearance.dynamicAlbumColorsEnabled && dynamicColor != null) {
+        dynamicColor
+    } else {
+        appearance.customColorHex?.let {
+            runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
+        } ?: appearance.accentPalette.primaryColor
+    }
+
+    val onPrimaryColor = if (isLight(effectivePrimary)) PureBlack else Color.White
 
     val darkColors = darkColorScheme(
-        primary = primaryColor,
-        onPrimary = PureBlack,
-        primaryContainer = primaryColor.copy(alpha = 0.25f),
-        onPrimaryContainer = primaryColor,
-        secondary = primaryColor.copy(alpha = 0.8f),
-        onSecondary = PureBlack,
-        background = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else DarkSurface,
+        primary = effectivePrimary,
+        onPrimary = onPrimaryColor,
+        primaryContainer = effectivePrimary.copy(alpha = 0.25f),
+        onPrimaryContainer = effectivePrimary,
+        secondary = effectivePrimary.copy(alpha = 0.85f),
+        onSecondary = onPrimaryColor,
+        background = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else blendColors(DarkSurface, effectivePrimary, 0.05f),
         onBackground = TextPrimary,
-        surface = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else DarkSurfaceElevated,
+        surface = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else blendColors(DarkSurfaceElevated, effectivePrimary, 0.07f),
         onSurface = TextPrimary,
-        surfaceVariant = DarkSurfaceCard,
+        surfaceVariant = blendColors(DarkSurfaceCard, effectivePrimary, 0.12f),
         onSurfaceVariant = TextSecondary,
-        outline = BorderSubtle
+        outline = blendColors(BorderSubtle, effectivePrimary, 0.18f)
     )
 
     val lightColors = lightColorScheme(
-        primary = primaryColor,
-        onPrimary = Color.White,
-        background = Color(0xFFF8F9FA),
-        onBackground = Color(0xFF1A1A1A),
+        primary = effectivePrimary,
+        onPrimary = onPrimaryColor,
+        primaryContainer = effectivePrimary.copy(alpha = 0.18f),
+        onPrimaryContainer = effectivePrimary,
+        secondary = effectivePrimary.copy(alpha = 0.85f),
+        onSecondary = onPrimaryColor,
+        background = blendColors(Color(0xFFF7F8FA), effectivePrimary, 0.04f),
+        onBackground = Color(0xFF141416),
         surface = Color.White,
-        onSurface = Color(0xFF1A1A1A),
-        surfaceVariant = Color(0xFFEFF1F4),
+        onSurface = Color(0xFF141416),
+        surfaceVariant = blendColors(Color(0xFFEFF1F4), effectivePrimary, 0.08f),
         onSurfaceVariant = Color(0xFF5F6368),
-        outline = Color(0xFFE0E0E0)
+        outline = blendColors(Color(0xFFDFE2E6), effectivePrimary, 0.15f)
     )
 
     val colorScheme = when (appearance.themeMode) {
