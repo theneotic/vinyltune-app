@@ -1,6 +1,6 @@
 {
   "name": "vinylogue-app",
-  "version": "11.5.0",
+  "version": "11.6.0",
   "description": "Vinylogue Android App",
   "main": "index.js",
   "scripts": {
