@@ -1,0 +1,101 @@
+[
+  {
+    "Id": "default",
+    "Name": "Vinyltune Classic",
+    "Author": "Vinyltune Studio",
+    "Description": "Original signature vinyl turntable emblem",
+    "Accent": "#E50914",
+    "Source": "ic_launcher.png",
+    "IsDefault": true
+  },
+  {
+    "Id": "celestial_smoke",
+    "Name": "Celestial Smoke",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Astral smoky auroras with radiant monogram emblem",
+    "Accent": "#80DEEA",
+    "Source": "ic_pack_celestial_smoke.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "celestial_eclipse",
+    "Name": "Celestial Eclipse",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Total solar corona with midnight lunar alignment",
+    "Accent": "#FFD54F",
+    "Source": "ic_pack_celestial_eclipse.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "cosmic_crescent",
+    "Name": "Cosmic Crescent",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Luminous deep space nebula with radiant crescent orbit",
+    "Accent": "#F48FB1",
+    "Source": "ic_pack_cosmic_crescent.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "elegant_pastel",
+    "Name": "Elegant Pastel",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Minimalist high-fashion curves in soft muted tones",
+    "Accent": "#E0C38C",
+    "Source": "ic_pack_elegant_pastel.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "sakura_monogram",
+    "Name": "Sakura Monogram",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Poetic cherry blossom petals with warm gold accents",
+    "Accent": "#F8BBD0",
+    "Source": "ic_pack_sakura_monogram.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "aqua_element",
+    "Name": "Aqua Element",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Dynamic liquid ripples and crystalline droplet physics",
+    "Accent": "#29B6F6",
+    "Source": "ic_pack_aqua_element.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "glossy_pastel",
+    "Name": "Glossy Pastel",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Glassmorphic studio shine with iridescent specular highlights",
+    "Accent": "#CE93D8",
+    "Source": "ic_pack_glossy_pastel.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "blush_ribbon",
+    "Name": "Blush Ribbon",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Sculptural silk ribbon floating gracefully on blush velvet",
+    "Accent": "#EC407A",
+    "Source": "ic_pack_blush_ribbon.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "lavender_blossom",
+    "Name": "Lavender Blossom",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Botanical lavender sprigs with soothing Provence fragrance",
+    "Accent": "#AB47BC",
+    "Source": "ic_pack_lavender_blossom.png",
+    "IsDefault": false
+  },
+  {
+    "Id": "neon_pixel",
+    "Name": "Neon Pixel",
+    "Author": "Vinyltune Design Lab",
+    "Description": "Retro cyberpunk arcade 8-bit glyph with electric glow",
+    "Accent": "#00E676",
+    "Source": "ic_pack_neon_pixel.png",
+    "IsDefault": false
+  }
+]
