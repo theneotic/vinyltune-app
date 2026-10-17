@@ -48,74 +48,104 @@ class VinyltuneAppIconManager(private val context: Context) {
                 isDefault = true
             ),
             VinyltuneAppIcon(
-                id = "sakura_blossom",
-                title = "Sakura Blossom",
-                subtitle = "Delicate pink cherry blossom petals on soft pastel canvas",
+                id = "celestial_smoke",
+                title = "Celestial Smoke",
+                subtitle = "Astral smoky auroras with radiant monogram emblem",
+                author = "Vinyltune Design Lab",
+                accentHex = "#80DEEA",
+                iconDrawableResId = R.drawable.ic_pack_celestial_smoke,
+                heroDrawableResId = R.drawable.ic_hero_celestial_smoke,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconCelestialSmoke"
+            ),
+            VinyltuneAppIcon(
+                id = "celestial_eclipse",
+                title = "Celestial Eclipse",
+                subtitle = "Total solar corona with midnight lunar alignment",
+                author = "Vinyltune Design Lab",
+                accentHex = "#FFD54F",
+                iconDrawableResId = R.drawable.ic_pack_celestial_eclipse,
+                heroDrawableResId = R.drawable.ic_hero_celestial_eclipse,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconCelestialEclipse"
+            ),
+            VinyltuneAppIcon(
+                id = "cosmic_crescent",
+                title = "Cosmic Crescent",
+                subtitle = "Luminous deep space nebula with radiant crescent orbit",
                 author = "Vinyltune Design Lab",
                 accentHex = "#F48FB1",
-                iconDrawableResId = R.drawable.ic_launcher_sakura_blossom,
-                heroDrawableResId = R.drawable.ic_hero_sakura_blossom,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconSakuraBlossom"
+                iconDrawableResId = R.drawable.ic_pack_cosmic_crescent,
+                heroDrawableResId = R.drawable.ic_hero_cosmic_crescent,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconCosmicCrescent"
             ),
             VinyltuneAppIcon(
-                id = "celestial_gold",
-                title = "Celestial Gold",
-                subtitle = "Warm champagne minimalism with geometric astral compass",
+                id = "elegant_pastel",
+                title = "Elegant Pastel",
+                subtitle = "Minimalist high-fashion curves in soft muted tones",
                 author = "Vinyltune Design Lab",
                 accentHex = "#E0C38C",
-                iconDrawableResId = R.drawable.ic_launcher_celestial_gold,
-                heroDrawableResId = R.drawable.ic_hero_celestial_gold,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconCelestialGold"
+                iconDrawableResId = R.drawable.ic_pack_elegant_pastel,
+                heroDrawableResId = R.drawable.ic_hero_elegant_pastel,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconElegantPastel"
             ),
             VinyltuneAppIcon(
-                id = "oceanic_azure",
-                title = "Oceanic Azure",
-                subtitle = "Crystalline ocean wave splash with dynamic aquatic flows",
+                id = "sakura_monogram",
+                title = "Sakura Monogram",
+                subtitle = "Poetic cherry blossom petals with warm gold accents",
                 author = "Vinyltune Design Lab",
-                accentHex = "#4FC3F7",
-                iconDrawableResId = R.drawable.ic_launcher_oceanic_azure,
-                heroDrawableResId = R.drawable.ic_hero_oceanic_azure,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconOceanicAzure"
+                accentHex = "#F8BBD0",
+                iconDrawableResId = R.drawable.ic_pack_sakura_monogram,
+                heroDrawableResId = R.drawable.ic_hero_sakura_monogram,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconSakuraMonogram"
             ),
             VinyltuneAppIcon(
-                id = "royal_lavender",
-                title = "Royal Lavender",
-                subtitle = "Botanical purple blooms and elegant lavender ribbon",
+                id = "aqua_element",
+                title = "Aqua Element",
+                subtitle = "Dynamic liquid ripples and crystalline droplet physics",
                 author = "Vinyltune Design Lab",
-                accentHex = "#B39DDB",
-                iconDrawableResId = R.drawable.ic_launcher_royal_lavender,
-                heroDrawableResId = R.drawable.ic_hero_royal_lavender,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconRoyalLavender"
+                accentHex = "#29B6F6",
+                iconDrawableResId = R.drawable.ic_pack_aqua_element,
+                heroDrawableResId = R.drawable.ic_hero_aqua_element,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconAquaElement"
             ),
             VinyltuneAppIcon(
-                id = "silk_ribbon",
-                title = "Silk Ribbon",
-                subtitle = "Fluid rose satin curves in graceful sculptural harmony",
-                author = "Vinyltune Design Lab",
-                accentHex = "#F06292",
-                iconDrawableResId = R.drawable.ic_launcher_silk_ribbon,
-                heroDrawableResId = R.drawable.ic_hero_silk_ribbon,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconSilkRibbon"
-            ),
-            VinyltuneAppIcon(
-                id = "astral_violet",
-                title = "Astral Violet",
-                subtitle = "Ethereal periwinkle with cosmic planetary ring and star",
-                author = "Vinyltune Design Lab",
-                accentHex = "#9FA8DA",
-                iconDrawableResId = R.drawable.ic_launcher_astral_violet,
-                heroDrawableResId = R.drawable.ic_hero_astral_violet,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconAstralViolet"
-            ),
-            VinyltuneAppIcon(
-                id = "sunset_planet",
-                title = "Sunset Planet",
-                subtitle = "Dusk-to-dawn gradient with celestial sphere and orbit",
+                id = "glossy_pastel",
+                title = "Glossy Pastel",
+                subtitle = "Glassmorphic studio shine with iridescent specular highlights",
                 author = "Vinyltune Design Lab",
                 accentHex = "#CE93D8",
-                iconDrawableResId = R.drawable.ic_launcher_sunset_planet,
-                heroDrawableResId = R.drawable.ic_hero_sunset_planet,
-                aliasClassName = "com.theneotic.vinyltune.launcher.IconSunsetPlanet"
+                iconDrawableResId = R.drawable.ic_pack_glossy_pastel,
+                heroDrawableResId = R.drawable.ic_hero_glossy_pastel,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconGlossyPastel"
+            ),
+            VinyltuneAppIcon(
+                id = "blush_ribbon",
+                title = "Blush Ribbon",
+                subtitle = "Sculptural silk ribbon floating gracefully on blush velvet",
+                author = "Vinyltune Design Lab",
+                accentHex = "#EC407A",
+                iconDrawableResId = R.drawable.ic_pack_blush_ribbon,
+                heroDrawableResId = R.drawable.ic_hero_blush_ribbon,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconBlushRibbon"
+            ),
+            VinyltuneAppIcon(
+                id = "lavender_blossom",
+                title = "Lavender Blossom",
+                subtitle = "Botanical lavender sprigs with soothing Provence fragrance",
+                author = "Vinyltune Design Lab",
+                accentHex = "#AB47BC",
+                iconDrawableResId = R.drawable.ic_pack_lavender_blossom,
+                heroDrawableResId = R.drawable.ic_hero_lavender_blossom,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconLavenderBlossom"
+            ),
+            VinyltuneAppIcon(
+                id = "neon_pixel",
+                title = "Neon Pixel",
+                subtitle = "Retro cyberpunk arcade 8-bit glyph with electric glow",
+                author = "Vinyltune Design Lab",
+                accentHex = "#00E676",
+                iconDrawableResId = R.drawable.ic_pack_neon_pixel,
+                heroDrawableResId = R.drawable.ic_hero_neon_pixel,
+                aliasClassName = "com.theneotic.vinyltune.launcher.IconNeonPixel"
             )
         )
     }
