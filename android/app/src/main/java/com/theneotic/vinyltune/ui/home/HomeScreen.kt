@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -39,6 +40,8 @@ import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+import com.theneotic.vinyltune.data.appicon.VinyltuneAppIcon
+
 @Composable
 fun HomeScreen(
     songs: List<SongEntity>,
@@ -48,6 +51,8 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenAccountSync: () -> Unit,
     onOpenSettings: () -> Unit,
+    activeIcon: VinyltuneAppIcon? = null,
+    onOpenIconPack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -140,16 +145,36 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val iconRes = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: R.drawable.app_logo
+                    val accentColor = remember(activeIcon) {
+                        try {
+                            if (!activeIcon?.accentHex.isNullOrBlank()) {
+                                Color(android.graphics.Color.parseColor(activeIcon.accentHex))
+                            } else null
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
+                            .shadow(
+                                elevation = 6.dp,
+                                shape = RoundedCornerShape(10.dp),
+                                ambientColor = accentColor ?: MaterialTheme.colorScheme.primary,
+                                spotColor = accentColor ?: MaterialTheme.colorScheme.primary
+                            )
                             .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable {
+                                onOpenIconPack?.invoke() ?: onOpenSettings()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.app_logo),
-                            contentDescription = "Logo",
+                            painter = painterResource(id = iconRes),
+                            contentDescription = activeIcon?.title ?: "Vinyltune Logo",
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -159,7 +184,7 @@ fun HomeScreen(
                             text = greeting,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = accentColor ?: MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = activeAccount?.name ?: "Vinyltune",
