@@ -1,51 +1,82 @@
 package com.theneotic.vinylogue.ui.player
 
-import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Spellcheck
-import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.theneotic.vinylogue.data.remote.lyrics.LyricsLine
+import com.theneotic.vinylogue.data.remote.lyrics.LyricsSearchResult
+import com.theneotic.vinylogue.data.remote.lyrics.SyncedLyricsManager
 import com.theneotic.vinylogue.ui.theme.*
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSheet(
     lyrics: List<LyricsLine>,
     currentPositionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
     onSeekTo: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-    songTitle: String = "Vinylogue Audio",
-    artistName: String = "Unknown Artist"
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    songTitle: String,
+    artistName: String,
+    coverUrl: String?,
+    onDismiss: () -> Unit,
+    onLyricsUpdated: (List<LyricsLine>) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val appearance = LocalAppearance.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    val lyricsManager = remember { SyncedLyricsManager(context) }
     val listState = rememberLazyListState()
-    var showTranslation by remember { mutableStateOf(false) }
-    var showRomanization by remember { mutableStateOf(false) }
+
+    var showSearchSheet by remember { mutableStateOf(false) }
     var showTypographyControls by remember { mutableStateOf(false) }
-    var showQuoteCardDialog by remember { mutableStateOf(false) }
-    var customFontSizeSp by remember { mutableFloatStateOf(22f) }
+    var customFontSizeSp by remember { mutableFloatStateOf(23f) }
     var lineSpacingMultiplier by remember { mutableFloatStateOf(1.2f) }
 
     val activeIndex = remember(currentPositionMs, lyrics) {
@@ -61,308 +92,588 @@ fun LyricsSheet(
         }
     }
 
-    Column(
+    val progressFraction = if (durationMs > 0) {
+        (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    val formattedCurrentTime = remember(currentPositionMs) {
+        val totalSec = currentPositionMs / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        String.format("%d:%02d", min, sec)
+    }
+
+    val formattedDuration = remember(durationMs) {
+        val totalSec = durationMs / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        String.format("%d:%02d", min, sec)
+    }
+
+    val playPauseScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1.05f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "playScale"
+    )
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xE60A0A0E))
-            .padding(horizontal = 24.dp)
-    ) {
-        // Header Controls
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "SYNCHRONIZED LYRICS",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-                color = VinylGold
+            .background(
+                if (appearance.themeMode == ThemeMode.LIGHT) Color(0xFFF9FAFB)
+                else if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack
+                else Color(0xFF0A0A0E)
             )
+    ) {
+        // Ambient Album Blur Glow Backdrop
+        if (!coverUrl.isNullOrBlank()) {
+            Image(
+                painter = rememberAsyncImagePainter(coverUrl),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(70.dp)
+                    .alpha(if (appearance.themeMode == ThemeMode.LIGHT) 0.15f else 0.32f)
+            )
+        }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Typography Settings Toggle
-                IconButton(onClick = { showTypographyControls = !showTypographyControls }) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 1. Top Track Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Collapse Chevron
+                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.FormatSize,
-                        contentDescription = "Typography Settings",
-                        tint = if (showTypographyControls) VinylGold else TextSecondary,
-                        modifier = Modifier.size(20.dp)
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Back to Player",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
 
-                // Romanization / Phonetics Toggle
-                IconButton(onClick = { showRomanization = !showRomanization }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Spellcheck,
-                        contentDescription = "Romanization",
-                        tint = if (showRomanization) VinylGold else TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.width(6.dp))
 
-                // Translation Toggle
-                IconButton(onClick = { showTranslation = !showTranslation }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Translate,
-                        contentDescription = "Translate",
-                        tint = if (showTranslation) VinylGold else TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                // Share Quote Card
-                if (lyrics.isNotEmpty()) {
-                    IconButton(onClick = { showQuoteCardDialog = true }) {
+                // Song Cover Thumbnail
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!coverUrl.isNullOrBlank()) {
+                        Image(
+                            painter = rememberAsyncImagePainter(
+                                ImageRequest.Builder(context)
+                                    .data(coverUrl)
+                                    .crossfade(true)
+                                    .build()
+                            ),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
                         Icon(
-                            imageVector = Icons.Rounded.FormatQuote,
-                            contentDescription = "Quote Card",
-                            tint = TextSecondary,
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Title & Artist
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = songTitle,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = artistName,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Header Utility Actions: Search Lyrics & Typography
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { showTypographyControls = !showTypographyControls },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FormatSize,
+                            contentDescription = "Typography",
+                            tint = if (showTypographyControls) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showSearchSheet = true },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search Lyrics",
+                            tint = primaryColor,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
-        }
 
-        // Expandable Typography Slider Bar (Font Size & Line Spacing)
-        AnimatedVisibility(visible = showTypographyControls) {
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+            // Typography Controls Drawer
+            AnimatedVisibility(visible = showTypographyControls) {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Font Size", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${customFontSizeSp.toInt()} sp", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                        }
+                        Slider(
+                            value = customFontSizeSp,
+                            onValueChange = { customFontSizeSp = it },
+                            valueRange = 16f..34f,
+                            colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Line Spacing", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(String.format("%.1fx", lineSpacingMultiplier), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                        }
+                        Slider(
+                            value = lineSpacingMultiplier,
+                            onValueChange = { lineSpacingMultiplier = it },
+                            valueRange = 1.0f..1.8f,
+                            colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor)
+                        )
+                    }
+                }
+            }
+
+            // 2. Synchronized Lyrics Canvas
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (lyrics.isEmpty()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lyrics,
+                                contentDescription = null,
+                                tint = primaryColor,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "No synchronized lyrics found",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = "Find lyrics matching this track from online providers.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        Button(
+                            onClick = { showSearchSheet = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
+                        ) {
+                            Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Search Lyrics Online", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = 60.dp),
+                        verticalArrangement = Arrangement.spacedBy((16 * lineSpacingMultiplier).dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        itemsIndexed(lyrics) { index, line ->
+                            val isActive = index == activeIndex
+
+                            val scale by animateFloatAsState(
+                                targetValue = if (isActive) 1.04f else 1.0f,
+                                label = "lyricScale"
+                            )
+
+                            val textColor = if (isActive) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scale(scale)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onSeekTo(line.startTimeMs)
+                                    }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = line.text,
+                                    fontSize = customFontSizeSp.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = textColor,
+                                    lineHeight = (customFontSizeSp * 1.35f).sp
+                                )
+
+                                if (!line.translation.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = line.translation,
+                                        fontSize = (customFontSizeSp * 0.72f).sp,
+                                        color = if (isActive) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Bottom Playback Controls Bar
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    // Font Size Slider
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Font Size", fontSize = 12.sp, color = TextSecondary)
-                        Text("${customFontSizeSp.toInt()} sp", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = VinylGold)
-                    }
-                    Slider(
-                        value = customFontSizeSp,
-                        onValueChange = { customFontSizeSp = it },
-                        valueRange = 16f..32f,
-                        colors = SliderDefaults.colors(thumbColor = VinylGold, activeTrackColor = VinylGold)
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Line Spacing Slider
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Line Spacing", fontSize = 12.sp, color = TextSecondary)
-                        Text(String.format("%.1fx", lineSpacingMultiplier), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = VinylGold)
-                    }
-                    Slider(
-                        value = lineSpacingMultiplier,
-                        onValueChange = { lineSpacingMultiplier = it },
-                        valueRange = 1.0f..1.8f,
-                        colors = SliderDefaults.colors(thumbColor = VinylGold, activeTrackColor = VinylGold)
-                    )
-                }
-            }
-        }
-
-        if (lyrics.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Acoustic instrumental or lyrics not available for this track.",
-                    fontSize = 14.sp,
-                    color = TextSecondary,
-                    textAlign = TextAlign.Center
+                // Seek Bar & Time
+                Slider(
+                    value = progressFraction,
+                    onValueChange = { frac ->
+                        val targetMs = (frac * durationMs).toLong()
+                        onSeekTo(targetMs)
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = primaryColor,
+                        activeTrackColor = primaryColor,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(vertical = 40.dp),
-                verticalArrangement = Arrangement.spacedBy((16 * lineSpacingMultiplier).dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(lyrics) { index, line ->
-                    val isActive = index == activeIndex
-                    val isPast = index < activeIndex
 
-                    val textColor = when {
-                        isActive -> VinylGold
-                        isPast -> TextSecondary.copy(alpha = 0.5f)
-                        else -> TextPrimary.copy(alpha = 0.85f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = formattedCurrentTime, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = formattedDuration, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Transport Buttons (Prev, Play/Pause, Next)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSkipPrevious()
+                        },
+                        modifier = Modifier.size(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FastRewind,
+                            contentDescription = "Previous",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(38.dp)
+                        )
                     }
 
-                    val activeFontSize = customFontSizeSp.sp
-                    val inactiveFontSize = (customFontSizeSp * 0.78f).sp
-                    val fontSize = if (isActive) activeFontSize else inactiveFontSize
-                    val fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
-
-                    Column(
+                    // Play/Pause Big Circle
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSeekTo(line.startTimeMs) }
-                            .padding(vertical = (4 * lineSpacingMultiplier).dp)
+                            .size(62.dp)
+                            .scale(playPauseScale)
+                            .clip(CircleShape)
+                            .background(primaryColor)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onPlayPause()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        // Romanization phonetics above line
-                        if (showRomanization && !line.romanization.isNullOrBlank()) {
-                            Text(
-                                text = line.romanization,
-                                fontSize = (fontSize.value * 0.65f).sp,
-                                color = VinylGold.copy(alpha = 0.85f),
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                        }
-
-                        Text(
-                            text = line.text,
-                            fontSize = fontSize,
-                            fontWeight = fontWeight,
-                            color = textColor,
-                            lineHeight = (fontSize.value * lineSpacingMultiplier * 1.35f).sp
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = "Play/Pause",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(34.dp)
                         )
+                    }
 
-                        if (showTranslation && !line.translation.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = line.translation,
-                                fontSize = (fontSize.value * 0.7f).sp,
-                                color = TextSecondary,
-                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                            )
-                        }
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSkipNext()
+                        },
+                        modifier = Modifier.size(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FastForward,
+                            contentDescription = "Next",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(38.dp)
+                        )
                     }
                 }
             }
         }
     }
 
-    // Quote Card Share Dialog
-    if (showQuoteCardDialog && lyrics.isNotEmpty()) {
-        val activeLine = lyrics.getOrNull(activeIndex) ?: lyrics.first()
-        Dialog(onDismissRequest = { showQuoteCardDialog = false }) {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+    // 4. Lyrics Online Search Dialog
+    if (showSearchSheet) {
+        LyricsSearchDialog(
+            initialQuery = "$songTitle $artistName".trim(),
+            lyricsManager = lyricsManager,
+            onDismiss = { showSearchSheet = false },
+            onSelectResult = { selectedResult ->
+                scope.launch {
+                    val rawSynced = selectedResult.syncedLyrics
+                    if (!rawSynced.isNullOrBlank()) {
+                        val parsed = lyricsManager.parseLrcLines(rawSynced)
+                        onLyricsUpdated(parsed)
+                        Toast.makeText(context, "Loaded synced lyrics for ${selectedResult.trackName}", Toast.LENGTH_SHORT).show()
+                    } else if (!selectedResult.plainLyrics.isNullOrBlank()) {
+                        val plainLines = selectedResult.plainLyrics.lines().filter { it.isNotBlank() }.mapIndexed { idx, line ->
+                            LyricsLine(startTimeMs = idx * 3000L, text = line.trim())
+                        }
+                        onLyricsUpdated(plainLines)
+                        Toast.makeText(context, "Loaded plain lyrics", Toast.LENGTH_SHORT).show()
+                    }
+                    showSearchSheet = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun LyricsSearchDialog(
+    initialQuery: String,
+    lyricsManager: SyncedLyricsManager,
+    onDismiss: () -> Unit,
+    onSelectResult: (LyricsSearchResult) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf(initialQuery) }
+    var isSearching by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<LyricsSearchResult>>(emptyList()) }
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    LaunchedEffect(Unit) {
+        if (query.isNotBlank()) {
+            isSearching = true
+            results = lyricsManager.searchOnlineLyrics(query)
+            isSearching = false
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 540.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "VINYLOGUE QUOTE CARD",
-                        fontSize = 11.sp,
+                        text = "SEARCH LYRICS",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = VinylGold
+                        letterSpacing = 1.sp,
+                        color = primaryColor
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureBlack),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "“",
-                                fontSize = 42.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = VinylGold,
-                                lineHeight = 30.sp
-                            )
-                            Text(
-                                text = activeLine.text,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
-                                textAlign = TextAlign.Center
-                            )
-                            if (!activeLine.translation.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = activeLine.translation,
-                                    fontSize = 13.sp,
-                                    color = TextSecondary,
-                                    textAlign = TextAlign.Center,
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "— $songTitle",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = VinylGold
-                            )
-                            Text(
-                                text = artistName,
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
-                        }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showQuoteCardDialog = false },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
-                        ) {
-                            Text("Close", fontSize = 12.sp)
+                // Query input
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Song title or artist...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            scope.launch {
+                                isSearching = true
+                                results = lyricsManager.searchOnlineLyrics(query)
+                                isSearching = false
+                            }
+                        }) {
+                            Icon(Icons.Rounded.Search, contentDescription = "Search", tint = primaryColor)
                         }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedBorderColor = primaryColor,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                        Button(
-                            onClick = {
-                                val shareText = buildString {
-                                    append("“").append(activeLine.text).append("”\n")
-                                    if (!activeLine.translation.isNullOrBlank()) {
-                                        append("(").append(activeLine.translation).append(")\n")
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (isSearching) {
+                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = primaryColor, modifier = Modifier.size(32.dp))
+                    }
+                } else if (results.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                        Text("No lyrics found. Try another query.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    ) {
+                        itemsIndexed(results) { _, item ->
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectResult(item) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.trackName,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = item.artistName + if (!item.albumName.isNullOrBlank()) " • ${item.albumName}" else "",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-                                    append("\n— ").append(songTitle).append(" • ").append(artistName)
-                                    append("\n\n🎶 Listened on Vinylogue")
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (item.isSynced) primaryColor.copy(alpha = 0.18f)
+                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (item.isSynced) "SYNCED" else "PLAIN",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (item.isSynced) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                val sendIntent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                    type = "text/plain"
-                                }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share Lyric Quote"))
-                                showQuoteCardDialog = false
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = VinylGold)
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, tint = PureBlack, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share", fontSize = 12.sp, color = PureBlack, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

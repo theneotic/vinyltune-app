@@ -24,6 +24,20 @@ data class LyricsLine(
 )
 
 /**
+ * Data model for online lyrics search results.
+ */
+data class LyricsSearchResult(
+    val id: String,
+    val trackName: String,
+    val artistName: String,
+    val albumName: String?,
+    val durationSec: Int,
+    val isSynced: Boolean,
+    val syncedLyrics: String?,
+    val plainLyrics: String?
+)
+
+/**
  * SyncedLyricsManager retrieves, parses, and provides synchronized LRC lyrics
  * with millimeter-level timestamps for live synchronized playback display.
  */
@@ -37,6 +51,94 @@ class SyncedLyricsManager(private val context: Context) {
     private val lyricsCacheDir = File(context.cacheDir, "vinylogue_lyrics").apply { mkdirs() }
 
     private val lrcPattern = Pattern.compile("""\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)""")
+
+    suspend fun fetchSyncedLines(
+        title: String,
+        artist: String,
+        durationSec: Int = 0
+    ): List<LyricsLine> = withContext(Dispatchers.IO) {
+        val json = getLyrics(title, artist, durationSec)
+        val linesArray = json.optJSONArray("lines")
+        val result = mutableListOf<LyricsLine>()
+        if (linesArray != null) {
+            for (i in 0 until linesArray.length()) {
+                val item = linesArray.getJSONObject(i)
+                result.add(
+                    LyricsLine(
+                        startTimeMs = item.optLong("timeMs", 0L),
+                        text = item.optString("text", "")
+                    )
+                )
+            }
+        }
+        if (result.isEmpty()) {
+            val plain = json.optString("plain", "")
+            if (plain.isNotBlank()) {
+                plain.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
+                    result.add(LyricsLine(startTimeMs = idx * 3000L, text = line.trim()))
+                }
+            }
+        }
+        result
+    }
+
+    suspend fun searchOnlineLyrics(query: String): List<LyricsSearchResult> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        val results = mutableListOf<LyricsSearchResult>()
+        try {
+            val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
+            val url = "https://lrclib.net/api/search?q=$encQuery"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Vinylogue/2.4 (Android; Kotlin)")
+                .build()
+
+            val response = httpClient.newCall(request).execute()
+            val body = response.body?.string().orEmpty()
+            if (response.isSuccessful && body.isNotBlank()) {
+                val array = JSONArray(body)
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    val synced = item.optString("syncedLyrics", "")
+                    val plain = item.optString("plainLyrics", "")
+                    results.add(
+                        LyricsSearchResult(
+                            id = item.optString("id", i.toString()),
+                            trackName = item.optString("trackName", "Unknown"),
+                            artistName = item.optString("artistName", "Unknown"),
+                            albumName = item.optString("albumName", null),
+                            durationSec = item.optInt("duration", 0),
+                            isSynced = synced.isNotBlank(),
+                            syncedLyrics = synced.ifBlank { null },
+                            plainLyrics = plain.ifBlank { null }
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Lyrics search error: ${e.message}")
+        }
+        results
+    }
+
+    fun parseLrcLines(rawLrc: String): List<LyricsLine> {
+        val result = mutableListOf<LyricsLine>()
+        if (rawLrc.isBlank()) return result
+        val lines = rawLrc.lines()
+        for (line in lines) {
+            val matcher = lrcPattern.matcher(line.trim())
+            if (matcher.matches()) {
+                val minutes = matcher.group(1)?.toLongOrNull() ?: 0L
+                val seconds = matcher.group(2)?.toLongOrNull() ?: 0L
+                val millisRaw = matcher.group(3) ?: "0"
+                val millis = if (millisRaw.length == 2) millisRaw.toLong() * 10 else millisRaw.toLong()
+                val text = matcher.group(4)?.trim().orEmpty()
+                val timeMs = (minutes * 60 + seconds) * 1000 + millis
+                result.add(LyricsLine(startTimeMs = timeMs, text = text))
+            }
+        }
+        return result
+    }
 
     suspend fun getLyrics(
         title: String,
