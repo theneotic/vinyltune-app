@@ -22,26 +22,26 @@ import androidx.compose.material3.MaterialTheme
 fun Modifier.shimmer(): Modifier = composed {
     val transition = rememberInfiniteTransition(label = "shimmerTransition")
     val translateAnim by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
+        initialValue = -400f,
+        targetValue = 1400f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(durationMillis = 1300, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmerTranslate"
     )
 
     val baseColor = MaterialTheme.colorScheme.surfaceVariant
-    val highlightColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
+    val highlightColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
     val shimmerColors = listOf(
-        baseColor.copy(alpha = 0.5f),
-        baseColor,
-        baseColor.copy(alpha = 0.5f)
+        baseColor.copy(alpha = 0.45f),
+        highlightColor,
+        baseColor.copy(alpha = 0.45f)
     )
 
     val brush = Brush.linearGradient(
         colors = shimmerColors,
-        start = Offset.Zero,
+        start = Offset(x = translateAnim - 350f, y = translateAnim - 350f),
         end = Offset(x = translateAnim, y = translateAnim)
     )
 

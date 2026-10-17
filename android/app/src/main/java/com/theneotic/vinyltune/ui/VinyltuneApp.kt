@@ -290,16 +290,8 @@ fun VinyltuneApp(
     } else 0f
 
     VinyltuneTheme(appearance = appearance, dynamicColor = dynamicTrackColor) {
-        if (showSplash) {
-            SplashIntroScreen(
-                activeIcon = activeIcon,
-                onAnimationFinished = {
-                    showSplash = false
-                }
-            )
-        } else {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Scaffold(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
                         if (!isPlayerExpanded) {
@@ -526,7 +518,20 @@ fun VinyltuneApp(
                         onDismiss = { showIconPackSheet = false }
                     )
                 }
+
+                // 6. Smooth Cinematic Splash Intro Overlay
+                AnimatedVisibility(
+                    visible = showSplash,
+                    enter = fadeIn(),
+                    exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(durationMillis = 350))
+                ) {
+                    SplashIntroScreen(
+                        activeIcon = activeIcon,
+                        onAnimationFinished = {
+                            showSplash = false
+                        }
+                    )
+                }
             }
         }
     }
-}

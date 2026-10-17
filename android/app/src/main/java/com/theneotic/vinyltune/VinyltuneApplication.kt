@@ -35,6 +35,19 @@ class VinyltuneApplication : Application() {
             GlobalLog.append(android.util.Log.INFO, "Vinyltune", "Vinyltune Application launching native core...")
         } catch (_: Exception) {}
 
+        // Global Uncaught Exception Handler to capture all crash traces
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val stackTrace = android.util.Log.getStackTraceString(throwable)
+                GlobalLog.append(android.util.Log.ERROR, "CrashDump", "FATAL EXCEPTION on thread ${thread.name}: $stackTrace")
+                Timber.e(throwable, "Fatal uncaught crash intercepted on ${thread.name}")
+                val crashFile = java.io.File(filesDir, "last_crash_dump.txt")
+                crashFile.writeText("Thread: ${thread.name}\nTime: ${System.currentTimeMillis()}\nStackTrace:\n$stackTrace")
+            } catch (_: Exception) {}
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
+
         // Initialize Room Database
         database = VinyltuneDatabase.getInstance(this)
 

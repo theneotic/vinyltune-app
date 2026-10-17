@@ -42,8 +42,8 @@ class VinyltuneAppIconManager(private val context: Context) {
                 subtitle = "Original signature vinyl turntable emblem",
                 author = "Vinyltune Studio",
                 accentHex = "#E50914",
-                iconDrawableResId = R.mipmap.ic_launcher,
-                heroDrawableResId = R.mipmap.ic_launcher,
+                iconDrawableResId = R.drawable.app_logo,
+                heroDrawableResId = R.drawable.app_logo,
                 aliasClassName = "com.theneotic.vinyltune.launcher.DefaultIconAlias",
                 isDefault = true
             ),

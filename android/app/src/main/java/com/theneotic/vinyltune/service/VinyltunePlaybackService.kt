@@ -114,7 +114,11 @@ class VinyltunePlaybackService : MediaSessionService() {
             }
         })
 
-        startForegroundNotification()
+        try {
+            startForegroundNotification()
+        } catch (e: Exception) {
+            Timber.w(e, "Deferred initial foreground notification")
+        }
     }
 
     fun getEqualizerManager(): HardwareEqualizerManager? = equalizerManager
@@ -138,15 +142,27 @@ class VinyltunePlaybackService : MediaSessionService() {
     private var currentArtist: String = "Turntable Ready"
 
     private fun startForegroundNotification() {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(currentTitle)
-            .setContentText(currentArtist)
-            .setSmallIcon(R.drawable.ic_vinyl)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
+        try {
+            val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle(currentTitle)
+                .setContentText(currentArtist)
+                .setSmallIcon(R.drawable.ic_vinyl)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
 
-        startForeground(NOTIFICATION_ID, notification)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Foreground notification start deferred or not permitted in current state")
+        }
     }
 
     fun playStream(

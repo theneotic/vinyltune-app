@@ -145,7 +145,12 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val iconRes = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: R.drawable.app_logo
+                    val iconRes = try {
+                        val res = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: R.drawable.app_logo
+                        if (res != 0 && res != R.mipmap.ic_launcher) res else R.drawable.app_logo
+                    } catch (_: Exception) {
+                        R.drawable.app_logo
+                    }
                     val accentColor = remember(activeIcon) {
                         try {
                             if (!activeIcon?.accentHex.isNullOrBlank()) {

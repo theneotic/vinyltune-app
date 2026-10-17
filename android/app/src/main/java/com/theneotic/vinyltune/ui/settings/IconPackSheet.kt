@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.theneotic.vinyltune.data.appicon.VinyltuneAppIcon
 import com.theneotic.vinyltune.data.appicon.VinyltuneAppIconManager
+import com.theneotic.vinyltune.R
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -354,6 +355,7 @@ private fun SpotlightShowcaseCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Left: Large Hero Emblem
+                    val heroRes = if (icon.heroDrawableResId != 0 && icon.heroDrawableResId != R.mipmap.ic_launcher) icon.heroDrawableResId else R.drawable.app_logo
                     Box(
                         modifier = Modifier
                             .size(118.dp)
@@ -363,7 +365,7 @@ private fun SpotlightShowcaseCard(
                             .border(1.5.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                     ) {
                         Image(
-                            painter = painterResource(id = icon.heroDrawableResId),
+                            painter = painterResource(id = heroRes),
                             contentDescription = icon.title,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
@@ -389,6 +391,7 @@ private fun SpotlightShowcaseCard(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        val dockRes = if (icon.iconDrawableResId != 0 && icon.iconDrawableResId != R.mipmap.ic_launcher) icon.iconDrawableResId else R.drawable.app_logo
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
@@ -396,7 +399,7 @@ private fun SpotlightShowcaseCard(
                                 .clip(RoundedCornerShape(14.dp))
                         ) {
                             Image(
-                                painter = painterResource(id = icon.iconDrawableResId),
+                                painter = painterResource(id = dockRes),
                                 contentDescription = icon.title,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -530,8 +533,9 @@ private fun IconGridCard(
                         .shadow(6.dp, RoundedCornerShape(16.dp), spotColor = accentColor)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
+                    val gridRes = if (icon.iconDrawableResId != 0 && icon.iconDrawableResId != R.mipmap.ic_launcher) icon.iconDrawableResId else R.drawable.app_logo
                     Image(
-                        painter = painterResource(id = icon.iconDrawableResId),
+                        painter = painterResource(id = gridRes),
                         contentDescription = icon.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
