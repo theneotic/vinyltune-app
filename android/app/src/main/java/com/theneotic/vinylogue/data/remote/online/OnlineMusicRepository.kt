@@ -32,6 +32,195 @@ class OnlineMusicRepository(private val context: Context) {
         private const val PLAYER_URL = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         private const val ORIGIN = "https://music.youtube.com"
+        @Volatile private var cachedVisitorData: String? = null
+        private const val VISITOR_URL = "https://music.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"
+    }
+
+    private fun getOrFetchVisitorData(): String {
+        cachedVisitorData?.let { return it }
+        try {
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+            }
+            val req = Request.Builder()
+                .url(VISITOR_URL)
+                .header("User-Agent", USER_AGENT)
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            httpClient.newCall(req).execute().use { response ->
+                if (response.isSuccessful) {
+                    val root = JSONObject(response.body?.string().orEmpty())
+                    val vd = root.optJSONObject("responseContext")?.optString("visitorData")
+                    if (!vd.isNullOrBlank()) {
+                        cachedVisitorData = vd
+                        return vd
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "VisitorData", "Failed to fetch visitorData: ${e.message}")
+        }
+        return cachedVisitorData ?: "CgsxOWNRRUFKQmlTZyirv8rWBjIKCgJJThIEGgAgWA%3D%3D"
+    }
+
+    suspend fun resolveStreamUrl(videoId: String, cookies: String? = null): String? = withContext(Dispatchers.IO) {
+        if (videoId.isBlank()) return@withContext null
+        val visitorData = getOrFetchVisitorData()
+
+        // Strategy 1: ANDROID_VR Client with Visitor ID (High Fidelity Direct Audio Streams)
+        try {
+            val vrBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "ANDROID_VR")
+                        put("clientVersion", "1.65.10")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("videoId", videoId)
+            }
+
+            val vrReq = Request.Builder()
+                .url(PLAYER_URL)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Quest 3)")
+                .header("X-Goog-Visitor-Id", visitorData)
+                .post(vrBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            httpClient.newCall(vrReq).execute().use { response ->
+                if (response.isSuccessful) {
+                    val jsonStr = response.body?.string().orEmpty()
+                    val root = JSONObject(jsonStr)
+                    val streamingData = root.optJSONObject("streamingData")
+                    if (streamingData != null) {
+                        val adaptiveFormats = streamingData.optJSONArray("adaptiveFormats")
+                        if (adaptiveFormats != null) {
+                            var bestUrl: String? = null
+                            var bestBitrate = -1
+                            for (i in 0 until adaptiveFormats.length()) {
+                                val fmt = adaptiveFormats.getJSONObject(i)
+                                val mime = fmt.optString("mimeType", "")
+                                if (mime.startsWith("audio/")) {
+                                    val directUrl = fmt.optString("url", "")
+                                    val bitrate = fmt.optInt("bitrate", 0)
+                                    val itag = fmt.optInt("itag", 0)
+                                    if (directUrl.isNotBlank()) {
+                                        // Prefer Opus (itag 251) or higher bitrate audio
+                                        if (itag == 251 || bitrate > bestBitrate) {
+                                            bestUrl = directUrl
+                                            bestBitrate = bitrate
+                                        }
+                                    }
+                                }
+                            }
+                            if (!bestUrl.isNullOrBlank()) {
+                                GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved direct stream via ANDROID_VR for $videoId (bitrate: $bestBitrate)")
+                                return@withContext bestUrl
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "ANDROID_VR stream error: ${e.message}")
+        }
+
+        // Strategy 2: WEB_REMIX with User Authentication Cookies
+        try {
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("videoId", videoId)
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(PLAYER_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .header("X-Goog-Visitor-Id", visitorData)
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth ->
+                    reqBuilder.header("Authorization", auth)
+                }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
+                if (response.isSuccessful) {
+                    val root = JSONObject(response.body?.string().orEmpty())
+                    val streamingData = root.optJSONObject("streamingData")
+                    if (streamingData != null) {
+                        val adaptiveFormats = streamingData.optJSONArray("adaptiveFormats")
+                        if (adaptiveFormats != null) {
+                            for (i in 0 until adaptiveFormats.length()) {
+                                val fmt = adaptiveFormats.getJSONObject(i)
+                                if (fmt.optString("mimeType").startsWith("audio/")) {
+                                    val url = fmt.optString("url", "")
+                                    if (url.isNotBlank()) return@withContext url
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "WEB_REMIX stream error: ${e.message}")
+        }
+
+        // Strategy 3: Fast Distributed Public Media Nodes
+        val mirrorEndpoints = listOf(
+            "https://inv.nadeko.net/api/v1/videos/$videoId?fields=adaptiveFormats,formatStreams",
+            "https://invidious.nerdvpn.de/api/v1/videos/$videoId?fields=adaptiveFormats,formatStreams",
+            "https://yewtu.be/api/v1/videos/$videoId?fields=adaptiveFormats,formatStreams"
+        )
+        for (mirror in mirrorEndpoints) {
+            try {
+                val req = Request.Builder()
+                    .url(mirror)
+                    .header("User-Agent", USER_AGENT)
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val root = JSONObject(resp.body?.string().orEmpty())
+                        val adaptive = root.optJSONArray("adaptiveFormats")
+                        if (adaptive != null) {
+                            for (i in 0 until adaptive.length()) {
+                                val item = adaptive.getJSONObject(i)
+                                val type = item.optString("type", "")
+                                if (type.startsWith("audio/")) {
+                                    val u = item.optString("url", "")
+                                    if (u.isNotBlank()) {
+                                        GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved audio stream via mirror for $videoId")
+                                        return@withContext u
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        null
     }
 
     suspend fun searchOnline(query: String, cookies: String? = null): List<SongEntity> = withContext(Dispatchers.IO) {
@@ -66,6 +255,11 @@ class OnlineMusicRepository(private val context: Context) {
             httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return@withContext emptyList()
                 val jsonStr = response.body?.string().orEmpty()
+                try {
+                    val root = JSONObject(jsonStr)
+                    val vd = root.optJSONObject("responseContext")?.optString("visitorData")
+                    if (!vd.isNullOrBlank()) cachedVisitorData = vd
+                } catch (_: Exception) {}
                 parseSearchResults(jsonStr)
             }
         } catch (e: Exception) {
@@ -105,113 +299,17 @@ class OnlineMusicRepository(private val context: Context) {
             httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return@withContext HomeDiscoveryData()
                 val jsonStr = response.body?.string().orEmpty()
+                try {
+                    val root = JSONObject(jsonStr)
+                    val vd = root.optJSONObject("responseContext")?.optString("visitorData")
+                    if (!vd.isNullOrBlank()) cachedVisitorData = vd
+                } catch (_: Exception) {}
                 parseHomeSections(jsonStr)
             }
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "OnlineHome", "Home browse error: ${e.message}")
             HomeDiscoveryData()
         }
-    }
-
-    suspend fun resolveStreamUrl(videoId: String, cookies: String? = null): String? = withContext(Dispatchers.IO) {
-        try {
-            // First attempt: WEB_REMIX with user cookies or standard player endpoint
-            val reqBody = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", JSONObject().apply {
-                        put("clientName", "WEB_REMIX")
-                        put("clientVersion", "1.20241015.01.00")
-                        put("hl", "en")
-                        put("gl", "US")
-                    })
-                })
-                put("videoId", videoId)
-                put("playbackContext", JSONObject().apply {
-                    put("contentPlaybackContext", JSONObject().apply {
-                        put("html5Preference", "HTML5_PREF_WANTS")
-                        put("signatureTimestamp", 19900)
-                    })
-                })
-            }
-
-            val reqBuilder = Request.Builder()
-                .url(PLAYER_URL)
-                .header("User-Agent", USER_AGENT)
-                .header("Origin", ORIGIN)
-                .header("Referer", "$ORIGIN/")
-                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
-
-            if (!cookies.isNullOrBlank()) {
-                reqBuilder.header("Cookie", cookies)
-                extractSapisidHash(cookies)?.let { auth ->
-                    reqBuilder.header("Authorization", auth)
-                }
-            }
-
-            httpClient.newCall(reqBuilder.build()).execute().use { response ->
-                if (response.isSuccessful) {
-                    val jsonStr = response.body?.string().orEmpty()
-                    val jsonObj = JSONObject(jsonStr)
-                    val streamingData = jsonObj.optJSONObject("streamingData")
-                    if (streamingData != null) {
-                        val adaptiveFormats = streamingData.optJSONArray("adaptiveFormats")
-                        if (adaptiveFormats != null) {
-                            for (i in 0 until adaptiveFormats.length()) {
-                                val fmt = adaptiveFormats.getJSONObject(i)
-                                val mime = fmt.optString("mimeType", "")
-                                if (mime.startsWith("audio/")) {
-                                    val url = fmt.optString("url", "")
-                                    if (url.isNotBlank()) return@withContext url
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Fallback: Android client player endpoint
-            val androidBody = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", JSONObject().apply {
-                        put("clientName", "ANDROID")
-                        put("clientVersion", "19.29.37")
-                        put("androidSdkVersion", 34)
-                        put("hl", "en")
-                        put("gl", "US")
-                    })
-                })
-                put("videoId", videoId)
-            }
-
-            val androidReq = Request.Builder()
-                .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-                .header("User-Agent", "com.google.android.youtube/19.29.37 (Linux; U; Android 14)")
-                .post(androidBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            httpClient.newCall(androidReq).execute().use { response ->
-                if (response.isSuccessful) {
-                    val jsonStr = response.body?.string().orEmpty()
-                    val jsonObj = JSONObject(jsonStr)
-                    val streamingData = jsonObj.optJSONObject("streamingData")
-                    if (streamingData != null) {
-                        val formats = streamingData.optJSONArray("adaptiveFormats")
-                        if (formats != null) {
-                            for (i in 0 until formats.length()) {
-                                val fmt = formats.getJSONObject(i)
-                                if (fmt.optString("mimeType").startsWith("audio/")) {
-                                    val url = fmt.optString("url")
-                                    if (url.isNotBlank()) return@withContext url
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "Resolution error for $videoId: ${e.message}")
-        }
-        null
     }
 
     private fun parseSearchResults(jsonStr: String): List<SongEntity> {

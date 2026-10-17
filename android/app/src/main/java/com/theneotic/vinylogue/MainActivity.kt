@@ -23,6 +23,9 @@ import com.theneotic.vinylogue.ui.VinylogueApp
 import com.theneotic.vinylogue.core.logcat.GlobalLogTree
 import timber.log.Timber
 
+import android.content.Intent
+import com.theneotic.vinylogue.service.VinyloguePlaybackService
+
 class MainActivity : BridgeActivity() {
 
     private var audioManager: AudioManager? = null
@@ -41,6 +44,14 @@ class MainActivity : BridgeActivity() {
         } catch (ignored: Exception) {}
 
         super.onCreate(savedInstanceState)
+
+        // Proactively start Playback MediaSession Service
+        try {
+            val serviceIntent = Intent(this, VinyloguePlaybackService::class.java)
+            startService(serviceIntent)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to initialize VinyloguePlaybackService")
+        }
 
         // Native Kotlin & Jetpack Compose Flagship Experience
         val database = VinylogueDatabase.getInstance(this)

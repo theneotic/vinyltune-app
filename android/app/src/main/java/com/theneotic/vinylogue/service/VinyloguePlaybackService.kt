@@ -62,7 +62,17 @@ class VinyloguePlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
+        val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(15000)
+
+        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(httpDataSourceFactory)
+
         exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setHandleAudioBecomingNoisy(true)
@@ -85,6 +95,15 @@ class VinyloguePlaybackService : MediaSessionService() {
                 if (isPlaying) {
                     startSponsorBlockWatcher()
                 }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Timber.e(error, "ExoPlayer error: ${error.errorCodeName} (${error.message})")
+                com.theneotic.vinylogue.core.logcat.GlobalLog.append(
+                    android.util.Log.ERROR,
+                    "Playback",
+                    "Playback error: ${error.errorCodeName} - ${error.message}"
+                )
             }
         })
 

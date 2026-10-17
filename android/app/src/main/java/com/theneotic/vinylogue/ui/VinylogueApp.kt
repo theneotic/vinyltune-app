@@ -24,6 +24,7 @@ import com.theneotic.vinylogue.core.download.VinylogueDownloadManager
 import com.theneotic.vinylogue.core.recognition.AcousticMusicRecognitionEngine
 import com.theneotic.vinylogue.data.remote.auth.YouTubeSyncManager
 import com.theneotic.vinylogue.data.remote.lyrics.LyricsLine
+import com.theneotic.vinylogue.data.remote.lyrics.SyncedLyricsManager
 import com.theneotic.vinylogue.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinylogue.service.VinyloguePlaybackService
 import com.theneotic.vinylogue.ui.auth.YouTubeLoginDialog
@@ -39,9 +40,11 @@ import com.theneotic.vinylogue.ui.recognition.MusicRecognitionScreen
 import com.theneotic.vinylogue.ui.settings.SettingsScreen
 import com.theneotic.vinylogue.ui.splash.SplashIntroScreen
 import com.theneotic.vinylogue.ui.stats.StatsScreen
+import com.theneotic.vinylogue.ui.theme.ColorExtractor
 import com.theneotic.vinylogue.ui.theme.ThemeRepository
 import com.theneotic.vinylogue.ui.theme.VinylogueAppearance
 import com.theneotic.vinylogue.ui.theme.VinylogueTheme
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -112,6 +115,37 @@ fun VinylogueApp(
     var lyrics by remember { mutableStateOf<List<LyricsLine>>(emptyList()) }
     var isAutoMixEnabled by remember { mutableStateOf(true) }
 
+    val lyricsManager = remember { SyncedLyricsManager(context) }
+    var dynamicTrackColor by remember { mutableStateOf<Color?>(null) }
+
+    // Proactively start service if not yet bound
+    LaunchedEffect(Unit) {
+        try {
+            context.startService(android.content.Intent(context, VinyloguePlaybackService::class.java))
+        } catch (_: Exception) {}
+    }
+
+    // Dynamic Theme extraction from currently playing song's artwork
+    LaunchedEffect(currentSong?.coverUrl, appearance.dynamicAlbumColorsEnabled) {
+        if (appearance.dynamicAlbumColorsEnabled && !currentSong?.coverUrl.isNullOrBlank()) {
+            val extracted = ColorExtractor.extractPrimaryColorFromUrl(context, currentSong?.coverUrl)
+            dynamicTrackColor = extracted
+        } else {
+            dynamicTrackColor = null
+        }
+    }
+
+    // Synchronized lyrics auto-fetching on track change
+    LaunchedEffect(currentSong?.songId) {
+        if (currentSong != null) {
+            val durationSec = (currentSong!!.durationMs / 1000).toInt()
+            val lines = lyricsManager.fetchSyncedLines(currentSong!!.title, currentSong!!.artistName, durationSec)
+            lyrics = lines
+        } else {
+            lyrics = emptyList()
+        }
+    }
+
     // Load initial database data
     LaunchedEffect(Unit) {
         coroutineScope.launch {
@@ -163,7 +197,18 @@ fun VinylogueApp(
     val playTrack: (SongEntity) -> Unit = { songToPlay: SongEntity ->
         currentSong = songToPlay
         coroutineScope.launch {
-            val service = VinyloguePlaybackService.instance
+            var service = VinyloguePlaybackService.instance
+            if (service == null) {
+                try {
+                    context.startService(android.content.Intent(context, VinyloguePlaybackService::class.java))
+                } catch (_: Exception) {}
+                for (i in 0 until 12) {
+                    delay(100)
+                    service = VinyloguePlaybackService.instance
+                    if (service != null) break
+                }
+            }
+
             if (service != null) {
                 var audioUrl = songToPlay.audioUrl ?: songToPlay.localFilePath ?: ""
                 if (audioUrl.isBlank()) {
@@ -235,7 +280,7 @@ fun VinylogueApp(
         (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    VinylogueTheme(appearance = appearance) {
+    VinylogueTheme(appearance = appearance, dynamicColor = dynamicTrackColor) {
         if (showSplash) {
             SplashIntroScreen(
                 onAnimationFinished = {
@@ -441,7 +486,8 @@ fun VinylogueApp(
                                 }
                             }
                         },
-                        onDismiss = { isPlayerExpanded = false }
+                        onDismiss = { isPlayerExpanded = false },
+                        onLyricsUpdated = { newLyrics -> lyrics = newLyrics }
                     )
                 }
 
