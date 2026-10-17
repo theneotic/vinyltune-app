@@ -92,13 +92,15 @@ jobs:
           body: |
             ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
-            Universal release featuring dynamic ArchiveTune-style Icon Packs (10 custom emblem themes), instant launcher activity switching, real-time home header & splash screen reflection, Media3 (ExoPlayer) lossless audio engine, and offline caching.
+            Production release featuring balanced app logo centering, zero-vector gradient crash resolution on Android 14+, seamless background splash overlay transition, and 10 custom icon packs.
 
             ### What's New in v${{ env.APP_VERSION }}
-            - **10 Custom Icon Packs**: Cosmic Noir, Velvet Obsidian, Electric Teal, Golden Vintage, Neon Prism, Cyber Sunset, Midnight Sapphire, Rose Quartz, Sunset Amber, and Jade Emerald.
-            - **Interactive Icon Pack Sheet**: Real-time preview with launcher activity-alias switching and status indicator.
-            - **Unified App Icon Display**: Selected icon immediately reflects in the Splash intro, Home top bar badge, and device launcher.
-            - **Full Rebranding**: Unified Vinyltune experience across all application modules.
+            - **Centered & Balanced App Logo**: Re-calibrated signature "V" monogram alignment with squircle mask, fixing rightward offset across splash, home badge, and launcher.
+            - **Startup Crash Fix**: Resolved 2-second splash screen transition exit by fixing the degenerate linear gradient in `ShimmerHost` and removing adaptive icon mipmap references from Compose painters.
+            - **Foreground Service Stabilization**: Hardened background playback notifications against `ForegroundServiceStartNotAllowedException` on Android 14+ (API 34+).
+            - **Smooth Cinematic Splash Transition**: Re-architected splash intro to overlay on top of pre-warmed background Scaffold with smooth fade-out.
+            - **10 Custom Artisan Icon Packs**: Cosmic Noir, Velvet Obsidian, Electric Teal, Golden Vintage, Neon Prism, Cyber Sunset, Midnight Sapphire, Rose Quartz, Sunset Amber, and Jade Emerald with instant launcher alias switching.
+            - **Lossless Media3 Architecture**: ExoPlayer engine with EBU R128 loudness normalization and vintage vinyl equalizer DSP.
 
             ### Downloads
             - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
