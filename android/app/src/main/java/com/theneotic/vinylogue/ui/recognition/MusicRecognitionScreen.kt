@@ -75,7 +75,7 @@ fun MusicRecognitionScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(MaterialTheme.colorScheme.background)
             .padding(top = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -85,12 +85,12 @@ fun MusicRecognitionScreen(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 3.sp,
-            color = VinylGold
+            color = MaterialTheme.colorScheme.primary
         )
         Text(
             text = "Identify Any Music Playing Around You",
             fontSize = 13.sp,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
         )
 
@@ -102,13 +102,14 @@ fun MusicRecognitionScreen(
         ) {
             // Pulse rings if listening
             if (state is AcousticMusicRecognitionEngine.RecognitionState.Listening) {
+                val pulseColor = MaterialTheme.colorScheme.primary
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .scale(pulseScale)
                 ) {
                     drawCircle(
-                        color = VinylGold.copy(alpha = pulseAlpha),
+                        color = pulseColor.copy(alpha = pulseAlpha),
                         radius = size.width / 2,
                         style = Stroke(width = 3.dp.toPx())
                     )
@@ -123,12 +124,12 @@ fun MusicRecognitionScreen(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                VinylGold.copy(alpha = 0.35f),
-                                DarkSurfaceCard
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.surfaceVariant
                             )
                         )
                     )
-                    .border(2.dp, VinylGold, CircleShape)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (state is AcousticMusicRecognitionEngine.RecognitionState.Listening) {
@@ -149,7 +150,7 @@ fun MusicRecognitionScreen(
                         else -> Icons.Rounded.Mic
                     },
                     contentDescription = "Identify Music",
-                    tint = VinylGold,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(56.dp)
                 )
             }
@@ -170,7 +171,7 @@ fun MusicRecognitionScreen(
             text = statusText,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = if (state is AcousticMusicRecognitionEngine.RecognitionState.Failed) CrimsonVelvet else TextPrimary,
+            color = if (state is AcousticMusicRecognitionEngine.RecognitionState.Failed) CrimsonVelvet else MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp)
         )
@@ -181,11 +182,11 @@ fun MusicRecognitionScreen(
         currentResult?.let { track ->
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .border(1.dp, VinylGold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
             ) {
                 Row(
                     modifier = Modifier
@@ -197,7 +198,7 @@ fun MusicRecognitionScreen(
                         modifier = Modifier
                             .size(60.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceHighlight),
+                            .background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         if (!track.coverUrl.isNullOrBlank()) {
@@ -207,13 +208,13 @@ fun MusicRecognitionScreen(
                                         .data(track.coverUrl)
                                         .crossfade(true)
                                         .build()
-                                ),
+                                    ),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
-                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = VinylGold)
+                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
@@ -224,14 +225,14 @@ fun MusicRecognitionScreen(
                             text = track.title,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = track.artist,
                             fontSize = 13.sp,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -239,7 +240,7 @@ fun MusicRecognitionScreen(
                             text = "${(track.confidence * 100).toInt()}% Match",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = VinylGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -251,7 +252,7 @@ fun MusicRecognitionScreen(
                         Icon(
                             imageVector = Icons.Rounded.PlayCircleFilled,
                             contentDescription = "Play",
-                            tint = VinylGold,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(38.dp)
                         )
                     }
@@ -267,7 +268,7 @@ fun MusicRecognitionScreen(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.5.sp,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .align(Alignment.Start)
                 .padding(horizontal = 20.dp, vertical = 6.dp)
@@ -282,46 +283,46 @@ fun MusicRecognitionScreen(
                     Text(
                         text = "No recent recognitions yet. Ambient songs identified with acoustic fingerprinting will appear here.",
                         fontSize = 13.sp,
-                        color = TextTertiary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp)
                     )
                 }
             } else {
                 items(recentRecognitions) { rec ->
-                        Row(
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .clickable {
+                                onPlayTrack(rec.trackTitle, rec.artistName, rec.coverUrl)
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .clickable {
-                                    onPlayTrack(rec.trackTitle, rec.artistName, rec.coverUrl)
-                                },
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(DarkSurfaceCard),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!rec.coverUrl.isNullOrBlank()) {
-                                    Image(
-                                        painter = rememberAsyncImagePainter(rec.coverUrl),
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = VinylGold, modifier = Modifier.size(20.dp))
-                                }
+                            if (!rec.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(rec.coverUrl),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(rec.trackTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text(rec.artistName, fontSize = 12.sp, color = TextSecondary)
-                            }
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                         }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(rec.trackTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(rec.artistName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }

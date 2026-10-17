@@ -59,7 +59,7 @@ fun StatsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -76,12 +76,12 @@ fun StatsScreen(
                         text = "Stats",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
                         text = "Your top songs, artists, and playback history",
                         fontSize = 13.sp,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -89,7 +89,7 @@ fun StatsScreen(
                     onClick = onOpenAccountSync,
                     modifier = Modifier.size(38.dp)
                 ) {
-                    Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = VinylGold)
+                    Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -104,22 +104,22 @@ fun StatsScreen(
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(VinylGold.copy(alpha = 0.5f), BorderSubtle)))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = VinylGold, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (totalHours > 0) "${totalHours}h ${totalMinutes}m" else "${totalMinutes}m",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Time on Turntable",
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -128,8 +128,8 @@ fun StatsScreen(
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(NeonCyan.copy(alpha = 0.5f), BorderSubtle)))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(NeonCyan.copy(alpha = 0.5f), MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(24.dp))
@@ -138,12 +138,12 @@ fun StatsScreen(
                             text = "$totalPlays",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Tracks Spun",
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -154,9 +154,9 @@ fun StatsScreen(
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 border = CardDefaults.outlinedCardBorder().copy(
-                    brush = Brush.horizontalGradient(listOf(VinylGold, NeonCyan))
+                    brush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, NeonCyan))
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,25 +175,25 @@ fun StatsScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 2.sp,
-                            color = VinylGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Your Musical Year on the Turntable",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Tap to view your personalized recap & story slides",
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(
                         imageVector = Icons.Rounded.ArrowForward,
                         contentDescription = "View Wrapped",
-                        tint = VinylGold,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -214,13 +214,13 @@ fun StatsScreen(
                         text = "Top songs",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
                         text = "${topSongs.size}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -228,8 +228,8 @@ fun StatsScreen(
                     Button(
                         onClick = { onShuffleTopSongs(topSongs) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DarkSurfaceHighlight,
-                            contentColor = TextPrimary
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
@@ -238,7 +238,7 @@ fun StatsScreen(
                             imageVector = Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
                             modifier = Modifier.size(16.dp),
-                            tint = VinylGold
+                            tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Shuffle", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -253,7 +253,7 @@ fun StatsScreen(
                 Text(
                     text = "Most played songs will be ranked here after you spin records.",
                     fontSize = 13.sp,
-                    color = TextTertiary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp)
                 )
             }
@@ -263,7 +263,7 @@ fun StatsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(DarkSurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable { onSongSelected(song) }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -272,7 +272,7 @@ fun StatsScreen(
                         text = "${index + 1}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (index == 0) VinylGold else TextSecondary,
+                        color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(32.dp)
                     )
 
@@ -280,7 +280,7 @@ fun StatsScreen(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(DarkSurfaceHighlight),
+                            .background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         if (!song.coverUrl.isNullOrBlank()) {
@@ -291,7 +291,7 @@ fun StatsScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
-                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = VinylGold)
+                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
@@ -302,14 +302,14 @@ fun StatsScreen(
                             text = song.title,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${song.playCount} times • ${formatDuration(song.totalPlayTimeMs)}",
                             fontSize = 12.sp,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -327,13 +327,13 @@ fun StatsScreen(
                         Icon(
                             imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = VinylGold,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isExpanded) "Show less" else "Show all ${topSongs.size} songs",
-                            color = VinylGold,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
@@ -354,12 +354,12 @@ fun StatsScreen(
                     text = "Artists",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "${topArtists.size}",
                     fontSize = 13.sp,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -369,7 +369,7 @@ fun StatsScreen(
                 Text(
                     text = "Artists will appear as you listen to more music.",
                     fontSize = 13.sp,
-                    color = TextTertiary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
@@ -388,15 +388,15 @@ fun StatsScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(DarkSurfaceCard)
-                                    .border(1.dp, BorderSubtle, CircleShape),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = artist.artistName.take(1).uppercase(),
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = VinylGold
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -404,14 +404,14 @@ fun StatsScreen(
                                 text = artist.artistName,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${artist.totalPlays} plays",
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

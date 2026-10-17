@@ -144,7 +144,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(DarkSurfaceHighlight),
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -219,10 +219,10 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) MaterialTheme.colorScheme.primary else DarkSurfaceCard)
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else BorderSubtle,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { onChipClicked(chip) }
@@ -232,7 +232,7 @@ fun HomeScreen(
                             text = chip,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) PureBlack else MaterialTheme.colorScheme.onBackground
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
@@ -292,7 +292,7 @@ fun HomeScreen(
                             text = "START RADIO",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -314,7 +314,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(140.dp)
                                         .clip(RoundedCornerShape(artworkRadius))
-                                        .background(DarkSurfaceCard),
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.BottomEnd
                                 ) {
                                     if (!song.coverUrl.isNullOrBlank()) {
@@ -344,7 +344,7 @@ fun HomeScreen(
                                             .padding(8.dp)
                                             .size(32.dp)
                                             .clip(CircleShape)
-                                            .background(PureBlack.copy(alpha = 0.85f)),
+                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -368,7 +368,7 @@ fun HomeScreen(
                                 Text(
                                     text = song.artistName,
                                     fontSize = 11.sp,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -438,7 +438,7 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp, vertical = 6.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(DarkSurfaceCard)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onSongSelected(song)
@@ -450,7 +450,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(RoundedCornerShape(artworkRadius.coerceAtMost(12.dp)))
-                                        .background(DarkSurfaceHighlight),
+                                        .background(MaterialTheme.colorScheme.surface),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (!song.coverUrl.isNullOrBlank()) {
@@ -479,7 +479,7 @@ fun HomeScreen(
                                     Text(
                                         text = song.artistName,
                                         fontSize = 12.sp,
-                                        color = TextSecondary,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -511,8 +511,8 @@ private fun TrendingPlaylistCard(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(BorderSubtle)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))),
         modifier = Modifier
             .width(280.dp)
             .padding(vertical = 4.dp)
@@ -524,7 +524,7 @@ private fun TrendingPlaylistCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(artworkRadius.coerceAtMost(14.dp)))
-                        .background(DarkSurfaceHighlight),
+                        .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center
                 ) {
                     val cover = tracks.firstOrNull()?.coverUrl
@@ -554,7 +554,7 @@ private fun TrendingPlaylistCard(
                     Text(
                         text = viewCount,
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -575,7 +575,7 @@ private fun TrendingPlaylistCard(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(artworkRadius.coerceAtMost(6.dp)))
-                            .background(DarkSurfaceHighlight)
+                            .background(MaterialTheme.colorScheme.surface)
                     ) {
                         if (!trk.coverUrl.isNullOrBlank()) {
                             Image(
@@ -599,7 +599,7 @@ private fun TrendingPlaylistCard(
                         Text(
                             text = trk.artistName,
                             fontSize = 11.sp,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -625,7 +625,7 @@ private fun TrendingPlaylistCard(
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Play All",
-                        tint = PureBlack,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -635,7 +635,7 @@ private fun TrendingPlaylistCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(DarkSurfaceHighlight)
+                        .background(MaterialTheme.colorScheme.surface)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Radio,

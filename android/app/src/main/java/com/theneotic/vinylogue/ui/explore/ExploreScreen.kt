@@ -31,7 +31,6 @@ import coil.request.ImageRequest
 import com.theneotic.vinylogue.core.database.entity.SongEntity
 import com.theneotic.vinylogue.core.database.entity.YouTubeAccountEntity
 import com.theneotic.vinylogue.data.remote.online.OnlineMusicRepository
-import com.theneotic.vinylogue.ui.component.shimmer.ListItemPlaceholder
 import com.theneotic.vinylogue.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -110,23 +109,23 @@ fun ExploreScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search songs, artists, vinyl releases...", color = TextSecondary) },
+            placeholder = { Text("Search songs, artists, vinyl releases...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = TextSecondary)
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = DarkSurfaceCard,
-                unfocusedContainerColor = DarkSurfaceCard,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = BorderSubtle,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             ),
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
         )
@@ -138,7 +137,7 @@ fun ExploreScreen(
                     .padding(bottom = 12.dp)
                     .height(3.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = BorderSubtle.copy(alpha = 0.3f)
+                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
             )
         }
 
@@ -162,7 +161,7 @@ fun ExploreScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         if (isSearching) {
-                            Text("Searching online...", fontSize = 11.sp, color = TextSecondary)
+                            Text("Searching online...", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -172,12 +171,12 @@ fun ExploreScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(modifier = Modifier.padding(20.dp)) {
-                                Text("No tracks found for \"$searchQuery\"", fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Text("No tracks found for \"$searchQuery\"", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Try another artist, album title, or track name.", fontSize = 12.sp, color = TextSecondary)
+                                Text("Try another artist, album title, or track name.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -188,7 +187,7 @@ fun ExploreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onSongSelected(song)
@@ -201,7 +200,7 @@ fun ExploreScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(appearance.artworkShape.radius))
-                                .background(DarkSurfaceHighlight),
+                                .background(MaterialTheme.colorScheme.surface),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!song.coverUrl.isNullOrBlank()) {
@@ -228,7 +227,7 @@ fun ExploreScreen(
                                 text = song.title,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -237,7 +236,7 @@ fun ExploreScreen(
                                 Text(
                                     text = song.artistName,
                                     fontSize = 12.sp,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -352,7 +351,7 @@ fun ExploreScreen(
                                         searchQuery = title.split(" ").first()
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Box(
@@ -365,8 +364,8 @@ fun ExploreScreen(
                                         Icon(Icons.Rounded.Public, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Text(subtitle, fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text("▲ Live Stream Available", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 }
@@ -394,27 +393,27 @@ fun ExploreScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(DarkSurfaceCard)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSongSelected(song)
-                                }
-                                .padding(12.dp),
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSongSelected(song)
+                            }
+                            .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(appearance.artworkShape.radius))
-                                    .background(DarkSurfaceHighlight),
+                                    .background(MaterialTheme.colorScheme.surface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(song.artistName, fontSize = 12.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(song.artistName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Icon(Icons.Rounded.PlayCircleFilled, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                         }

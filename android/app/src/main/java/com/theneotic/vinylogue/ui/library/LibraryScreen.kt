@@ -61,7 +61,7 @@ fun LibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         // Top Header
@@ -74,7 +74,7 @@ fun LibraryScreen(
                 text = "YOUR LIBRARY",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,9 +84,9 @@ fun LibraryScreen(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(DarkSurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Icon(Icons.Rounded.Group, contentDescription = "Music Together", tint = VinylGold)
+                    Icon(Icons.Rounded.Group, contentDescription = "Music Together", tint = MaterialTheme.colorScheme.primary)
                 }
 
                 // Scan Local Files Button
@@ -95,9 +95,9 @@ fun LibraryScreen(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(DarkSurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Icon(Icons.Rounded.Sync, contentDescription = "Scan Local Audio", tint = VinylGold)
+                    Icon(Icons.Rounded.Sync, contentDescription = "Scan Local Audio", tint = MaterialTheme.colorScheme.primary)
                 }
 
                 IconButton(
@@ -105,9 +105,9 @@ fun LibraryScreen(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(DarkSurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "New Playlist", tint = VinylGold)
+                    Icon(Icons.Rounded.Add, contentDescription = "New Playlist", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -124,8 +124,8 @@ fun LibraryScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) VinylGold else DarkSurfaceCard)
-                        .border(1.dp, if (isSelected) VinylGold else BorderSubtle, RoundedCornerShape(12.dp))
+                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
                         .clickable { selectedFilter = filter }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
@@ -133,7 +133,7 @@ fun LibraryScreen(
                         text = filter,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) PureBlack else TextPrimary
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -150,7 +150,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(DarkSurfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 if (likedSongs.isNotEmpty()) {
                                     onSongSelected(likedSongs.first())
@@ -170,10 +170,10 @@ fun LibraryScreen(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Liked Songs", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text("${likedSongs.size} tracks favorited", fontSize = 12.sp, color = TextSecondary)
+                            Text("Liked Songs", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("${likedSongs.size} tracks favorited", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Rounded.PlayCircleFilled, contentDescription = null, tint = VinylGold, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Rounded.PlayCircleFilled, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                     }
                 }
             }
@@ -185,7 +185,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(DarkSurfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onOpenDownloads() }
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -201,15 +201,15 @@ fun LibraryScreen(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Offline Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text("$downloadCount tracks saved on device", fontSize = 12.sp, color = TextSecondary)
+                            Text("Offline Vault", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("$downloadCount tracks saved on device", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary)
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
-            // Smart Auto-Curated Playlists (Feature 37)
+            // Smart Auto-Curated Playlists
             if (selectedFilter == "All" || selectedFilter == "Playlists") {
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -218,7 +218,7 @@ fun LibraryScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     LazyRow(
@@ -234,21 +234,21 @@ fun LibraryScreen(
                                         if (topSongs.isNotEmpty()) onSongSelected(topSongs.first())
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(VinylGold.copy(alpha = 0.2f)),
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.Whatshot, contentDescription = null, tint = VinylGold, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.Whatshot, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Text("Top 50 Most Spun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Text("Your highest rotation", fontSize = 11.sp, color = TextSecondary)
+                                    Text("Top 50 Most Spun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Your highest rotation", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -262,7 +262,7 @@ fun LibraryScreen(
                                         if (forgotten.isNotEmpty()) onSongSelected(forgotten.first())
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Box(
@@ -275,8 +275,8 @@ fun LibraryScreen(
                                         Icon(Icons.Rounded.HistoryToggleOff, contentDescription = null, tint = Color(0xFFCE93D8), modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Text("Forgotten Gems", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Text("Rediscover past spins", fontSize = 11.sp, color = TextSecondary)
+                                    Text("Forgotten Gems", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Rediscover past spins", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -289,7 +289,7 @@ fun LibraryScreen(
                                         if (likedSongs.isNotEmpty()) onSongSelected(likedSongs.last())
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Box(
@@ -302,8 +302,8 @@ fun LibraryScreen(
                                         Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = Color(0xFF80DEEA), modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Text("Recently Added", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Text("Fresh tracks in library", fontSize = 11.sp, color = TextSecondary)
+                                    Text("Recently Added", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Fresh tracks in library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -320,7 +320,7 @@ fun LibraryScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -329,7 +329,7 @@ fun LibraryScreen(
                         Text(
                             text = "No custom playlists created yet. Tap '+' to create your first vinyl record mix.",
                             fontSize = 13.sp,
-                            color = TextTertiary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
                     }
@@ -339,7 +339,7 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(DarkSurfaceCard)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { /* open playlist */ }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -348,7 +348,7 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(DarkSurfaceHighlight),
+                                    .background(MaterialTheme.colorScheme.surface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!pl.coverUrl.isNullOrBlank()) {
@@ -359,34 +359,34 @@ fun LibraryScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
-                                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = VinylGold)
+                                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                    Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                     if (pl.isPinned) {
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(Icons.Rounded.PushPin, contentDescription = "Pinned", tint = VinylGold, modifier = Modifier.size(12.dp))
+                                        Icon(Icons.Rounded.PushPin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                     }
                                 }
-                                Text(pl.description ?: "Vinylogue Playlist", fontSize = 12.sp, color = TextSecondary)
+                                Text(pl.description ?: "Vinylogue Playlist", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             var showMenu by remember { mutableStateOf(false) }
                             Box {
                                 IconButton(onClick = { showMenu = true }) {
-                                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = TextSecondary)
+                                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
-                                    modifier = Modifier.background(DarkSurfaceElevated)
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Clean Duplicate Songs", color = TextPrimary, fontSize = 12.sp) },
-                                        leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = VinylGold, modifier = Modifier.size(18.dp)) },
+                                        text = { Text("Clean Duplicate Songs", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showMenu = false
                                             scope.launch {
@@ -396,8 +396,8 @@ fun LibraryScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(if (pl.isPinned) "Unpin Playlist" else "Pin to Top", color = TextPrimary, fontSize = 12.sp) },
-                                        leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, tint = VinylGold, modifier = Modifier.size(18.dp)) },
+                                        text = { Text(if (pl.isPinned) "Unpin Playlist" else "Pin to Top", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showMenu = false
                                             scope.launch {
@@ -429,7 +429,7 @@ fun LibraryScreen(
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("New Playlist", fontWeight = FontWeight.Bold) },
+            title = { Text("New Playlist", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column {
                     OutlinedTextField(
@@ -439,8 +439,8 @@ fun LibraryScreen(
                         placeholder = { Text("e.g. Late Night Vinyl") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = VinylGold,
-                            unfocusedBorderColor = BorderSubtle
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         )
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -450,8 +450,8 @@ fun LibraryScreen(
                         label = { Text("Description") },
                         placeholder = { Text("Audiophile session tracks") },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = VinylGold,
-                            unfocusedBorderColor = BorderSubtle
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         )
                     )
                 }
@@ -466,17 +466,17 @@ fun LibraryScreen(
                             showCreateDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VinylGold, contentColor = PureBlack)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Text("Create")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            containerColor = DarkSurfaceElevated,
+            containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp)
         )
     }
@@ -501,13 +501,13 @@ fun LibraryScreen(
         ) {
             Card(
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated),
-                border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(VinylGold))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary))
             ) {
                 Text(
                     text = actionFeedbackText!!,
                     fontSize = 12.sp,
-                    color = VinylGold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )

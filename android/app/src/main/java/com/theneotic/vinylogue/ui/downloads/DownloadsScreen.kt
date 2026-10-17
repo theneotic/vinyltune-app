@@ -52,7 +52,7 @@ fun DownloadsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PureBlack)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         // Top Bar
@@ -61,7 +61,7 @@ fun DownloadsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column {
@@ -69,12 +69,12 @@ fun DownloadsScreen(
                     text = "OFFLINE VAULT",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "${downloads.size} Tracks Downloaded ($formattedStorage)",
                     fontSize = 12.sp,
-                    color = VinylGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -84,10 +84,10 @@ fun DownloadsScreen(
         // Storage Usage Gauge Card
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = DarkSurfaceCard),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -100,13 +100,13 @@ fun DownloadsScreen(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = formattedStorage,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = VinylGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -115,8 +115,8 @@ fun DownloadsScreen(
                 LinearProgressIndicator(
                     progress = { 0.28f },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = VinylGold,
-                    trackColor = BorderSubtle
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surface
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -124,7 +124,7 @@ fun DownloadsScreen(
                 Text(
                     text = "Audiophile 256kbps Master Quality Enabled",
                     fontSize = 11.sp,
-                    color = TextTertiary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -137,7 +137,7 @@ fun DownloadsScreen(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.5.sp,
-            color = VinylGold,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(vertical = 6.dp)
         )
 
@@ -156,7 +156,7 @@ fun DownloadsScreen(
                         Icon(
                             imageVector = Icons.Rounded.CloudDownload,
                             contentDescription = null,
-                            tint = BorderSubtle,
+                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
                             modifier = Modifier.size(64.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -164,12 +164,12 @@ fun DownloadsScreen(
                             text = "No Offline Downloads Yet",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             text = "Download songs or playlists to listen without internet on your turntable.",
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -179,7 +179,7 @@ fun DownloadsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 onPlayTrack(item.title, item.artistName, item.coverUrl)
                             }
@@ -190,7 +190,7 @@ fun DownloadsScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(DarkSurfaceHighlight),
+                                .background(MaterialTheme.colorScheme.surface),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!item.coverUrl.isNullOrBlank()) {
@@ -206,7 +206,7 @@ fun DownloadsScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = VinylGold)
+                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
 
@@ -217,14 +217,14 @@ fun DownloadsScreen(
                                 text = item.title,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = item.artistName,
                                 fontSize = 12.sp,
-                                color = TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
