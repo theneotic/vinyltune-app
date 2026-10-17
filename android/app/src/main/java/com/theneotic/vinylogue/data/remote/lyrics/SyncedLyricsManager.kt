@@ -106,7 +106,7 @@ class SyncedLyricsManager(private val context: Context) {
                             id = item.optString("id", i.toString()),
                             trackName = item.optString("trackName", "Unknown"),
                             artistName = item.optString("artistName", "Unknown"),
-                            albumName = item.optString("albumName", null),
+                            albumName = item.optString("albumName").takeIf { it.isNotBlank() },
                             durationSec = item.optInt("duration", 0),
                             isSynced = synced.isNotBlank(),
                             syncedLyrics = synced.ifBlank { null },
@@ -119,6 +119,14 @@ class SyncedLyricsManager(private val context: Context) {
             GlobalLog.append(android.util.Log.WARN, "Lyrics", "Lyrics search error: ${e.message}")
         }
         results
+    }
+
+    private fun cleanSongTitle(rawTitle: String): String {
+        return rawTitle
+            .replace(Regex("""(?i)\s*[\(\[](?:feat|ft)\.?\s+[^\)\]]+[\)\]]"""), "")
+            .replace(Regex("""(?i)\s*[\(\[](?:official\s*(?:video|audio|music\s*video)|lyric\s*video|remaster(?:ed)?|deluxe(?:\s*edition)?)[\)\]]"""), "")
+            .replace(Regex("""(?i)\s*-\s*(?:official\s*(?:video|audio)|remaster(?:ed)?)"""), "")
+            .trim()
     }
 
     fun parseLrcLines(rawLrc: String): List<LyricsLine> {
@@ -145,7 +153,9 @@ class SyncedLyricsManager(private val context: Context) {
         artist: String,
         durationSec: Int = 0
     ): JSONObject = withContext(Dispatchers.IO) {
-        val cacheKey = "${artist}_${title}".replace(Regex("[^a-zA-Z0-9_]"), "_").lowercase()
+        val cleanTitle = cleanSongTitle(title)
+        val cleanArtist = artist.replace(Regex("""(?i)\s*-\s*Topic$"""), "").trim()
+        val cacheKey = "${cleanArtist}_${cleanTitle}".replace(Regex("[^a-zA-Z0-9_]"), "_").lowercase()
         val cacheFile = File(lyricsCacheDir, "$cacheKey.json")
 
         if (cacheFile.exists()) {
@@ -155,15 +165,16 @@ class SyncedLyricsManager(private val context: Context) {
             } catch (ignored: Exception) {}
         }
 
+        // 1. Direct match on LRCLIB get
         try {
-            val encTitle = URLEncoder.encode(title, "UTF-8")
-            val encArtist = URLEncoder.encode(artist, "UTF-8")
+            val encTitle = URLEncoder.encode(cleanTitle, "UTF-8")
+            val encArtist = URLEncoder.encode(cleanArtist, "UTF-8")
             val url = "https://lrclib.net/api/get?track_name=$encTitle&artist_name=$encArtist" +
                 if (durationSec > 0) "&duration=$durationSec" else ""
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinylogue/2.4 (Android; Kotlin)")
+                .header("User-Agent", "Vinyl/11.6.0 (Android; Kotlin)")
                 .build()
 
             val response = httpClient.newCall(request).execute()
@@ -176,20 +187,54 @@ class SyncedLyricsManager(private val context: Context) {
 
                 val parsedLines = parseLrc(syncedLyricsRaw)
 
+                if (parsedLines.length() > 0 || plainLyrics.isNotBlank()) {
+                    val result = JSONObject().apply {
+                        put("hasSynced", parsedLines.length() > 0)
+                        put("plain", plainLyrics)
+                        put("lines", parsedLines)
+                        put("trackName", json.optString("trackName", title))
+                        put("artistName", json.optString("artistName", artist))
+                    }
+
+                    cacheFile.writeText(result.toString())
+                    GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via direct get: $title ($artist)")
+                    return@withContext result
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Direct get failed: ${e.message}")
+        }
+
+        // 2. Fallback: Search query with duration matching
+        try {
+            val searchResults = searchOnlineLyrics("$cleanTitle $cleanArtist")
+            val bestCandidate = if (durationSec > 0) {
+                searchResults
+                    .filter { it.isSynced && it.syncedLyrics != null }
+                    .minByOrNull { kotlin.math.abs(it.durationSec - durationSec) }
+                    ?: searchResults.firstOrNull { it.isSynced && it.syncedLyrics != null }
+                    ?: searchResults.firstOrNull()
+            } else {
+                searchResults.firstOrNull { it.isSynced && it.syncedLyrics != null } ?: searchResults.firstOrNull()
+            }
+
+            if (bestCandidate != null) {
+                val syncedRaw = bestCandidate.syncedLyrics.orEmpty()
+                val parsedLines = parseLrc(syncedRaw)
                 val result = JSONObject().apply {
                     put("hasSynced", parsedLines.length() > 0)
-                    put("plain", plainLyrics)
+                    put("plain", bestCandidate.plainLyrics.orEmpty())
                     put("lines", parsedLines)
-                    put("trackName", json.optString("trackName", title))
-                    put("artistName", json.optString("artistName", artist))
+                    put("trackName", bestCandidate.trackName)
+                    put("artistName", bestCandidate.artistName)
                 }
 
                 cacheFile.writeText(result.toString())
-                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics for: $title ($artist)")
+                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via search fallback: ${bestCandidate.trackName} (${bestCandidate.artistName})")
                 return@withContext result
             }
         } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Synced lyrics fetch error: ${e.message}")
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Lyrics search fallback failed: ${e.message}")
         }
 
         JSONObject().apply {
