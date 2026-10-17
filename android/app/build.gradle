@@ -24,9 +24,9 @@ android {
             def keystoreFile = file("release.keystore")
             if (keystoreFile.exists()) {
                 storeFile keystoreFile
-                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "vinyltune123"
+                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "TEAM_LOWSKI"
                 keyAlias System.getenv("KEY_ALIAS") ?: "vinyltune"
-                keyPassword System.getenv("KEY_PASSWORD") ?: "vinyltune123"
+                keyPassword System.getenv("KEY_PASSWORD") ?: "TEAM_LOWSKI"
             }
         }
     }
