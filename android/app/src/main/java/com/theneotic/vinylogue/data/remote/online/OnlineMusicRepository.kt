@@ -13,11 +13,71 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
+import java.net.Proxy
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
+import org.schabi.newpipe.extractor.downloader.Response as ExtractorResponse
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
 
 data class HomeDiscoveryData(
     val quickPicks: List<SongEntity> = emptyList(),
     val trending: List<SongEntity> = emptyList()
 )
+
+private class NativeStreamDownloader(proxy: Proxy? = null) : Downloader() {
+    private val client = OkHttpClient.Builder()
+        .proxy(proxy ?: Proxy.NO_PROXY)
+        .retryOnConnectionFailure(true)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    @Throws(IOException::class, ReCaptchaException::class)
+    override fun execute(request: ExtractorRequest): ExtractorResponse {
+        val httpMethod = request.httpMethod()
+        val url = request.url()
+        val headers = request.headers()
+        val dataToSend = request.dataToSend()
+
+        val requestBuilder = okhttp3.Request.Builder()
+            .method(httpMethod, dataToSend?.toRequestBody())
+            .url(url)
+
+        var hasUserAgent = false
+        headers.forEach { (headerName, headerValueList) ->
+            if (headerName.equals("User-Agent", ignoreCase = true) && headerValueList.isNotEmpty()) {
+                hasUserAgent = true
+            }
+            if (headerValueList.size > 1) {
+                requestBuilder.removeHeader(headerName)
+                headerValueList.forEach { headerValue ->
+                    requestBuilder.addHeader(headerName, headerValue)
+                }
+            } else if (headerValueList.size == 1) {
+                requestBuilder.header(headerName, headerValueList[0])
+            }
+        }
+        if (!hasUserAgent) {
+            requestBuilder.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        }
+
+        val response = client.newCall(requestBuilder.build()).execute()
+        if (response.code == 429) {
+            response.close()
+            throw ReCaptchaException("reCaptcha Challenge requested", url)
+        }
+        val responseBodyToReturn = response.body?.string().orEmpty()
+        val latestUrl = response.request.url.toString()
+        return ExtractorResponse(response.code, response.message, response.headers.toMultimap(), responseBodyToReturn, latestUrl)
+    }
+}
 
 class OnlineMusicRepository(private val context: Context) {
 
@@ -25,6 +85,8 @@ class OnlineMusicRepository(private val context: Context) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
+
+    private val streamCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     companion object {
         private const val SEARCH_URL = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
@@ -34,6 +96,23 @@ class OnlineMusicRepository(private val context: Context) {
         private const val ORIGIN = "https://music.youtube.com"
         @Volatile private var cachedVisitorData: String? = null
         private const val VISITOR_URL = "https://music.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"
+        @Volatile private var isNewPipeInitialized = false
+    }
+
+    private fun ensureNewPipeInitialized() {
+        if (!isNewPipeInitialized) {
+            synchronized(OnlineMusicRepository::class.java) {
+                if (!isNewPipeInitialized) {
+                    try {
+                        NewPipe.init(NativeStreamDownloader())
+                        isNewPipeInitialized = true
+                        GlobalLog.append(android.util.Log.INFO, "StreamEngine", "Initialized Native media extractor successfully")
+                    } catch (e: Exception) {
+                        GlobalLog.append(android.util.Log.WARN, "StreamEngine", "Extractor notice: ${e.message}")
+                    }
+                }
+            }
+        }
     }
 
     private fun getOrFetchVisitorData(): String {
@@ -67,21 +146,31 @@ class OnlineMusicRepository(private val context: Context) {
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "VisitorData", "Failed to fetch visitorData: ${e.message}")
         }
-        return cachedVisitorData ?: "CgsxOWNRRUFKQmlTZyirv8rWBjIKCgJJThIEGgAgWA%3D%3D"
+        return cachedVisitorData.orEmpty()
     }
 
     suspend fun resolveStreamUrl(videoId: String, cookies: String? = null): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
+
+        // 1. In-memory cache check (valid for 2 hours)
+        streamCache[videoId]?.let { (cachedUrl, timestamp) ->
+            if (System.currentTimeMillis() - timestamp < 7200_000L) {
+                return@withContext cachedUrl
+            } else {
+                streamCache.remove(videoId)
+            }
+        }
+
         val visitorData = getOrFetchVisitorData()
 
-        // Strategy 1: ANDROID_VR Client with Visitor ID (High Fidelity Direct Audio Streams)
+        // Strategy 1: ANDROID_VR Client with Dynamic Visitor ID (Direct High-Fidelity Audio Streams)
         try {
             val vrBody = JSONObject().apply {
                 put("context", JSONObject().apply {
                     put("client", JSONObject().apply {
                         put("clientName", "ANDROID_VR")
                         put("clientVersion", "1.65.10")
-                        put("visitorData", visitorData)
+                        if (visitorData.isNotBlank()) put("visitorData", visitorData)
                         put("hl", "en")
                         put("gl", "US")
                     })
@@ -89,20 +178,24 @@ class OnlineMusicRepository(private val context: Context) {
                 put("videoId", videoId)
             }
 
-            val vrReq = Request.Builder()
-                .url(PLAYER_URL)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Quest 3)")
-                .header("X-Goog-Visitor-Id", visitorData)
+            val vrReqBuilder = Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 12L; Quest 3)")
+                .header("Origin", "https://www.youtube.com")
+                .header("Referer", "https://www.youtube.com/")
                 .post(vrBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
 
-            httpClient.newCall(vrReq).execute().use { response ->
+            if (visitorData.isNotBlank()) {
+                vrReqBuilder.header("X-Goog-Visitor-Id", visitorData)
+            }
+
+            httpClient.newCall(vrReqBuilder.build()).execute().use { response ->
                 if (response.isSuccessful) {
-                    val jsonStr = response.body?.string().orEmpty()
-                    val root = JSONObject(jsonStr)
-                    val streamingData = root.optJSONObject("streamingData")
-                    if (streamingData != null) {
-                        val adaptiveFormats = streamingData.optJSONArray("adaptiveFormats")
+                    val root = JSONObject(response.body?.string().orEmpty())
+                    val playability = root.optJSONObject("playabilityStatus")?.optString("status")
+                    if (playability == "OK") {
+                        val streamingData = root.optJSONObject("streamingData")
+                        val adaptiveFormats = streamingData?.optJSONArray("adaptiveFormats")
                         if (adaptiveFormats != null) {
                             var bestUrl: String? = null
                             var bestBitrate = -1
@@ -115,14 +208,16 @@ class OnlineMusicRepository(private val context: Context) {
                                     val itag = fmt.optInt("itag", 0)
                                     if (directUrl.isNotBlank()) {
                                         // Prefer Opus (itag 251) or higher bitrate audio
-                                        if (itag == 251 || bitrate > bestBitrate) {
+                                        if (itag == 251 || (bitrate > bestBitrate && bestUrl == null)) {
                                             bestUrl = directUrl
                                             bestBitrate = bitrate
+                                            if (itag == 251) break
                                         }
                                     }
                                 }
                             }
                             if (!bestUrl.isNullOrBlank()) {
+                                streamCache[videoId] = Pair(bestUrl, System.currentTimeMillis())
                                 GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved direct stream via ANDROID_VR for $videoId (bitrate: $bestBitrate)")
                                 return@withContext bestUrl
                             }
@@ -131,10 +226,77 @@ class OnlineMusicRepository(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "ANDROID_VR stream error: ${e.message}")
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "ANDROID_VR stream attempt for $videoId: ${e.message}")
         }
 
-        // Strategy 2: WEB_REMIX with User Authentication Cookies
+        // Strategy 2: MWEB Client with Native JavaScript Signature Deobfuscator
+        try {
+            ensureNewPipeInitialized()
+            val mwebBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "MWEB")
+                        put("clientVersion", "2.20260708.05.00")
+                        if (visitorData.isNotBlank()) put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("videoId", videoId)
+            }
+
+            val mwebReq = Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36")
+                .header("Origin", "https://www.youtube.com")
+                .header("Referer", "https://www.youtube.com/")
+                .post(mwebBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            httpClient.newCall(mwebReq).execute().use { response ->
+                if (response.isSuccessful) {
+                    val root = JSONObject(response.body?.string().orEmpty())
+                    val playability = root.optJSONObject("playabilityStatus")?.optString("status")
+                    if (playability == "OK") {
+                        val streamingData = root.optJSONObject("streamingData")
+                        val adaptiveFormats = streamingData?.optJSONArray("adaptiveFormats")
+                        if (adaptiveFormats != null) {
+                            for (i in 0 until adaptiveFormats.length()) {
+                                val fmt = adaptiveFormats.getJSONObject(i)
+                                val mime = fmt.optString("mimeType", "")
+                                if (mime.startsWith("audio/")) {
+                                    val cipher = fmt.optString("signatureCipher", fmt.optString("cipher", ""))
+                                    if (cipher.isNotBlank()) {
+                                        val params = cipher.split("&").associate {
+                                            val idx = it.indexOf("=")
+                                            if (idx != -1) java.net.URLDecoder.decode(it.substring(0, idx), "UTF-8") to java.net.URLDecoder.decode(it.substring(idx + 1), "UTF-8")
+                                            else it to ""
+                                        }
+                                        val s = params["s"]
+                                        val sp = params["sp"] ?: "sig"
+                                        val rawUrl = params["url"]
+                                        if (!s.isNullOrBlank() && !rawUrl.isNullOrBlank()) {
+                                            val deobfuscated = YoutubeJavaScriptPlayerManager.deobfuscateSignature(videoId, s)
+                                            var streamUrl = if (rawUrl.contains("?")) "$rawUrl&$sp=$deobfuscated" else "$rawUrl?$sp=$deobfuscated"
+                                            streamUrl = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, streamUrl)
+                                            if (streamUrl.isNotBlank()) {
+                                                streamCache[videoId] = Pair(streamUrl, System.currentTimeMillis())
+                                                GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved unthrottled MWEB stream for $videoId")
+                                                return@withContext streamUrl
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "MWEB decipher attempt for $videoId: ${e.message}")
+        }
+
+        // Strategy 3: WEB_REMIX with User Authentication Cookies
         try {
             val reqBody = JSONObject().apply {
                 put("context", JSONObject().apply {
