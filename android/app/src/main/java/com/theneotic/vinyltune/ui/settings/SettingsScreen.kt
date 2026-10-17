@@ -1857,8 +1857,8 @@ private fun UpdatesSubPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Vinyltune Studio v11.6.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
-                            Text(updateStatusText ?: "Build 1160 • Release Channel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Vinyltune Studio v11.7.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+                            Text(updateStatusText ?: "Build 1170 • Release Channel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         Button(
@@ -1896,7 +1896,7 @@ private fun AboutSubPage() {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text("Vinyltune", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Version 11.6.0 (Build 1160)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Version 11.7.0 (Build 1170)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         "An artisanal, high-fidelity music streaming application with authentic turntable physics, gapless audio offload, synchronized lyrics, and dynamic canvas art.",

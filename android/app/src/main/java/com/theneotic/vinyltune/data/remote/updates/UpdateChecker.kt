@@ -23,7 +23,7 @@ class UpdateChecker(
         .build()
 ) {
     companion object {
-        const val CURRENT_VERSION_NAME = "11.6.0"
+        const val CURRENT_VERSION_NAME = "11.7.0"
         const val GITHUB_REPO = "theneotic/vinyltune-app"
     }
 
@@ -32,7 +32,7 @@ class UpdateChecker(
             val url = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinyltune/11.6.0")
+                .header("User-Agent", "Vinyltune/11.7.0")
                 .build()
 
             client.newCall(request).execute().use { response ->
