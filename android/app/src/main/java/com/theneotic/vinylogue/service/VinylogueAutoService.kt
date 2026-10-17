@@ -42,7 +42,7 @@ class VinylogueAutoService : MediaLibraryService() {
                         MediaMetadata.Builder()
                             .setIsBrowsable(true)
                             .setIsPlayable(false)
-                            .setTitle("Vinylogue")
+                            .setTitle("Vinyltune")
                             .build()
                     )
                     .build()

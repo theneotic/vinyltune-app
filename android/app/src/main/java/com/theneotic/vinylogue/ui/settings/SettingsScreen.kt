@@ -113,7 +113,7 @@ fun SettingsScreen(
         uri?.let {
             scope.launch {
                 try {
-                    val tempBackup = File(context.cacheDir, "vinyl_export_temp.zip")
+                    val tempBackup = File(context.cacheDir, "vinyltune_export_temp.zip")
                     backupEngine.createBackupZip(tempBackup)
                     context.contentResolver.openOutputStream(uri)?.use { outStream ->
                         tempBackup.inputStream().use { inStream ->
@@ -135,7 +135,7 @@ fun SettingsScreen(
         uri?.let {
             scope.launch {
                 try {
-                    val tempRestore = File(context.cacheDir, "vinyl_restore_temp.zip")
+                    val tempRestore = File(context.cacheDir, "vinyltune_restore_temp.zip")
                     context.contentResolver.openInputStream(uri)?.use { inStream ->
                         tempRestore.outputStream().use { outStream ->
                             inStream.copyTo(outStream)
@@ -197,7 +197,7 @@ fun SettingsScreen(
                     SettingsSubPage.STATS -> "Listening Stats"
                     SettingsSubPage.APPEARANCE -> "Appearance"
                     SettingsSubPage.PLAYBACK -> "Playback"
-                    SettingsSubPage.VINYL_CANVAS -> "Vinyl Canvas"
+                    SettingsSubPage.VINYL_CANVAS -> "Vinyltune Canvas"
                     SettingsSubPage.LYRICS -> "Lyrics"
                     SettingsSubPage.CONTENT -> "Content"
                     SettingsSubPage.BEHAVIOR -> "Behavior"
@@ -331,7 +331,7 @@ fun SettingsScreen(
                 SettingsSubPage.BACKUP -> {
                     BackupSubPage(
                         backupStatusText = backupStatusText,
-                        onExport = { exportBackupLauncher.launch("vinyl_backup_${System.currentTimeMillis() / 1000}.zip") },
+                        onExport = { exportBackupLauncher.launch("vinyltune_backup_${System.currentTimeMillis() / 1000}.zip") },
                         onRestore = { restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
                     )
                 }
@@ -439,7 +439,7 @@ private fun MainSettingsListView(
                     SettingsNavDivider()
                     SettingsNavRow(
                         icon = Icons.Rounded.Album,
-                        title = "Vinyl Canvas",
+                        title = "Vinyltune Canvas",
                         subtitle = "Turntable view, disc animation & album jacket canvas",
                         onClick = { onNavigate(SettingsSubPage.VINYL_CANVAS) }
                     )
@@ -990,7 +990,7 @@ private fun AppearanceSubPage(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Artisan launcher icons crafted for Vinyl",
+                            text = "Artisan launcher icons crafted for Vinyltune",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1459,7 +1459,7 @@ private fun BehaviorSubPage(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Resume Playback on Launch", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                            Text("Restore the last queued playlist when launching Vinyl", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Restore the last queued playlist when launching Vinyltune", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = resumeOnStartup,
@@ -1857,7 +1857,7 @@ private fun UpdatesSubPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Vinyl Studio v11.6.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+                            Text("Vinyltune Studio v11.6.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
                             Text(updateStatusText ?: "Build 1160 • Release Channel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
@@ -1894,7 +1894,7 @@ private fun AboutSubPage() {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Vinyl", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("Vinyltune", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("Version 11.6.0 (Build 1160)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(12.dp))

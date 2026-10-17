@@ -162,7 +162,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = activeAccount?.name ?: "Vinylogue",
+                            text = activeAccount?.name ?: "Vinyltune",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground

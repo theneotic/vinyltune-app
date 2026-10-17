@@ -371,7 +371,7 @@ fun LibraryScreen(
                                         Icon(Icons.Rounded.PushPin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                     }
                                 }
-                                Text(pl.description ?: "Vinylogue Playlist", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(pl.description ?: "Vinyltune Playlist", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             var showMenu by remember { mutableStateOf(false) }

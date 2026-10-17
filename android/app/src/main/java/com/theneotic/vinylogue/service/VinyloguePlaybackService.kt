@@ -86,7 +86,7 @@ class VinyloguePlaybackService : MediaSessionService() {
             .build()
 
         mediaSession = MediaSession.Builder(this, exoPlayer)
-            .setId("VinyloguePlaybackSession")
+            .setId("VinyltunePlaybackSession")
             .build()
 
         exoPlayer.addListener(object : Player.Listener {
@@ -123,10 +123,10 @@ class VinyloguePlaybackService : MediaSessionService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Vinylogue Playback",
+                "Vinyltune Playback",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Foreground playback control for Vinylogue"
+                description = "Foreground playback control for Vinyltune"
                 setShowBadge(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -134,7 +134,7 @@ class VinyloguePlaybackService : MediaSessionService() {
         }
     }
 
-    private var currentTitle: String = "Vinylogue"
+    private var currentTitle: String = "Vinyltune"
     private var currentArtist: String = "Turntable Ready"
 
     private fun startForegroundNotification() {

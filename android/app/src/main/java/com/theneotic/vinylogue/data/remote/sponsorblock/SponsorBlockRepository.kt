@@ -36,7 +36,7 @@ class SponsorBlockRepository(
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinylogue/2.2.0")
+                .header("User-Agent", "Vinyltune/11.6.0")
                 .build()
 
             client.newCall(request).execute().use { response ->

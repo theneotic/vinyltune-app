@@ -294,7 +294,7 @@ class BackupEngine(private val context: Context) {
             db.youtubeAccountDao().upsertAccount(
                 YouTubeAccountEntity(
                     email = accountEmail ?: "studio@vinylogue.app",
-                    name = accountName ?: "Vinylogue Artist",
+                    name = accountName ?: "Vinyltune Artist",
                     cookie = innerTubeCookie,
                     visitorData = visitorData,
                     dataSyncId = dataSyncId,

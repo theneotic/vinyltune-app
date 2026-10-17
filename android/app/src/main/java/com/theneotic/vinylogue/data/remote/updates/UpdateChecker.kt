@@ -32,7 +32,7 @@ class UpdateChecker(
             val url = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinylogue/2.2.0")
+                .header("User-Agent", "Vinyltune/11.6.0")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -42,7 +42,7 @@ class UpdateChecker(
 
                 val json = JSONObject(body)
                 val tagName = json.optString("tag_name", "").removePrefix("v")
-                val name = json.optString("name", "Vinylogue Update")
+                val name = json.optString("name", "Vinyltune Update")
                 val bodyText = json.optString("body", "Bug fixes and performance improvements.")
 
                 var apkDownloadUrl: String? = null

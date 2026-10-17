@@ -121,7 +121,7 @@ fun IconPackSheet(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Vinylogue Icon Studio",
+                        text = "Vinyltune Icon Studio",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -281,7 +281,7 @@ fun IconPackSheet(
                                 isApplying = true
                                 iconManager.selectIcon(VinylogueAppIconManager.DEFAULT_ICON_ID)
                                 isApplying = false
-                                Toast.makeText(context, "Restored Vinylogue Classic icon", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Restored Vinyltune Classic icon", Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier
@@ -296,7 +296,7 @@ fun IconPackSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reset to Vinylogue Classic", fontSize = 13.sp)
+                        Text("Reset to Vinyltune Classic", fontSize = 13.sp)
                     }
                 }
             }
@@ -406,7 +406,7 @@ private fun SpotlightShowcaseCard(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Vinylogue",
+                            text = "Vinyltune",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface

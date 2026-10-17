@@ -44,7 +44,7 @@ class LyricsRepository(
             val encArtist = URLEncoder.encode(artist.trim(), "UTF-8")
             val request = Request.Builder()
                 .url("https://lrclib.net/api/get?track_name=$encTitle&artist_name=$encArtist")
-                .header("User-Agent", "Vinylogue/2.2.0")
+                .header("User-Agent", "Vinyltune/11.6.0")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -86,7 +86,7 @@ class LyricsRepository(
             val encQuery = URLEncoder.encode("$artist $title", "UTF-8")
             val searchReq = Request.Builder()
                 .url("http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$encQuery&duration=0&hash=")
-                .header("User-Agent", "Vinylogue/2.2.0")
+                .header("User-Agent", "Vinyltune/11.6.0")
                 .build()
 
             client.newCall(searchReq).execute().use { response ->

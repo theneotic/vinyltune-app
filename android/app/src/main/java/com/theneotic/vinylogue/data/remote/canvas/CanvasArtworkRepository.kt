@@ -35,7 +35,7 @@ class CanvasArtworkRepository(
             // Query public Canvas mirror API
             val request = Request.Builder()
                 .url("https://canvas.koiverse.org/api/canvas?title=$encTitle&artist=$encArtist")
-                .header("User-Agent", "Vinylogue/2.2.0")
+                .header("User-Agent", "Vinyltune/11.6.0")
                 .build()
 
             client.newCall(request).execute().use { response ->

@@ -90,7 +90,7 @@ class SyncedLyricsManager(private val context: Context) {
             val url = "https://lrclib.net/api/search?q=$encQuery"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinylogue/2.4 (Android; Kotlin)")
+                .header("User-Agent", "Vinyltune/11.6.0 (Android; Kotlin)")
                 .build()
 
             val response = httpClient.newCall(request).execute()
