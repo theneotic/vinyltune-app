@@ -67,20 +67,22 @@ class BackupEngine(private val context: Context) {
                 val sourceDb = SQLiteDatabase.openDatabase(songDbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
                 try {
                     // Pre-calculate listening events per song for accurate playCounts and stats
-                    val eventStats = mutableMapOf<String, Pair<Int, Long>>()
+                    val eventStats = mutableMapOf<String, Triple<Int, Long, Long>>()
                     try {
                         val statsCursor = sourceDb.rawQuery(
-                            "SELECT songId, COUNT(1) as cnt, SUM(playTime) as totalTime FROM event GROUP BY songId",
+                            "SELECT songId, COUNT(1) as cnt, SUM(playTime) as totalTime, MAX(timestamp) as lastPlayed FROM event GROUP BY songId",
                             null
                         )
                         val colStatSong = statsCursor.getColumnIndex("songId")
                         val colStatCnt = statsCursor.getColumnIndex("cnt")
                         val colStatTime = statsCursor.getColumnIndex("totalTime")
+                        val colStatLast = statsCursor.getColumnIndex("lastPlayed")
                         while (statsCursor.moveToNext()) {
                             val sid = statsCursor.getString(colStatSong) ?: continue
                             val cnt = statsCursor.getInt(colStatCnt)
                             val t = statsCursor.getLong(colStatTime)
-                            eventStats[sid] = Pair(cnt, t)
+                            val lp = if (colStatLast != -1 && !statsCursor.isNull(colStatLast)) statsCursor.getLong(colStatLast) else 0L
+                            eventStats[sid] = Triple(cnt, t, lp)
                         }
                         statsCursor.close()
                     } catch (e: Exception) {
@@ -124,7 +126,11 @@ class BackupEngine(private val context: Context) {
                         val artistId = cursor.getString(colArtistId)
                         val isLiked = cursor.getInt(colLiked) == 1
                         val totalPlayTimeDb = cursor.getLong(colTotalPlayTime)
-                        val inLib = if (cursor.isNull(colInLibrary)) true else cursor.getInt(colInLibrary) == 1
+                        val inLib = if (colInLibrary == -1) {
+                            true
+                        } else {
+                            (!cursor.isNull(colInLibrary) && cursor.getLong(colInLibrary) > 0L) || isLiked
+                        }
                         val isExp = cursor.getInt(colExplicit) == 1
 
                         val durationMs = if (durSec > 0) durSec * 1000L else 0L
@@ -132,6 +138,7 @@ class BackupEngine(private val context: Context) {
                         val calculatedStats = eventStats[sId]
                         val playCount = calculatedStats?.first ?: if (totalPlayTimeDb > 0) 1 else 0
                         val effectivePlayTime = calculatedStats?.second ?: totalPlayTimeDb
+                        val lastPlayed = calculatedStats?.third?.takeIf { it > 0L }
 
                         songBatch.add(
                             SongEntity(
@@ -148,6 +155,7 @@ class BackupEngine(private val context: Context) {
                                 inLibrary = inLib,
                                 playCount = playCount,
                                 totalPlayTimeMs = effectivePlayTime,
+                                lastPlayedAt = lastPlayed,
                                 isExplicit = isExp
                             )
                         )
