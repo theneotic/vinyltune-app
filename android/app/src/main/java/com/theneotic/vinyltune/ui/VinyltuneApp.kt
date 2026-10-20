@@ -32,6 +32,7 @@ import com.theneotic.vinyltune.ui.downloads.DownloadsScreen
 import com.theneotic.vinyltune.ui.explore.ExploreScreen
 import com.theneotic.vinyltune.ui.home.HomeScreen
 import com.theneotic.vinyltune.ui.library.LibraryScreen
+import com.theneotic.vinyltune.ui.library.PlaylistDetailView
 import com.theneotic.vinyltune.data.appicon.VinyltuneAppIconManager
 import com.theneotic.vinyltune.ui.miniplayer.MiniPlayer
 import com.theneotic.vinyltune.ui.navigation.AppTab
@@ -80,6 +81,7 @@ fun VinyltuneApp(
     var showAccountSync by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDownloadsScreen by remember { mutableStateOf(false) }
+    var selectedPlaylistForDetail by remember { mutableStateOf<PlaylistEntity?>(null) }
 
     // Double-tap back press tracking
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
@@ -88,6 +90,7 @@ fun VinyltuneApp(
         when {
             showIconPackSheet -> showIconPackSheet = false
             isPlayerExpanded -> isPlayerExpanded = false
+            selectedPlaylistForDetail != null -> selectedPlaylistForDetail = null
             showSettings -> showSettings = false
             showDownloadsScreen -> showDownloadsScreen = false
             showAccountSync -> showAccountSync = false
@@ -136,9 +139,9 @@ fun VinyltuneApp(
     }
 
     // Dynamic Theme extraction from currently playing song's artwork
-    LaunchedEffect(currentSong?.coverUrl, appearance.dynamicAlbumColorsEnabled) {
-        if (appearance.dynamicAlbumColorsEnabled && !currentSong?.coverUrl.isNullOrBlank()) {
-            val extracted = ColorExtractor.extractPrimaryColorFromUrl(context, currentSong?.coverUrl)
+    LaunchedEffect(currentSong?.coverUrl, currentSong?.localFilePath, appearance.dynamicAlbumColorsEnabled) {
+        if (appearance.dynamicAlbumColorsEnabled && currentSong != null) {
+            val extracted = ColorExtractor.extractPrimaryColor(context, currentSong?.coverUrl, currentSong?.localFilePath)
             dynamicTrackColor = extracted
         } else {
             dynamicTrackColor = null
@@ -220,8 +223,17 @@ fun VinyltuneApp(
             }
 
             if (service != null) {
-                var audioUrl = songToPlay.audioUrl ?: songToPlay.localFilePath ?: ""
-                if (audioUrl.isBlank()) {
+                val isLocal = !songToPlay.localFilePath.isNullOrBlank() && java.io.File(songToPlay.localFilePath).exists()
+                var audioUrl = if (isLocal) songToPlay.localFilePath else null
+
+                if (audioUrl.isNullOrBlank()) {
+                    val rawUrl = songToPlay.audioUrl
+                    if (!rawUrl.isNullOrBlank() && !rawUrl.contains("youtube.com") && !rawUrl.contains("youtu.be")) {
+                        audioUrl = rawUrl
+                    }
+                }
+
+                if (audioUrl.isNullOrBlank()) {
                     // Resolve live audio stream from online repository
                     val resolved = onlineRepo.resolveStreamUrl(songToPlay.songId, activeAccount?.cookie)
                     if (!resolved.isNullOrBlank()) {
@@ -229,7 +241,8 @@ fun VinyltuneApp(
                         currentSong = songToPlay.copy(audioUrl = resolved)
                     }
                 }
-                if (audioUrl.isNotBlank()) {
+
+                if (!audioUrl.isNullOrBlank()) {
                     service.playAudioUrl(
                         url = audioUrl,
                         title = songToPlay.title,
@@ -317,18 +330,26 @@ fun VinyltuneApp(
                                         onSkipPrevious = skipPrevious,
                                         onToggleFavorite = toggleFavorite,
                                         onExpandPlayer = { isPlayerExpanded = true },
-                                        onDismiss = { isMiniPlayerDismissed = true }
+                                        onDismiss = {
+                                            isMiniPlayerDismissed = true
+                                            val service = VinyltunePlaybackService.instance
+                                            service?.exoPlayer?.stop()
+                                            service?.exoPlayer?.clearMediaItems()
+                                            isPlaying = false
+                                            currentSong = null
+                                        }
                                     )
                                 }
 
                                 // 2. Floating Navigation Toolbar with Tabs (Hidden on Settings & Downloads)
-                                if (!showSettings && !showDownloadsScreen) {
+                                if (!showSettings && !showDownloadsScreen && selectedPlaylistForDetail == null) {
                                     FloatingNavigationToolbar(
                                         currentTab = currentTab,
                                         onTabSelected = { tab ->
                                             currentTab = tab
                                             showSettings = false
                                             showDownloadsScreen = false
+                                            selectedPlaylistForDetail = null
                                         }
                                     )
                                 }
@@ -349,6 +370,11 @@ fun VinyltuneApp(
                                         appearance = newAppearance
                                         ThemeRepository.saveAppearance(context, newAppearance)
                                     },
+                                    totalPlayTimeMs = totalPlayTimeMs,
+                                    totalPlays = totalPlays,
+                                    topArtists = topArtists,
+                                    topSongs = songs.sortedByDescending { it.playCount },
+                                    onSongSelected = playTrack,
                                     onOpenAccountSync = { showAccountSync = true },
                                     onBack = { showSettings = false }
                                 )
@@ -364,6 +390,14 @@ fun VinyltuneApp(
                                     onBack = { showDownloadsScreen = false }
                                 )
                             }
+                            selectedPlaylistForDetail != null -> {
+                                PlaylistDetailView(
+                                    playlist = selectedPlaylistForDetail!!,
+                                    database = database,
+                                    onSongSelected = playTrack,
+                                    onBack = { selectedPlaylistForDetail = null }
+                                )
+                            }
                             else -> {
                                 when (currentTab) {
                                     AppTab.HOME -> {
@@ -374,7 +408,7 @@ fun VinyltuneApp(
                                             isLoading = isLoadingHome,
                                             onSongSelected = playTrack,
                                             onPlaylistSelected = { pl ->
-                                                currentTab = AppTab.LIBRARY
+                                                selectedPlaylistForDetail = pl
                                             },
                                             onOpenSearch = { currentTab = AppTab.EXPLORE },
                                             onOpenAccountSync = { showAccountSync = true },
@@ -387,32 +421,6 @@ fun VinyltuneApp(
                                         ExploreScreen(
                                             songs = songs,
                                             onSongSelected = playTrack
-                                        )
-                                    }
-                                    AppTab.RECOGNITION -> {
-                                        MusicRecognitionScreen(
-                                            recognitionEngine = recognitionEngine,
-                                            recentRecognitions = recentRecognitions,
-                                            onPlayTrack = { title, artist, cover ->
-                                                val found = songs.find { it.title.equals(title, true) }
-                                                if (found != null) {
-                                                    playTrack(found)
-                                                } else {
-                                                    val dummy = SongEntity(
-                                                        songId = "rec_${System.currentTimeMillis()}",
-                                                        title = title,
-                                                        artistId = null,
-                                                        artistName = artist,
-                                                        coverUrl = cover,
-                                                        durationMs = 210000L,
-                                                        inLibrary = false
-                                                    )
-                                                    playTrack(dummy)
-                                                }
-                                            },
-                                            onAddToPlaylist = { trackTitle ->
-                                                Toast.makeText(context, "Added $trackTitle to Playlist", Toast.LENGTH_SHORT).show()
-                                            }
                                         )
                                     }
                                     AppTab.LIBRARY -> {
@@ -430,6 +438,7 @@ fun VinyltuneApp(
                                                         description = desc
                                                     )
                                                     database.playlistDao().upsertPlaylist(newPl)
+                                                    playlists = database.playlistDao().getPlaylists()
                                                 }
                                             },
                                             onScanLocalFiles = {
@@ -439,22 +448,6 @@ fun VinyltuneApp(
                                                     songs = database.songDao().getLibrarySongs()
                                                 }
                                                 Unit
-                                            }
-                                        )
-                                    }
-                                    AppTab.STATS -> {
-                                        StatsScreen(
-                                            totalPlayTimeMs = totalPlayTimeMs,
-                                            totalPlays = totalPlays,
-                                            topArtists = topArtists,
-                                            topSongs = songs.sortedByDescending { it.playCount },
-                                            onSongSelected = playTrack,
-                                            onOpenAccountSync = { showAccountSync = true },
-                                            onShuffleTopSongs = { topList ->
-                                                if (topList.isNotEmpty()) {
-                                                    val shuffled = topList.shuffled()
-                                                    playTrack(shuffled.first())
-                                                }
                                             }
                                         )
                                     }

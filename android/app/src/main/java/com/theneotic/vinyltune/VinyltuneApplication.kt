@@ -5,13 +5,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.logcat.GlobalLog
 import com.theneotic.vinyltune.core.logcat.GlobalLogTree
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import timber.log.Timber
 
-class VinyltuneApplication : Application() {
+class VinyltuneApplication : Application(), ImageLoaderFactory {
 
     lateinit var database: VinyltuneDatabase
         private set
@@ -90,5 +94,23 @@ class VinyltuneApplication : Application() {
                 listOf(playbackChannel, downloadsChannel, recognitionChannel)
             )
         }
+    }
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(250L * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(150)
+            .respectCacheHeaders(false)
+            .build()
     }
 }

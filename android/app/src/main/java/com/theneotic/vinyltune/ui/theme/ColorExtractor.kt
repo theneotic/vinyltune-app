@@ -1,8 +1,10 @@
-package com.theneotic.vinyltune.ui.theme
+﻿package com.theneotic.vinyltune.ui.theme
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
+import android.media.MediaMetadataRetriever
 import androidx.compose.ui.graphics.Color
 import androidx.palette.graphics.Palette
 import coil.ImageLoader
@@ -13,20 +15,47 @@ import kotlinx.coroutines.withContext
 object ColorExtractor {
     private val colorCache = mutableMapOf<String, Color>()
 
-    suspend fun extractPrimaryColorFromUrl(context: Context, url: String?): Color? = withContext(Dispatchers.IO) {
-        if (url.isNullOrBlank()) return@withContext null
-        colorCache[url]?.let { return@withContext it }
+    suspend fun extractPrimaryColor(context: Context, url: String?, localFilePath: String? = null): Color? = withContext(Dispatchers.IO) {
+        val cacheKey = url ?: localFilePath ?: return@withContext null
+        colorCache[cacheKey]?.let { return@withContext it }
+
+        var bitmap: Bitmap? = null
+
+        if (!url.isNullOrBlank()) {
+            try {
+                val loader = (context.applicationContext as? coil.ImageLoaderFactory)?.newImageLoader() ?: ImageLoader(context)
+                val request = ImageRequest.Builder(context)
+                    .data(url)
+                    .allowHardware(false)
+                    .size(128)
+                    .build()
+                val result = loader.execute(request)
+                bitmap = (result.drawable as? BitmapDrawable)?.bitmap
+            } catch (_: Exception) {}
+        }
+
+        if (bitmap == null && !localFilePath.isNullOrBlank()) {
+            try {
+                val file = java.io.File(localFilePath)
+                if (file.exists()) {
+                    val mmr = MediaMetadataRetriever()
+                    try {
+                        mmr.setDataSource(localFilePath)
+                        val artBytes = mmr.embeddedPicture
+                        if (artBytes != null) {
+                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                            bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size, opts)
+                        }
+                    } finally {
+                        mmr.release()
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        if (bitmap == null) return@withContext null
 
         try {
-            val loader = ImageLoader(context)
-            val request = ImageRequest.Builder(context)
-                .data(url)
-                .allowHardware(false)
-                .size(128)
-                .build()
-            val result = loader.execute(request)
-            val bitmap = (result.drawable as? BitmapDrawable)?.bitmap ?: return@withContext null
-
             val palette = Palette.from(bitmap)
                 .maximumColorCount(16)
                 .generate()
@@ -39,13 +68,15 @@ object ColorExtractor {
 
             val extractedColor = swatch?.rgb?.let { Color(it) }
             if (extractedColor != null) {
-                colorCache[url] = extractedColor
+                colorCache[cacheKey] = extractedColor
             }
             extractedColor
         } catch (e: Exception) {
             null
         }
     }
+
+    suspend fun extractPrimaryColorFromUrl(context: Context, url: String?): Color? = extractPrimaryColor(context, url, null)
 
     private const val MIN_SATURATION = 0.32f
     private const val MIN_BRIGHTNESS = 0.18f
