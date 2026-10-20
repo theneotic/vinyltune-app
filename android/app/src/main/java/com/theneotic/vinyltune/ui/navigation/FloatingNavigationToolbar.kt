@@ -35,9 +35,7 @@ import com.theneotic.vinyltune.ui.theme.*
 enum class AppTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     EXPLORE("Explore", Icons.Rounded.Explore),
-    RECOGNITION("Identify", Icons.Rounded.GraphicEq),
-    LIBRARY("Library", Icons.Rounded.LibraryMusic),
-    STATS("Stats", Icons.Rounded.Leaderboard)
+    LIBRARY("Library", Icons.Rounded.LibraryMusic)
 }
 
 @Composable

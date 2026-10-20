@@ -163,9 +163,11 @@ fun LibraryScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
-                                if (likedSongs.isNotEmpty()) {
-                                    onSongSelected(likedSongs.first())
-                                }
+                                activePlaylist = PlaylistEntity(
+                                    playlistId = "liked_songs_virtual",
+                                    name = "Liked Songs",
+                                    description = "${likedSongs.size} tracks favorited"
+                                )
                             }
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -241,8 +243,11 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .width(150.dp)
                                     .clickable {
-                                        val topSongs = likedSongs.sortedByDescending { it.playCount }
-                                        if (topSongs.isNotEmpty()) onSongSelected(topSongs.first())
+                                        activePlaylist = PlaylistEntity(
+                                            playlistId = "top_50_virtual",
+                                            name = "Top 50 Most Spun",
+                                            description = "Your highest rotation"
+                                        )
                                     },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -269,8 +274,11 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .width(150.dp)
                                     .clickable {
-                                        val forgotten = likedSongs.filter { it.playCount > 1 }.reversed()
-                                        if (forgotten.isNotEmpty()) onSongSelected(forgotten.first())
+                                        activePlaylist = PlaylistEntity(
+                                            playlistId = "forgotten_gems_virtual",
+                                            name = "Forgotten Gems",
+                                            description = "Rediscover past spins"
+                                        )
                                     },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -297,7 +305,11 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .width(150.dp)
                                     .clickable {
-                                        if (likedSongs.isNotEmpty()) onSongSelected(likedSongs.last())
+                                        activePlaylist = PlaylistEntity(
+                                            playlistId = "recently_added_virtual",
+                                            name = "Recently Added",
+                                            description = "Fresh tracks in library"
+                                        )
                                     },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)

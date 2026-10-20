@@ -42,6 +42,9 @@ import com.theneotic.vinyltune.data.local.backup.BackupEngine
 import com.theneotic.vinyltune.data.local.storage.StorageVaultManager
 import com.theneotic.vinyltune.data.remote.updates.AppReleaseInfo
 import com.theneotic.vinyltune.data.remote.updates.UpdateChecker
+import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
+import com.theneotic.vinyltune.core.database.entity.SongEntity
+import com.theneotic.vinyltune.ui.stats.StatsScreen
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.launch
 import java.io.File
@@ -72,6 +75,11 @@ fun SettingsScreen(
     onAppearanceChanged: (VinyltuneAppearance) -> Unit,
     onOpenAccountSync: () -> Unit,
     onBack: () -> Unit,
+    totalPlayTimeMs: Long = 0L,
+    totalPlays: Int = 0,
+    topArtists: List<ArtistStatResult> = emptyList(),
+    topSongs: List<SongEntity> = emptyList(),
+    onSongSelected: ((SongEntity) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -247,7 +255,14 @@ fun SettingsScreen(
                     )
                 }
                 SettingsSubPage.STATS -> {
-                    ListeningStatsSubPage()
+                    ListeningStatsSubPage(
+                        totalPlayTimeMs = totalPlayTimeMs,
+                        totalPlays = totalPlays,
+                        topArtists = topArtists,
+                        topSongs = topSongs,
+                        onSongSelected = onSongSelected,
+                        onOpenAccountSync = onOpenAccountSync
+                    )
                 }
                 SettingsSubPage.APPEARANCE -> {
                     AppearanceSubPage(
@@ -360,7 +375,7 @@ fun SettingsScreen(
                                 updateStatusText = if (info != null && info.isNewerThanCurrent) {
                                     "New version available: ${info.tagName}"
                                 } else {
-                                    "You are running the latest version (11.6.0)"
+                                    "You are running the latest version (${BuildConfig.VERSION_NAME})"
                                 }
                             }
                         }
@@ -549,7 +564,7 @@ private fun MainSettingsListView(
                         icon = Icons.Rounded.Update,
                         title = "Updates",
                         subtitle = "Version, releases & changelog",
-                        badge = "v11.6.0",
+                        badge = "v${BuildConfig.VERSION_NAME}",
                         onClick = { onNavigate(SettingsSubPage.UPDATES) }
                     )
                     SettingsNavDivider()
@@ -750,35 +765,27 @@ private fun AccountSubPage(
 }
 
 @Composable
-private fun ListeningStatsSubPage() {
-    LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Listening Overview", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Track your favorite artists, most played vinyl albums, and weekly listening patterns in high-fidelity.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        StatsMetric(label = "Top Songs", value = "128")
-                        StatsMetric(label = "Artists", value = "42")
-                        StatsMetric(label = "Vinyl Hours", value = "38h")
-                    }
-                }
+private fun ListeningStatsSubPage(
+    totalPlayTimeMs: Long,
+    totalPlays: Int,
+    topArtists: List<ArtistStatResult>,
+    topSongs: List<SongEntity>,
+    onSongSelected: ((SongEntity) -> Unit)?,
+    onOpenAccountSync: () -> Unit
+) {
+    StatsScreen(
+        totalPlayTimeMs = totalPlayTimeMs,
+        totalPlays = totalPlays,
+        topArtists = topArtists,
+        topSongs = topSongs,
+        onSongSelected = { onSongSelected?.invoke(it) },
+        onOpenAccountSync = onOpenAccountSync,
+        onShuffleTopSongs = { topList ->
+            if (topList.isNotEmpty()) {
+                onSongSelected?.invoke(topList.shuffled().first())
             }
         }
-    }
+    )
 }
 
 @Composable
@@ -2603,6 +2610,86 @@ private fun StorageSubPage(
                 }
             }
         }
+
+        item {
+            val localContext = LocalContext.current
+            val localPrefs = remember { localContext.getSharedPreferences("vinyltune_local_audio_prefs", Context.MODE_PRIVATE) }
+            var enableLocalScan by remember { mutableStateOf(localPrefs.getBoolean("enable_local_scan", false)) }
+            var localFolder by remember { mutableStateOf(localPrefs.getString("local_audio_folder", "") ?: "") }
+            var scanStatus by remember { mutableStateOf<String?>(null) }
+            val db = remember { com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(localContext) }
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Local Audio Scanning", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Control whether device audio files are indexed into your library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Scan Local Device Audio", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Disabled by default to avoid cluttering your vinyl collection with system audio", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = enableLocalScan,
+                            onCheckedChange = { checked ->
+                                enableLocalScan = checked
+                                localPrefs.edit().putBoolean("enable_local_scan", checked).apply()
+                            }
+                        )
+                    }
+
+                    if (enableLocalScan) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                        Text("Restricted Music Folder (Optional)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                        Text("Only audio files from this directory path will be indexed into your collection", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedTextField(
+                            value = localFolder,
+                            onValueChange = {
+                                localFolder = it
+                                localPrefs.edit().putString("local_audio_folder", it.trim()).apply()
+                            },
+                            placeholder = { Text("/storage/emulated/0/Music") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    scanStatus = "Scanning selected directory..."
+                                    val scanner = com.theneotic.vinyltune.data.local.scanner.LocalSongScanner(localContext, db)
+                                    val res = scanner.scanLocalMedia(localFolder.ifBlank { null })
+                                    scanStatus = "Scanned: ${res.songsFound} audio files found, ${res.songsImported} tracks indexed"
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Rescan Local Audio Now", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (!scanStatus.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(scanStatus!!, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2844,7 +2931,7 @@ private fun AboutSubPage() {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text("Vinyltune", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Version 11.7.0 (Build 1170)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         "An artisanal, high-fidelity music streaming application with authentic turntable physics, gapless audio offload, synchronized lyrics, and dynamic canvas art.",

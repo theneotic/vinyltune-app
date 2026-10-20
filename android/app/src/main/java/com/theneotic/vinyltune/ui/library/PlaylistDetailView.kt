@@ -41,7 +41,17 @@ fun PlaylistDetailView(
 
     LaunchedEffect(playlist.playlistId) {
         isLoading = true
-        songs = database.playlistDao().getSongsForPlaylist(playlist.playlistId)
+        songs = when (playlist.playlistId) {
+            "liked_songs_virtual" -> database.songDao().getLikedSongs()
+            "top_50_virtual" -> database.songDao().getLibrarySongs().sortedByDescending { it.playCount }.take(50)
+            "forgotten_gems_virtual" -> {
+                val lib = database.songDao().getLibrarySongs()
+                val forgotten = lib.filter { it.playCount > 1 }.reversed()
+                if (forgotten.isNotEmpty()) forgotten.take(50) else lib.take(50)
+            }
+            "recently_added_virtual" -> database.songDao().getLibrarySongs().reversed().take(50)
+            else -> database.playlistDao().getSongsForPlaylist(playlist.playlistId)
+        }
         isLoading = false
     }
 
