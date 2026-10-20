@@ -56,7 +56,57 @@ class YouLyPlusLyricsProvider(
         Result.failure(Exception("YouLyPlus lyrics unavailable"))
     }
 
-    override suspend fun searchLyrics(query: String): List<LyricsSearchResultItem> = emptyList()
+    override suspend fun searchLyrics(query: String): List<LyricsSearchResultItem> = withContext(Dispatchers.IO) {
+        val results = mutableListOf<LyricsSearchResultItem>()
+        if (query.isBlank()) return@withContext results
+        val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
+
+        for (base in mirrors) {
+            try {
+                val url = "${base}v2/lyrics/get?title=$encQuery"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Vinyltune/12.0.0 (Android)")
+                    .header("Accept", "application/json")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use
+                    val body = response.body?.string().orEmpty()
+                    if (body.isBlank()) return@use
+
+                    val parsed = parseYouLyPlusBody(body)
+                    if (parsed.isNotBlank()) {
+                        val cleanLines = parsed.lines()
+                            .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                            .filter { it.isNotBlank() }
+                        val preview = cleanLines.take(6).joinToString("\n")
+                        val isSynced = parsed.contains(Regex("""\[\d{2}:\d{2}"""))
+
+                        results.add(
+                            LyricsSearchResultItem(
+                                id = "youlyplus_${System.currentTimeMillis()}",
+                                providerName = name,
+                                trackName = query,
+                                artistName = "YouLyPlus",
+                                albumName = null,
+                                durationSec = 0,
+                                isSynced = isSynced,
+                                isWordSynced = false,
+                                lineCount = cleanLines.size,
+                                characterCount = cleanLines.sumOf { it.length },
+                                preview = preview,
+                                syncedLyrics = if (isSynced) parsed else null,
+                                plainLyrics = if (!isSynced) parsed else null
+                            )
+                        )
+                        return@withContext results
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        results
+    }
 
     private fun parseYouLyPlusBody(body: String): String {
         return try {

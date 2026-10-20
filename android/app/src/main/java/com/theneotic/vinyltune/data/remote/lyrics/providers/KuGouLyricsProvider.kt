@@ -85,13 +85,34 @@ class KuGouLyricsProvider(
                 val json = JSONObject(body)
                 val candidates = json.optJSONArray("candidates") ?: return@withContext results
 
-                for (i in 0 until candidates.length().coerceAtMost(8)) {
+                for (i in 0 until candidates.length().coerceAtMost(5)) {
                     val item = candidates.getJSONObject(i)
                     val id = item.optString("id")
                     val accessKey = item.optString("accesskey")
                     val songName = item.optString("song", "Unknown")
                     val singer = item.optString("singer", "Unknown")
                     val durSec = item.optInt("duration", 0) / 1000
+
+                    var lrcText: String? = null
+                    try {
+                        val dlUrl = "http://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accessKey&fmt=lrc&charset=utf8"
+                        client.newCall(Request.Builder().url(dlUrl).build()).execute().use { dlResp ->
+                            if (dlResp.isSuccessful) {
+                                val dlBody = dlResp.body?.string().orEmpty()
+                                val dlJson = JSONObject(dlBody)
+                                val b64 = dlJson.optString("content", "")
+                                if (b64.isNotBlank()) {
+                                    val bytes = Base64.decode(b64, Base64.DEFAULT)
+                                    lrcText = String(bytes, Charsets.UTF_8)
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {}
+
+                    val cleanLines = lrcText?.lines()
+                        ?.map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                        ?.filter { it.isNotBlank() } ?: emptyList()
+                    val preview = if (cleanLines.isNotEmpty()) cleanLines.take(6).joinToString("\n") else "$songName - $singer"
 
                     results.add(
                         LyricsSearchResultItem(
@@ -101,10 +122,12 @@ class KuGouLyricsProvider(
                             artistName = singer,
                             albumName = null,
                             durationSec = durSec,
-                            isSynced = true,
+                            isSynced = lrcText?.contains(Regex("""\[\d{2}:\d{2}""")) ?: true,
                             isWordSynced = false,
-                            preview = "$songName - $singer (KuGou)",
-                            syncedLyrics = null
+                            lineCount = cleanLines.size,
+                            characterCount = cleanLines.sumOf { it.length },
+                            preview = preview,
+                            syncedLyrics = lrcText
                         )
                     )
                 }

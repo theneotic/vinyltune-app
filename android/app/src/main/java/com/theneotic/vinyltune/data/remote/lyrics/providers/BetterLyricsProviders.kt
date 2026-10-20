@@ -139,5 +139,55 @@ class BetterLyricsPortatoProvider(
         }
     }
 
-    override suspend fun searchLyrics(query: String): List<LyricsSearchResultItem> = emptyList()
+    override suspend fun searchLyrics(query: String): List<LyricsSearchResultItem> = withContext(Dispatchers.IO) {
+        val results = mutableListOf<LyricsSearchResultItem>()
+        if (query.isBlank()) return@withContext results
+        try {
+            val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
+            val url = "https://lyrics-api.boidu.dev/qq/getLyrics?s=$encQuery"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "ArchiveTune/1.0 (Android)")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext results
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) return@withContext results
+
+                val lrcText = try {
+                    val json = JSONObject(body)
+                    json.optString("lyrics", json.optString("content", body))
+                } catch (_: Exception) {
+                    body
+                }
+
+                if (lrcText.isNotBlank()) {
+                    val cleanLines = lrcText.lines()
+                        .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                        .filter { it.isNotBlank() }
+                    val preview = cleanLines.take(6).joinToString("\n")
+
+                    results.add(
+                        LyricsSearchResultItem(
+                            id = "portato_0",
+                            providerName = name,
+                            trackName = query,
+                            artistName = "BetterLyrics Portato",
+                            albumName = null,
+                            durationSec = 0,
+                            isSynced = lrcText.contains(Regex("""\[\d{2}:\d{2}""")),
+                            isWordSynced = true,
+                            lineCount = cleanLines.size,
+                            characterCount = cleanLines.sumOf { it.length },
+                            preview = preview,
+                            syncedLyrics = if (lrcText.contains(Regex("""\[\d{2}:\d{2}"""))) lrcText else null,
+                            plainLyrics = if (!lrcText.contains(Regex("""\[\d{2}:\d{2}"""))) lrcText else null
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        results
+    }
 }

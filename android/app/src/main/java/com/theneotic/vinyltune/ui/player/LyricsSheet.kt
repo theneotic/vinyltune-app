@@ -520,6 +520,18 @@ fun LyricsSheet(
                         }
                         onLyricsUpdated(plainLines)
                         Toast.makeText(context, "Loaded plain lyrics from ${selectedResult.providerName}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val fetched = lyricsManager.fetchSyncedLines(
+                            selectedResult.trackName,
+                            selectedResult.artistName,
+                            selectedResult.durationSec
+                        )
+                        if (fetched.isNotEmpty()) {
+                            onLyricsUpdated(fetched)
+                            Toast.makeText(context, "Loaded lyrics from ${selectedResult.providerName}", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Failed to load lyrics", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     showSearchSheet = false
                 }
