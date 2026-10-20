@@ -57,8 +57,22 @@ class VinyltunePlaybackService : MediaSessionService() {
     companion object {
         const val CHANNEL_ID = "vinyltune_playback_channel"
         const val NOTIFICATION_ID = 2401
+        const val ACTION_PLAY_PAUSE = "com.theneotic.vinyltune.ACTION_PLAY_PAUSE"
+        const val ACTION_NEXT = "com.theneotic.vinyltune.ACTION_NEXT"
+        const val ACTION_PREVIOUS = "com.theneotic.vinyltune.ACTION_PREVIOUS"
         var instance: VinyltunePlaybackService? = null
             private set
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PLAY_PAUSE -> {
+                if (::exoPlayer.isInitialized) {
+                    if (exoPlayer.isPlaying) pause() else resume()
+                }
+            }
+        }
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onCreate() {
@@ -82,15 +96,37 @@ class VinyltunePlaybackService : MediaSessionService() {
         val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
             .setDataSourceFactory(defaultDataSourceFactory)
 
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 20000,
+                /* maxBufferMs = */ 60000,
+                /* bufferForPlaybackMs = */ 500,
+                /* bufferForPlaybackAfterRebufferMs = */ 2000
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
         exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        val sessionActivityIntent = Intent(this, com.theneotic.vinyltune.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionPendingIntent = android.app.PendingIntent.getActivity(
+            this,
+            0,
+            sessionActivityIntent,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setId("VinyltunePlaybackSession")
+            .setSessionActivity(sessionPendingIntent)
             .build()
 
         exoPlayer.addListener(object : Player.Listener {
@@ -103,6 +139,7 @@ class VinyltunePlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                startForegroundNotification()
                 if (isPlaying) {
                     startSponsorBlockWatcher()
                 }
@@ -163,16 +200,48 @@ class VinyltunePlaybackService : MediaSessionService() {
 
     private var currentTitle: String = "Vinyltune"
     private var currentArtist: String = "Turntable Ready"
+    private var currentCoverUrl: String? = null
 
     private fun startForegroundNotification() {
         try {
-            val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            val contentIntent = android.app.PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, com.theneotic.vinyltune.MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val playPauseActionIntent = Intent(this, VinyltunePlaybackService::class.java).apply {
+                action = ACTION_PLAY_PAUSE
+            }
+            val playPausePendingIntent = android.app.PendingIntent.getService(
+                this,
+                1,
+                playPauseActionIntent,
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val isPlaying = ::exoPlayer.isInitialized && exoPlayer.isPlaying
+            val playPauseIcon = if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+            val playPauseTitle = if (isPlaying) "Pause" else "Play"
+
+            val notificationBuilder = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(currentTitle)
                 .setContentText(currentArtist)
                 .setSmallIcon(R.drawable.ic_vinyl)
-                .setOngoing(true)
+                .setContentIntent(contentIntent)
+                .setOngoing(isPlaying)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
-                .build()
+                .addAction(playPauseIcon, playPauseTitle, playPausePendingIntent)
+                .setStyle(
+                    androidx.media.app.NotificationCompat.MediaStyle()
+                        .setShowActionsInCompactView(0)
+                )
+
+            val notification = notificationBuilder.build()
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -207,6 +276,7 @@ class VinyltunePlaybackService : MediaSessionService() {
     ) {
         currentTitle = title
         currentArtist = artist
+        currentCoverUrl = coverUrl
 
         // Check if preloaded in cache
         val preloaded = if (!videoId.isNullOrBlank()) preloadManager.getPreloadedFile(videoId) else null
@@ -219,9 +289,18 @@ class VinyltunePlaybackService : MediaSessionService() {
             android.net.Uri.parse(url)
         }
 
+        val metadataBuilder = androidx.media3.common.MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setDisplayTitle(title)
+        if (!coverUrl.isNullOrBlank()) {
+            metadataBuilder.setArtworkUri(android.net.Uri.parse(coverUrl))
+        }
+
         val mediaItem = MediaItem.Builder()
             .setUri(targetUri)
             .setMediaId(url)
+            .setMediaMetadata(metadataBuilder.build())
             .build()
 
         exoPlayer.setMediaItem(mediaItem)
