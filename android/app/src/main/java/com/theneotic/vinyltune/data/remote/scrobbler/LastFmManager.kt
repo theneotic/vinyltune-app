@@ -135,10 +135,18 @@ class LastFmManager(private val context: Context) {
             val params = mutableMapOf(
                 "method" to "auth.getMobileSession",
                 "username" to user.trim().removePrefix("@"),
-                "password" to pass.trim(),
                 "api_key" to key,
                 "format" to "json"
             )
+
+            if (isLibreFm) {
+                // Libre.fm uses authToken hash (md5(username.lowercase + md5(password)))
+                val innerHash = md5(pass.trim())
+                val authToken = md5(user.trim().lowercase() + innerHash)
+                params["authToken"] = authToken
+            } else {
+                params["password"] = pass.trim()
+            }
 
             if (sec.isNotBlank()) {
                 params["api_sig"] = generateApiSig(params, sec)
@@ -162,7 +170,12 @@ class LastFmManager(private val context: Context) {
             if (json.has("error")) {
                 val errCode = json.optInt("error")
                 val message = json.optString("message", "Error $errCode")
-                return@withContext Result.failure(Exception("${if (isLibreFm) "Libre.fm" else "Last.fm"} error ($errCode): $message"))
+                val detailedMessage = if (errCode == 13) {
+                    "Last.fm Error 13 (Invalid signature): Last.fm restricted direct password sessions for this API key. Please authenticate via Web Auth or enter your Session Key in Advanced."
+                } else {
+                    "${if (isLibreFm) "Libre.fm" else "Last.fm"} error ($errCode): $message"
+                }
+                return@withContext Result.failure(Exception(detailedMessage))
             }
 
             val session = json.optJSONObject("session")

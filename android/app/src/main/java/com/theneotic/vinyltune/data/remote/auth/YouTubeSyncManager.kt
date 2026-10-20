@@ -173,10 +173,21 @@ class YouTubeSyncManager(
             put("context", createClientContext(visitorData, dataSyncId))
         }
 
-        val req = Request.Builder()
+        val sapisid = extractCookie(cookies, "SAPISID") ?: extractCookie(cookies, "__Secure-3PAPISID")
+        val origin = "https://music.youtube.com"
+        val authHeader = if (sapisid != null) generateSapisidHash(sapisid, origin) else null
+
+        val reqBuilder = Request.Builder()
             .url(INNERTUBE_API_URL)
             .addHeader("User-Agent", USER_AGENT)
             .addHeader("Cookie", cookies)
+            .addHeader("X-Origin", origin)
+
+        if (authHeader != null) {
+            reqBuilder.addHeader("Authorization", "SAPISIDHASH $authHeader")
+        }
+
+        val req = reqBuilder
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -230,6 +241,47 @@ class YouTubeSyncManager(
                                     createdAt = System.currentTimeMillis()
                                 )
                             )
+
+                            // Fetch songs inside this synced playlist
+                            try {
+                                val browsePlaylistId = if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"
+                                val plTrackPayload = JSONObject().apply {
+                                    put("browseId", browsePlaylistId)
+                                    put("context", createClientContext(visitorData, dataSyncId))
+                                }
+                                val plTracks = executeBrowseRequest(cookies, plTrackPayload)
+                                if (plTracks.isNotEmpty()) {
+                                    val songEntities = mutableListOf<SongEntity>()
+                                    val crossRefs = mutableListOf<PlaylistSongCrossRef>()
+                                    plTracks.forEachIndexed { pos, trackItem ->
+                                        songEntities.add(
+                                            SongEntity(
+                                                songId = trackItem.id,
+                                                title = trackItem.title,
+                                                artistId = null,
+                                                artistName = trackItem.artist,
+                                                albumTitle = trackItem.album,
+                                                durationMs = trackItem.durationMs,
+                                                coverUrl = trackItem.coverUrl,
+                                                audioUrl = "https://www.youtube.com/watch?v=${trackItem.id}",
+                                                inLibrary = true
+                                            )
+                                        )
+                                        crossRefs.add(
+                                            PlaylistSongCrossRef(
+                                                playlistId = playlistId,
+                                                songId = trackItem.id,
+                                                position = pos
+                                            )
+                                        )
+                                    }
+                                    database.songDao().upsertSongs(songEntities)
+                                    database.playlistDao().addSongsToPlaylist(crossRefs)
+                                }
+                            } catch (e: Exception) {
+                                GlobalLog.append(android.util.Log.WARN, "YouTubeSync", "Track sync error for $playlistId: ${e.message}")
+                            }
+
                             count++
                         }
                     }
@@ -243,10 +295,21 @@ class YouTubeSyncManager(
 
     private fun executeBrowseRequest(cookies: String, payload: JSONObject): List<SyncedTrackItem> {
         val results = mutableListOf<SyncedTrackItem>()
-        val req = Request.Builder()
+        val sapisid = extractCookie(cookies, "SAPISID") ?: extractCookie(cookies, "__Secure-3PAPISID")
+        val origin = "https://music.youtube.com"
+        val authHeader = if (sapisid != null) generateSapisidHash(sapisid, origin) else null
+
+        val reqBuilder = Request.Builder()
             .url(INNERTUBE_API_URL)
             .addHeader("User-Agent", USER_AGENT)
             .addHeader("Cookie", cookies)
+            .addHeader("X-Origin", origin)
+
+        if (authHeader != null) {
+            reqBuilder.addHeader("Authorization", "SAPISIDHASH $authHeader")
+        }
+
+        val req = reqBuilder
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
