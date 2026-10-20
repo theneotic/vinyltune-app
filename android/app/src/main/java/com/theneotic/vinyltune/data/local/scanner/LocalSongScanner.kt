@@ -24,7 +24,19 @@ class LocalSongScanner(
 ) {
     private val lyricsExtractor = EmbeddedLyricsExtractor(context.contentResolver)
 
-    suspend fun scanLocalMedia(): ScanSummary = withContext(Dispatchers.IO) {
+    suspend fun scanLocalMedia(folderPathOverride: String? = null): ScanSummary = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences("vinyltune_local_audio_prefs", Context.MODE_PRIVATE)
+        val isScanningEnabled = prefs.getBoolean("enable_local_scan", false)
+
+        // Strict default: do NOT scan local device storage unless user explicitly enabled it
+        if (!isScanningEnabled && folderPathOverride == null) {
+            GlobalLog.append(android.util.Log.INFO, "LocalScanner", "Local audio scanning is disabled in settings. Skipping device scan.")
+            return@withContext ScanSummary(0, 0)
+        }
+
+        val targetFolder = folderPathOverride?.trim()?.ifBlank { null }
+            ?: prefs.getString("local_audio_folder", "")?.trim()?.ifBlank { null }
+
         val songEntities = mutableListOf<SongEntity>()
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -59,12 +71,20 @@ class LocalSongScanner(
                 val mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
 
                 while (c.moveToNext()) {
+                    val filePath = c.getString(dataCol)
+
+                    // If a specific folder was chosen by user, strictly limit to that directory
+                    if (!targetFolder.isNullOrBlank()) {
+                        if (filePath == null || !File(filePath).canonicalPath.startsWith(File(targetFolder).canonicalPath)) {
+                            continue
+                        }
+                    }
+
                     val mediaId = c.getLong(idCol)
                     val title = c.getString(titleCol) ?: "Unknown Track"
                     val artist = c.getString(artistCol) ?: "Unknown Artist"
                     val album = c.getString(albumCol)
                     val durationMs = c.getLong(durationCol)
-                    val filePath = c.getString(dataCol)
                     val mimeType = c.getString(mimeCol)
 
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
@@ -103,7 +123,7 @@ class LocalSongScanner(
 
             if (songEntities.isNotEmpty()) {
                 database.songDao().upsertSongs(songEntities)
-                GlobalLog.append(android.util.Log.INFO, "LocalScanner", "Imported ${songEntities.size} local tracks into library")
+                GlobalLog.append(android.util.Log.INFO, "LocalScanner", "Imported ${songEntities.size} local tracks into library (filtered by folder: ${targetFolder ?: "all"})")
             }
 
             ScanSummary(songsFound = songEntities.size, songsImported = songEntities.size)
