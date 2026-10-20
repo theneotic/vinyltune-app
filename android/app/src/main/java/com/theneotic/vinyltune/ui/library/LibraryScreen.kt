@@ -43,13 +43,24 @@ fun LibraryScreen(
     onScanLocalFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Playlists", "Liked Songs", "Offline", "Artists")
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val db = remember { com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context) }
+    var activePlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    if (activePlaylist != null) {
+        PlaylistDetailView(
+            playlist = activePlaylist!!,
+            database = db,
+            onSongSelected = onSongSelected,
+            onBack = { activePlaylist = null },
+            modifier = modifier
+        )
+        return
+    }
+    var selectedFilter by remember { mutableStateOf("All") }
+    val filters = listOf("All", "Playlists", "Liked Songs", "Offline", "Artists")
     val deduplicator = remember { com.theneotic.vinyltune.data.local.playlist.PlaylistDeduplicator(db) }
     val togetherHost = remember { com.theneotic.vinyltune.data.remote.together.MusicTogetherHost() }
     var showTogetherDialog by remember { mutableStateOf(false) }
@@ -340,7 +351,7 @@ fun LibraryScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { /* open playlist */ }
+                                .clickable { activePlaylist = pl }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

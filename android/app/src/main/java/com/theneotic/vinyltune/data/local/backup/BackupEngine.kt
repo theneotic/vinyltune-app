@@ -61,10 +61,32 @@ class BackupEngine(private val context: Context) {
 
                 var importedSongsCount = 0
                 var importedPlaylistsCount = 0
+                var importedEventsCount = 0
 
                 // Open SQLite database in read-only mode
                 val sourceDb = SQLiteDatabase.openDatabase(songDbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
                 try {
+                    // Pre-calculate listening events per song for accurate playCounts and stats
+                    val eventStats = mutableMapOf<String, Pair<Int, Long>>()
+                    try {
+                        val statsCursor = sourceDb.rawQuery(
+                            "SELECT songId, COUNT(1) as cnt, SUM(playTime) as totalTime FROM event GROUP BY songId",
+                            null
+                        )
+                        val colStatSong = statsCursor.getColumnIndex("songId")
+                        val colStatCnt = statsCursor.getColumnIndex("cnt")
+                        val colStatTime = statsCursor.getColumnIndex("totalTime")
+                        while (statsCursor.moveToNext()) {
+                            val sid = statsCursor.getString(colStatSong) ?: continue
+                            val cnt = statsCursor.getInt(colStatCnt)
+                            val t = statsCursor.getLong(colStatTime)
+                            eventStats[sid] = Pair(cnt, t)
+                        }
+                        statsCursor.close()
+                    } catch (e: Exception) {
+                        GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Event pre-aggregation warning: ${e.message}")
+                    }
+
                     // Import Songs with primary artist join
                     val songQuery = """
                         SELECT s.id, s.title, s.duration, s.thumbnailUrl, s.albumId, s.albumName, 
@@ -101,11 +123,15 @@ class BackupEngine(private val context: Context) {
                         val artistName = cursor.getString(colArtistName) ?: "Unknown Artist"
                         val artistId = cursor.getString(colArtistId)
                         val isLiked = cursor.getInt(colLiked) == 1
-                        val totalPlayTime = cursor.getLong(colTotalPlayTime)
+                        val totalPlayTimeDb = cursor.getLong(colTotalPlayTime)
                         val inLib = if (cursor.isNull(colInLibrary)) true else cursor.getInt(colInLibrary) == 1
                         val isExp = cursor.getInt(colExplicit) == 1
 
                         val durationMs = if (durSec > 0) durSec * 1000L else 0L
+
+                        val calculatedStats = eventStats[sId]
+                        val playCount = calculatedStats?.first ?: if (totalPlayTimeDb > 0) 1 else 0
+                        val effectivePlayTime = calculatedStats?.second ?: totalPlayTimeDb
 
                         songBatch.add(
                             SongEntity(
@@ -120,7 +146,8 @@ class BackupEngine(private val context: Context) {
                                 audioUrl = null,
                                 isLiked = isLiked,
                                 inLibrary = inLib,
-                                totalPlayTimeMs = totalPlayTime,
+                                playCount = playCount,
+                                totalPlayTimeMs = effectivePlayTime,
                                 isExplicit = isExp
                             )
                         )
@@ -145,6 +172,7 @@ class BackupEngine(private val context: Context) {
                         val colPlName = plCursor.getColumnIndex("name")
                         val colPlThumb = plCursor.getColumnIndex("thumbnailUrl")
                         val colPlCreated = plCursor.getColumnIndex("createdAt")
+                        val plBatch = mutableListOf<PlaylistEntity>()
 
                         while (plCursor.moveToNext()) {
                             val plId = plCursor.getString(colPlId) ?: continue
@@ -152,7 +180,7 @@ class BackupEngine(private val context: Context) {
                             val thumb = plCursor.getString(colPlThumb)
                             val created = if (plCursor.isNull(colPlCreated)) System.currentTimeMillis() else plCursor.getLong(colPlCreated)
 
-                            db.playlistDao().upsertPlaylist(
+                            plBatch.add(
                                 PlaylistEntity(
                                     playlistId = plId,
                                     name = name,
@@ -160,47 +188,66 @@ class BackupEngine(private val context: Context) {
                                     createdAt = created
                                 )
                             )
-                            importedPlaylistsCount++
+                            if (plBatch.size >= 200) {
+                                db.playlistDao().upsertPlaylists(plBatch)
+                                importedPlaylistsCount += plBatch.size
+                                plBatch.clear()
+                            }
+                        }
+                        if (plBatch.isNotEmpty()) {
+                            db.playlistDao().upsertPlaylists(plBatch)
+                            importedPlaylistsCount += plBatch.size
+                            plBatch.clear()
                         }
                         plCursor.close()
 
-                        // Import Playlist Song Maps
+                        // Import Playlist Song Maps in efficient batches
                         val psmCursor = sourceDb.rawQuery("SELECT playlistId, songId, position FROM playlist_song_map", null)
                         val colPsmPl = psmCursor.getColumnIndex("playlistId")
                         val colPsmSong = psmCursor.getColumnIndex("songId")
                         val colPsmPos = psmCursor.getColumnIndex("position")
+                        val psmBatch = mutableListOf<PlaylistSongCrossRef>()
 
                         while (psmCursor.moveToNext()) {
                             val plId = psmCursor.getString(colPsmPl) ?: continue
                             val sId = psmCursor.getString(colPsmSong) ?: continue
                             val pos = psmCursor.getInt(colPsmPos)
 
-                            db.playlistDao().addSongToPlaylist(
+                            psmBatch.add(
                                 PlaylistSongCrossRef(
                                     playlistId = plId,
                                     songId = sId,
                                     position = pos
                                 )
                             )
+                            if (psmBatch.size >= 500) {
+                                db.playlistDao().addSongsToPlaylist(psmBatch)
+                                psmBatch.clear()
+                            }
+                        }
+                        if (psmBatch.isNotEmpty()) {
+                            db.playlistDao().addSongsToPlaylist(psmBatch)
+                            psmBatch.clear()
                         }
                         psmCursor.close()
                     } catch (e: Exception) {
                         GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Playlist import warning: ${e.message}")
                     }
 
-                    // Import Listening Events
+                    // Import Listening Events in batches
                     try {
-                        val evCursor = sourceDb.rawQuery("SELECT songId, timestamp, playTime FROM event LIMIT 10000", null)
+                        val evCursor = sourceDb.rawQuery("SELECT songId, timestamp, playTime FROM event", null)
                         val colEvSong = evCursor.getColumnIndex("songId")
                         val colEvTime = evCursor.getColumnIndex("timestamp")
                         val colEvPlay = evCursor.getColumnIndex("playTime")
+                        val evBatch = mutableListOf<PlaybackEventEntity>()
 
                         while (evCursor.moveToNext()) {
                             val sId = evCursor.getString(colEvSong) ?: continue
                             val ts = evCursor.getLong(colEvTime)
                             val pt = evCursor.getLong(colEvPlay)
 
-                            db.playbackEventDao().insertEvent(
+                            evBatch.add(
                                 PlaybackEventEntity(
                                     songId = sId,
                                     playedAt = ts,
@@ -208,11 +255,30 @@ class BackupEngine(private val context: Context) {
                                     completed = pt > 30000
                                 )
                             )
+                            if (evBatch.size >= 500) {
+                                db.playbackEventDao().insertEvents(evBatch)
+                                importedEventsCount += evBatch.size
+                                evBatch.clear()
+                            }
+                        }
+                        if (evBatch.isNotEmpty()) {
+                            db.playbackEventDao().insertEvents(evBatch)
+                            importedEventsCount += evBatch.size
+                            evBatch.clear()
                         }
                         evCursor.close()
                     } catch (e: Exception) {
                         GlobalLog.append(android.util.Log.WARN, "BackupEngine", "Event import warning: ${e.message}")
                     }
+
+                    // Post-import Database Auto-Heal: update playCount and totalPlayTimeMs
+                    try {
+                        db.openHelper.writableDatabase.execSQL("""
+                            UPDATE songs SET 
+                                playCount = (SELECT COUNT(1) FROM playback_events WHERE playback_events.songId = songs.songId)
+                            WHERE EXISTS (SELECT 1 FROM playback_events WHERE playback_events.songId = songs.songId);
+                        """.trimIndent())
+                    } catch (_: Exception) {}
 
                 } finally {
                     sourceDb.close()
@@ -231,7 +297,7 @@ class BackupEngine(private val context: Context) {
                 GlobalLog.append(
                     android.util.Log.INFO,
                     "BackupEngine",
-                    "Universal backup imported successfully: $importedSongsCount songs, $importedPlaylistsCount playlists."
+                    "Universal backup imported successfully: $importedSongsCount songs, $importedPlaylistsCount playlists, $importedEventsCount events."
                 )
                 return@withContext true
             }
@@ -309,7 +375,7 @@ class BackupEngine(private val context: Context) {
             pureBlack -> ThemeMode.OLED_BLACK
             darkModeStr == "OFF" -> ThemeMode.LIGHT
             darkModeStr == "ON" -> ThemeMode.DARK
-            else -> ThemeMode.OLED_BLACK
+            else -> ThemeMode.DARK
         }
 
         val currentApp = ThemeRepository.loadAppearance(context)

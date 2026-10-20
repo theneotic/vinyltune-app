@@ -41,33 +41,37 @@ fun VinyltuneTheme(
     val darkColors = darkColorScheme(
         primary = effectivePrimary,
         onPrimary = onPrimaryColor,
-        primaryContainer = effectivePrimary.copy(alpha = 0.25f),
+        primaryContainer = blendColors(Color(0xFF181A22), effectivePrimary, 0.40f),
         onPrimaryContainer = effectivePrimary,
-        secondary = effectivePrimary.copy(alpha = 0.85f),
+        secondary = effectivePrimary.copy(alpha = 0.88f),
         onSecondary = onPrimaryColor,
-        background = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else blendColors(DarkSurface, effectivePrimary, 0.05f),
+        secondaryContainer = blendColors(Color(0xFF14161E), effectivePrimary, 0.30f),
+        onSecondaryContainer = effectivePrimary,
+        background = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else blendColors(DarkSurface, effectivePrimary, 0.12f),
         onBackground = TextPrimary,
-        surface = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else blendColors(DarkSurfaceElevated, effectivePrimary, 0.07f),
+        surface = if (appearance.themeMode == ThemeMode.OLED_BLACK) blendColors(Color(0xFF0D0E12), effectivePrimary, 0.14f) else blendColors(DarkSurfaceElevated, effectivePrimary, 0.20f),
         onSurface = TextPrimary,
-        surfaceVariant = blendColors(DarkSurfaceCard, effectivePrimary, 0.12f),
+        surfaceVariant = blendColors(DarkSurfaceCard, effectivePrimary, 0.24f),
         onSurfaceVariant = TextSecondary,
-        outline = blendColors(BorderSubtle, effectivePrimary, 0.18f)
+        outline = blendColors(BorderSubtle, effectivePrimary, 0.35f)
     )
 
     val lightColors = lightColorScheme(
         primary = effectivePrimary,
         onPrimary = onPrimaryColor,
-        primaryContainer = effectivePrimary.copy(alpha = 0.18f),
+        primaryContainer = blendColors(Color(0xFFF2F4F8), effectivePrimary, 0.25f),
         onPrimaryContainer = effectivePrimary,
         secondary = effectivePrimary.copy(alpha = 0.85f),
         onSecondary = onPrimaryColor,
-        background = blendColors(Color(0xFFF7F8FA), effectivePrimary, 0.04f),
+        secondaryContainer = blendColors(Color(0xFFECEFF4), effectivePrimary, 0.20f),
+        onSecondaryContainer = effectivePrimary,
+        background = blendColors(Color(0xFFF7F8FA), effectivePrimary, 0.06f),
         onBackground = Color(0xFF141416),
         surface = Color.White,
         onSurface = Color(0xFF141416),
-        surfaceVariant = blendColors(Color(0xFFEFF1F4), effectivePrimary, 0.08f),
+        surfaceVariant = blendColors(Color(0xFFEFF1F4), effectivePrimary, 0.15f),
         onSurfaceVariant = Color(0xFF5F6368),
-        outline = blendColors(Color(0xFFDFE2E6), effectivePrimary, 0.15f)
+        outline = blendColors(Color(0xFFDFE2E6), effectivePrimary, 0.25f)
     )
 
     val colorScheme = when (appearance.themeMode) {

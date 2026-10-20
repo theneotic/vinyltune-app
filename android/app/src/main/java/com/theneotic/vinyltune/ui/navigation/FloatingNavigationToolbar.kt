@@ -52,18 +52,14 @@ fun FloatingNavigationToolbar(
 
     val isLight = appearance.themeMode == ThemeMode.LIGHT
     val barBgColors = if (isLight) {
-        listOf(Color(0xF5FFFFFF), Color(0xEEF2F4F7))
+        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f))
     } else if (appearance.themeMode == ThemeMode.OLED_BLACK) {
-        listOf(Color(0xF0101014), PureBlack)
+        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), PureBlack)
     } else {
-        listOf(Color(0xEE1A1A22), Color(0xF50D0D10))
+        listOf(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f), MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
     }
 
-    val barBorderColor = if (isLight) {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    } else {
-        BorderSubtle.copy(alpha = 0.8f)
-    }
+    val barBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isLight) 0.5f else 0.4f)
 
     Box(
         modifier = modifier
@@ -103,7 +99,7 @@ fun FloatingNavigationToolbar(
                 )
 
                 val pillBackground by animateColorAsState(
-                    targetValue = if (isSelected) primaryColor.copy(alpha = 0.16f) else Color.Transparent,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                     label = "tabPillBg"
                 )
 

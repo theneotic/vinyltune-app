@@ -51,8 +51,14 @@ interface PlaybackEventDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEvent(event: PlaybackEventEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvents(events: List<PlaybackEventEntity>)
+
     @Query("SELECT * FROM playback_events ORDER BY playedAt DESC LIMIT :limit")
     suspend fun getRecentEvents(limit: Int): List<PlaybackEventEntity>
+
+    @Query("SELECT * FROM playback_events WHERE playedAt >= :fromTimestamp ORDER BY playedAt DESC")
+    suspend fun getEventsSince(fromTimestamp: Long): List<PlaybackEventEntity>
 }
 
 @Dao
@@ -60,17 +66,32 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY isPinned DESC, createdAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
+    @Query("SELECT * FROM playlists ORDER BY isPinned DESC, createdAt DESC")
+    suspend fun getPlaylists(): List<PlaylistEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylist(playlist: PlaylistEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlaylists(playlists: List<PlaylistEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addSongToPlaylist(crossRef: PlaylistSongCrossRef)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addSongsToPlaylist(crossRefs: List<PlaylistSongCrossRef>)
 
     @Query("SELECT s.* FROM songs s INNER JOIN playlist_songs ps ON s.songId = ps.songId WHERE ps.playlistId = :playlistId ORDER BY ps.position ASC")
     fun observePlaylistSongs(playlistId: String): Flow<List<SongEntity>>
 
+    @Query("SELECT s.* FROM songs s INNER JOIN playlist_songs ps ON s.songId = ps.songId WHERE ps.playlistId = :playlistId ORDER BY ps.position ASC")
+    suspend fun getSongsForPlaylist(playlistId: String): List<SongEntity>
+
     @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun getPlaylistCrossReferences(playlistId: String): List<PlaylistSongCrossRef>
+
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songId = :songId")
+    suspend fun removeSongFromPlaylist(playlistId: String, songId: String)
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId")
     suspend fun clearPlaylistSongs(playlistId: String)
@@ -150,11 +171,29 @@ interface StatsDao {
     @Query("SELECT COUNT(*) FROM playback_events")
     suspend fun getTotalPlaybackCount(): Int
 
-    @Query("SELECT * FROM songs ORDER BY playCount DESC LIMIT :limit")
+    @Query("SELECT * FROM songs WHERE playCount > 0 ORDER BY playCount DESC LIMIT :limit")
     suspend fun getTopPlayedSongs(limit: Int): List<SongEntity>
 
-    @Query("SELECT artistName, SUM(playCount) as totalPlays, SUM(totalPlayTimeMs) as totalTime FROM songs GROUP BY artistName ORDER BY totalPlays DESC LIMIT :limit")
+    @Query("SELECT artistName, SUM(playCount) as totalPlays, SUM(totalPlayTimeMs) as totalTime FROM songs WHERE playCount > 0 GROUP BY artistName ORDER BY totalPlays DESC LIMIT :limit")
     suspend fun getTopArtists(limit: Int): List<ArtistStatResult>
+
+    @Query("SELECT COUNT(DISTINCT artistName) FROM songs WHERE playCount > 0")
+    suspend fun getTotalArtistsCount(): Int
+
+    @Query("SELECT COUNT(DISTINCT albumTitle) FROM songs WHERE playCount > 0 AND albumTitle IS NOT NULL")
+    suspend fun getTotalAlbumsCount(): Int
+
+    @Query("SELECT * FROM playback_events ORDER BY playedAt DESC LIMIT :limit")
+    suspend fun getRecentEvents(limit: Int): List<PlaybackEventEntity>
+
+    @Query("SELECT * FROM playback_events WHERE playedAt >= :sinceTimestamp ORDER BY playedAt DESC")
+    suspend fun getEventsSince(sinceTimestamp: Long): List<PlaybackEventEntity>
+
+    @Query("SELECT SUM(playTimeMs) FROM playback_events WHERE playedAt >= :sinceTimestamp")
+    suspend fun getPlayTimeSince(sinceTimestamp: Long): Long?
+
+    @Query("SELECT COUNT(*) FROM playback_events WHERE playedAt >= :sinceTimestamp")
+    suspend fun getPlaybackCountSince(sinceTimestamp: Long): Int
 }
 
 data class ArtistStatResult(
@@ -162,4 +201,3 @@ data class ArtistStatResult(
     val totalPlays: Int,
     val totalTime: Long
 )
-

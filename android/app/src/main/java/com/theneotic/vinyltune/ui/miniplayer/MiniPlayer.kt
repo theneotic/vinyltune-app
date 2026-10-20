@@ -1,14 +1,11 @@
 package com.theneotic.vinyltune.ui.miniplayer
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -39,6 +37,7 @@ import coil.request.ImageRequest
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -49,8 +48,9 @@ fun MiniPlayer(
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
     onExpandPlayer: () -> Unit,
+    onDismiss: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (currentSong == null) return
@@ -58,15 +58,32 @@ fun MiniPlayer(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val appearance = LocalAppearance.current
-    val artworkRadius = appearance.artworkShape.radius
     val isGlowEnabled = appearance.miniPlayerGlowEnabled
     val primaryColor = MaterialTheme.colorScheme.primary
 
     val offsetXAnimatable = remember { Animatable(0f) }
-    var totalDrag by remember { mutableFloatStateOf(0f) }
+    val offsetYAnimatable = remember { Animatable(0f) }
+    var totalDragX by remember { mutableFloatStateOf(0f) }
+    var totalDragY by remember { mutableFloatStateOf(0f) }
+
+    // Vinyl spinning rotation
+    val infiniteTransition = rememberInfiniteTransition(label = "vinylSpin")
+    val spinningRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotation"
+    )
 
     val playPauseScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.05f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "playScale"
     )
 
@@ -81,17 +98,17 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(68.dp)
                     .drawWithCache {
                         val w = size.width
                         val h = size.height
                         val leftGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.40f), primaryColor.copy(alpha = 0.12f), Color.Transparent),
+                            colors = listOf(primaryColor.copy(alpha = 0.35f), primaryColor.copy(alpha = 0.10f), Color.Transparent),
                             center = Offset(w * 0.2f, h * 0.5f),
                             radius = w * 0.5f
                         )
                         val rightGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.30f), Color.Transparent),
+                            colors = listOf(primaryColor.copy(alpha = 0.25f), Color.Transparent),
                             center = Offset(w * 0.8f, h * 0.5f),
                             radius = w * 0.5f
                         )
@@ -103,37 +120,63 @@ fun MiniPlayer(
             )
         }
 
-        // Swipeable MiniPlayer Surface
+        // Swipeable & Drag-to-Dismiss MiniPlayer Surface
         Box(
             modifier = Modifier
-                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
+                .offset {
+                    IntOffset(
+                        x = offsetXAnimatable.value.roundToInt(),
+                        y = offsetYAnimatable.value.roundToInt()
+                    )
+                }
                 .pointerInput(Unit) {
-                    if (appearance.swipeToSkipEnabled) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                totalDrag = 0f
-                            },
-                            onDragCancel = {
+                    detectDragGestures(
+                        onDragStart = {
+                            totalDragX = 0f
+                            totalDragY = 0f
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                offsetXAnimatable.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                offsetYAnimatable.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                            }
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDragX += dragAmount.x
+                            totalDragY += dragAmount.y
+                            if (totalDragY > 15f && abs(totalDragY) > abs(totalDragX) * 0.8f) {
+                                // Dragging downwards to dismiss
                                 scope.launch {
-                                    offsetXAnimatable.animateTo(
-                                        0f,
-                                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+                                    offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
+                                }
+                            } else if (appearance.swipeToSkipEnabled && abs(totalDragX) > abs(totalDragY)) {
+                                // Dragging horizontally to skip
+                                scope.launch {
+                                    offsetXAnimatable.snapTo(offsetXAnimatable.value + dragAmount.x * 0.7f)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            if (offsetYAnimatable.value > 55f) {
+                                // Dismiss miniplayer downwards
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                scope.launch {
+                                    offsetYAnimatable.animateTo(
+                                        targetValue = 250f,
+                                        animationSpec = tween(150, easing = FastOutSlowInEasing)
                                     )
+                                    onDismiss()
+                                    offsetYAnimatable.snapTo(0f)
+                                    offsetXAnimatable.snapTo(0f)
                                 }
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
-                                totalDrag += dragAmount
-                                scope.launch {
-                                    offsetXAnimatable.snapTo(offsetXAnimatable.value + dragAmount * 0.7f)
-                                }
-                            },
-                            onDragEnd = {
-                                val offset = offsetXAnimatable.value
-                                val threshold = 85f
-                                if (offset > threshold) {
+                            } else {
+                                val offsetX = offsetXAnimatable.value
+                                val threshold = 80f
+                                if (offsetX > threshold) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onSkipPrevious()
-                                } else if (offset < -threshold) {
+                                } else if (offsetX < -threshold) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onSkipNext()
                                 }
@@ -142,42 +185,59 @@ fun MiniPlayer(
                                         0f,
                                         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
                                     )
+                                    offsetYAnimatable.animateTo(
+                                        0f,
+                                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                                    )
                                 }
                             }
-                        )
-                    }
+                        }
+                    )
                 }
         ) {
-            Card(
-                shape = RoundedCornerShape(artworkRadius.coerceAtLeast(16.dp)),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f)
-                ),
-                border = CardDefaults.outlinedCardBorder().copy(
-                    brush = androidx.compose.ui.graphics.SolidColor(
-                        if (isGlowEnabled) primaryColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                    )
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                tonalElevation = 6.dp,
+                shadowElevation = 4.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(64.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onExpandPlayer()
                     }
             ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Circular Vinyl Disc with Circular Progress Ring
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        // Song Cover Artwork
+                        CircularProgressIndicator(
+                            progress = { progressFraction },
+                            color = primaryColor,
+                            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(48.dp)
+                        )
+
                         Box(
                             modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(artworkRadius.coerceAtMost(10.dp)))
-                                .background(MaterialTheme.colorScheme.surface),
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape)
+                                .rotate(if (isPlaying) spinningRotation else 0f),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!currentSong.coverUrl.isNullOrBlank()) {
@@ -197,104 +257,96 @@ fun MiniPlayer(
                                     imageVector = Icons.Rounded.MusicNote,
                                     contentDescription = null,
                                     tint = primaryColor,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
+                    }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                        // Title and Artist
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = currentSong.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = currentSong.artistName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    // Title & Artist Name
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = currentSong.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(1.dp))
+                        Text(
+                            text = currentSong.artistName,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                        // Like/Favorite Heart Toggle
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleFavorite()
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (currentSong.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = "Favorite",
-                                tint = if (currentSong.isLiked) CrimsonVelvet else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                        // Play/Pause Button
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onPlayPause()
-                            },
+                    // Skip Previous Button (|<<)
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSkipPrevious()
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Previous",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    // Play/Pause Circle Button
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onPlayPause()
+                        },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .scale(playPauseScale)
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .scale(playPauseScale)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(primaryColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = "Play/Pause",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        // Skip Next Button
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSkipNext()
-                            },
-                            modifier = Modifier.size(36.dp)
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(primaryColor),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Next",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "Play/Pause",
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    // Progress Bar at Bottom of MiniPlayer
-                    LinearProgressIndicator(
-                        progress = { progressFraction },
-                        color = primaryColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.5.dp)
-                    )
+                    // Skip Next Button (>>|)
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSkipNext()
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Next",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }

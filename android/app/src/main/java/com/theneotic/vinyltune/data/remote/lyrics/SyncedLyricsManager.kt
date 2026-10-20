@@ -2,6 +2,7 @@ package com.theneotic.vinyltune.data.remote.lyrics
 
 import android.content.Context
 import com.theneotic.vinyltune.core.logcat.GlobalLog
+import com.theneotic.vinyltune.data.remote.lyrics.providers.LyricsProviderRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -24,22 +25,28 @@ data class LyricsLine(
 )
 
 /**
- * Data model for online lyrics search results.
+ * Data model for online lyrics search results with multi-provider metadata matching ArchiveTune.
  */
 data class LyricsSearchResult(
     val id: String,
+    val providerName: String = "LrcLib",
     val trackName: String,
     val artistName: String,
-    val albumName: String?,
-    val durationSec: Int,
-    val isSynced: Boolean,
-    val syncedLyrics: String?,
-    val plainLyrics: String?
+    val albumName: String? = null,
+    val durationSec: Int = 0,
+    val isSynced: Boolean = false,
+    val isLineSynced: Boolean = false,
+    val isWordSynced: Boolean = false,
+    val lineCount: Int = 0,
+    val characterCount: Int = 0,
+    val preview: String = "",
+    val syncedLyrics: String? = null,
+    val plainLyrics: String? = null
 )
 
 /**
  * SyncedLyricsManager retrieves, parses, and provides synchronized LRC lyrics
- * with millimeter-level timestamps for live synchronized playback display.
+ * across 11 ArchiveTune providers with millimeter-level timestamps for live playback display.
  */
 class SyncedLyricsManager(private val context: Context) {
 
@@ -85,38 +92,82 @@ class SyncedLyricsManager(private val context: Context) {
     suspend fun searchOnlineLyrics(query: String): List<LyricsSearchResult> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
         val results = mutableListOf<LyricsSearchResult>()
-        try {
-            val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
-            val url = "https://lrclib.net/api/search?q=$encQuery"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Vinyltune/11.6.0 (Android; Kotlin)")
-                .build()
 
-            val response = httpClient.newCall(request).execute()
-            val body = response.body?.string().orEmpty()
-            if (response.isSuccessful && body.isNotBlank()) {
-                val array = JSONArray(body)
-                for (i in 0 until array.length()) {
-                    val item = array.getJSONObject(i)
-                    val synced = item.optString("syncedLyrics", "")
-                    val plain = item.optString("plainLyrics", "")
-                    results.add(
-                        LyricsSearchResult(
-                            id = item.optString("id", i.toString()),
-                            trackName = item.optString("trackName", "Unknown"),
-                            artistName = item.optString("artistName", "Unknown"),
-                            albumName = item.optString("albumName").takeIf { it.isNotBlank() },
-                            durationSec = item.optInt("duration", 0),
-                            isSynced = synced.isNotBlank(),
-                            syncedLyrics = synced.ifBlank { null },
-                            plainLyrics = plain.ifBlank { null }
-                        )
+        try {
+            // Search across active providers from registry
+            val providerResults = LyricsProviderRegistry.searchAcrossProviders(context, query)
+            for (item in providerResults) {
+                results.add(
+                    LyricsSearchResult(
+                        id = item.id,
+                        providerName = item.providerName,
+                        trackName = item.trackName,
+                        artistName = item.artistName,
+                        albumName = item.albumName,
+                        durationSec = item.durationSec,
+                        isSynced = item.isSynced,
+                        isLineSynced = item.isSynced,
+                        isWordSynced = item.isWordSynced,
+                        lineCount = item.lineCount,
+                        characterCount = item.characterCount,
+                        preview = item.preview,
+                        syncedLyrics = item.syncedLyrics,
+                        plainLyrics = item.plainLyrics
                     )
-                }
+                )
             }
         } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Lyrics search error: ${e.message}")
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Multi-provider lyrics search error: ${e.message}")
+        }
+
+        // Direct fallback on LrcLib if empty
+        if (results.isEmpty()) {
+            try {
+                val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
+                val url = "https://lrclib.net/api/search?q=$encQuery"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
+                    .build()
+
+                val response = httpClient.newCall(request).execute()
+                val body = response.body?.string().orEmpty()
+                if (response.isSuccessful && body.isNotBlank()) {
+                    val array = JSONArray(body)
+                    for (i in 0 until array.length().coerceAtMost(10)) {
+                        val item = array.getJSONObject(i)
+                        val synced = item.optString("syncedLyrics", "")
+                        val plain = item.optString("plainLyrics", "")
+                        val hasWordSync = item.optBoolean("hasWordSync", false)
+                        val rawText = synced.ifBlank { plain }
+                        val cleanLines = rawText.lines()
+                            .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                            .filter { it.isNotBlank() }
+                        val preview = cleanLines.take(8).joinToString("\n")
+
+                        results.add(
+                            LyricsSearchResult(
+                                id = item.optString("id", i.toString()),
+                                providerName = if (hasWordSync) "BetterLyrics" else "LrcLib",
+                                trackName = item.optString("trackName", item.optString("name", "Unknown")),
+                                artistName = item.optString("artistName", "Unknown"),
+                                albumName = item.optString("albumName").takeIf { it.isNotBlank() },
+                                durationSec = item.optInt("duration", 0),
+                                isSynced = synced.isNotBlank(),
+                                isLineSynced = synced.isNotBlank(),
+                                isWordSynced = hasWordSync,
+                                lineCount = cleanLines.size,
+                                characterCount = cleanLines.sumOf { it.length },
+                                preview = preview,
+                                syncedLyrics = synced.ifBlank { null },
+                                plainLyrics = plain.ifBlank { null }
+                            )
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib fallback error: ${e.message}")
+            }
         }
         results
     }
@@ -165,7 +216,38 @@ class SyncedLyricsManager(private val context: Context) {
             } catch (ignored: Exception) {}
         }
 
-        // 1. Direct match on LRCLIB get
+        // 1. Preferred Multi-Provider Query (ArchiveTune Registry)
+        try {
+            val providerMatch = LyricsProviderRegistry.fetchFirstAvailableLyrics(
+                context = context,
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = null,
+                durationSec = durationSec
+            )
+
+            if (providerMatch != null) {
+                val (providerName, rawLyrics) = providerMatch
+                val parsedLines = parseLrc(rawLyrics)
+
+                val result = JSONObject().apply {
+                    put("hasSynced", parsedLines.length() > 0)
+                    put("plain", if (parsedLines.length() == 0) rawLyrics else "")
+                    put("lines", parsedLines)
+                    put("trackName", title)
+                    put("artistName", artist)
+                    put("provider", providerName)
+                }
+
+                cacheFile.writeText(result.toString())
+                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched lyrics from $providerName for: $title ($artist)")
+                return@withContext result
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Provider registry lookup error: ${e.message}")
+        }
+
+        // 2. Direct match on LRCLIB get as reliable fallback
         try {
             val encTitle = URLEncoder.encode(cleanTitle, "UTF-8")
             val encArtist = URLEncoder.encode(cleanArtist, "UTF-8")
@@ -174,7 +256,7 @@ class SyncedLyricsManager(private val context: Context) {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinyl/11.6.0 (Android; Kotlin)")
+                .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
                 .build()
 
             val response = httpClient.newCall(request).execute()
@@ -184,7 +266,6 @@ class SyncedLyricsManager(private val context: Context) {
                 val json = JSONObject(body)
                 val syncedLyricsRaw = json.optString("syncedLyrics", "")
                 val plainLyrics = json.optString("plainLyrics", "")
-
                 val parsedLines = parseLrc(syncedLyricsRaw)
 
                 if (parsedLines.length() > 0 || plainLyrics.isNotBlank()) {
@@ -194,18 +275,19 @@ class SyncedLyricsManager(private val context: Context) {
                         put("lines", parsedLines)
                         put("trackName", json.optString("trackName", title))
                         put("artistName", json.optString("artistName", artist))
+                        put("provider", "LrcLib")
                     }
 
                     cacheFile.writeText(result.toString())
-                    GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via direct get: $title ($artist)")
+                    GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via LrcLib: $title ($artist)")
                     return@withContext result
                 }
             }
         } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "Lyrics", "Direct get failed: ${e.message}")
+            GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib direct get failed: ${e.message}")
         }
 
-        // 2. Fallback: Search query with duration matching
+        // 3. Fallback: Search online with duration matching
         try {
             val searchResults = searchOnlineLyrics("$cleanTitle $cleanArtist")
             val bestCandidate = if (durationSec > 0) {
@@ -227,10 +309,11 @@ class SyncedLyricsManager(private val context: Context) {
                     put("lines", parsedLines)
                     put("trackName", bestCandidate.trackName)
                     put("artistName", bestCandidate.artistName)
+                    put("provider", bestCandidate.providerName)
                 }
 
                 cacheFile.writeText(result.toString())
-                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via search fallback: ${bestCandidate.trackName} (${bestCandidate.artistName})")
+                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via fallback: ${bestCandidate.trackName}")
                 return@withContext result
             }
         } catch (e: Exception) {

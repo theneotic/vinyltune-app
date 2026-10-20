@@ -501,7 +501,7 @@ fun LyricsSheet(
         }
     }
 
-    // 4. Lyrics Online Search Dialog
+    // 4. Lyrics Online Search Sheet (ArchiveTune Multi-Provider style)
     if (showSearchSheet) {
         LyricsSearchDialog(
             initialQuery = "$songTitle $artistName".trim(),
@@ -513,13 +513,13 @@ fun LyricsSheet(
                     if (!rawSynced.isNullOrBlank()) {
                         val parsed = lyricsManager.parseLrcLines(rawSynced)
                         onLyricsUpdated(parsed)
-                        Toast.makeText(context, "Loaded synced lyrics for ${selectedResult.trackName}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Loaded synced lyrics from ${selectedResult.providerName}", Toast.LENGTH_SHORT).show()
                     } else if (!selectedResult.plainLyrics.isNullOrBlank()) {
                         val plainLines = selectedResult.plainLyrics.lines().filter { it.isNotBlank() }.mapIndexed { idx, line ->
                             LyricsLine(startTimeMs = idx * 3000L, text = line.trim())
                         }
                         onLyricsUpdated(plainLines)
-                        Toast.makeText(context, "Loaded plain lyrics", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Loaded plain lyrics from ${selectedResult.providerName}", Toast.LENGTH_SHORT).show()
                     }
                     showSearchSheet = false
                 }
@@ -528,6 +528,7 @@ fun LyricsSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSearchDialog(
     initialQuery: String,
@@ -539,67 +540,132 @@ fun LyricsSearchDialog(
     var query by remember { mutableStateOf(initialQuery) }
     var isSearching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<LyricsSearchResult>>(emptyList()) }
+    var expandedResultId by remember { mutableStateOf<String?>(null) }
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(Unit) {
+    fun doSearch() {
         if (query.isNotBlank()) {
-            isSearching = true
-            results = lyricsManager.searchOnlineLyrics(query)
-            isSearching = false
+            scope.launch {
+                isSearching = true
+                results = lyricsManager.searchOnlineLyrics(query)
+                isSearching = false
+            }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        doSearch()
     }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 540.dp)
+                .fillMaxHeight(0.85f)
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                // Header
-                Row(
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
+                // ArchiveTune-style Sage Green Header
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
-                    Text(
-                        text = "SEARCH LYRICS",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = primaryColor
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, top = 14.dp, end = 8.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Search lyrics",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = when {
+                                    isSearching -> "Searching providers..."
+                                    results.isEmpty() -> "No lyrics found"
+                                    else -> "Found ${results.size} results"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isSearching) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                strokeWidth = 2.5.dp
+                            )
+                        } else {
+                            IconButton(
+                                onClick = { doSearch() },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refetch",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Query input
+                // Search query input field
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Song title or artist...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    placeholder = { Text("Search title, artist or album...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     trailingIcon = {
-                        IconButton(onClick = {
-                            scope.launch {
-                                isSearching = true
-                                results = lyricsManager.searchOnlineLyrics(query)
-                                isSearching = false
-                            }
-                        }) {
+                        IconButton(onClick = { doSearch() }) {
                             Icon(Icons.Rounded.Search, contentDescription = "Search", tint = primaryColor)
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         focusedBorderColor = primaryColor,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
                         focusedTextColor = MaterialTheme.colorScheme.onSurface,
                         unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     ),
@@ -608,69 +674,189 @@ fun LyricsSearchDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (isSearching) {
-                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = primaryColor, modifier = Modifier.size(32.dp))
+                // Results list
+                if (isSearching && results.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = primaryColor, modifier = Modifier.size(36.dp))
                     }
                 } else if (results.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        Text("No lyrics found. Try another query.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text(
+                            "No lyrics found for this query.\nTry searching by artist and track name.",
+                            textAlign = TextAlign.Center,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     ) {
-                        itemsIndexed(results) { _, item ->
-                            Card(
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        itemsIndexed(results) { _, result ->
+                            val isExpanded = expandedResultId == result.id
+                            val containerColor = if (isExpanded) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            }
+                            val contentColor = if (isExpanded) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                            val lyricsTypeLabel = when {
+                                result.isWordSynced -> "Word Sync"
+                                result.isLineSynced -> "Synced"
+                                else -> "Plain"
+                            }
+
+                            Surface(
+                                onClick = { onSelectResult(result) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelectResult(item) }
+                                    .animateContentSize(),
+                                shape = RoundedCornerShape(20.dp),
+                                color = containerColor,
+                                contentColor = contentColor,
+                                border = if (isExpanded) androidx.compose.foundation.BorderStroke(1.5.dp, primaryColor)
+                                         else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    // Row: Type Icon + Provider / Type + Expand Chevron
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isExpanded) primaryColor else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = when {
+                                                        result.isWordSynced -> Icons.Rounded.MusicNote
+                                                        result.isLineSynced -> Icons.Rounded.Sync
+                                                        else -> Icons.Rounded.FormatAlignLeft
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = if (isExpanded) MaterialTheme.colorScheme.onPrimary else primaryColor,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = result.providerName,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = contentColor.copy(alpha = 0.7f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${result.trackName} • $lyricsTypeLabel",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = contentColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                expandedResultId = if (isExpanded) null else result.id
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                                contentDescription = "Expand",
+                                                tint = contentColor
+                                            )
+                                        }
+                                    }
+
+                                    // Preview content
+                                    if (result.preview.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(10.dp))
                                         Text(
-                                            text = item.trackName,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = item.artistName + if (!item.albumName.isNullOrBlank()) " • ${item.albumName}" else "",
+                                            text = result.preview,
+                                            maxLines = if (isExpanded) 8 else 2,
+                                            overflow = TextOverflow.Ellipsis,
                                             fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            lineHeight = 18.sp,
+                                            color = contentColor.copy(alpha = 0.85f),
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
 
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
 
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(
-                                                if (item.isSynced) primaryColor.copy(alpha = 0.18f)
-                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                                            )
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    // Metadata Pills Row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = if (item.isSynced) "SYNCED" else "PLAIN",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (item.isSynced) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        // Pill 1: Sync type
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isExpanded) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Info,
+                                                    contentDescription = null,
+                                                    tint = contentColor.copy(alpha = 0.75f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = lyricsTypeLabel,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = contentColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
+                                        // Pill 2: Line & char stats
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isExpanded) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.TextFields,
+                                                    contentDescription = null,
+                                                    tint = contentColor.copy(alpha = 0.75f),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "${result.lineCount} lines • ${result.characterCount} chars",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = contentColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

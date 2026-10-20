@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,9 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.theneotic.vinyltune.R
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.delay
@@ -91,8 +88,8 @@ fun SplashIntroScreen(
 
     LaunchedEffect(Unit) {
         startAnim = true
-        // Allow user to admire the peak opening animation, then transition
-        delay(2200)
+        // Allow user to admire opening logo, then smoothly transition
+        delay(1800)
         onAnimationFinished()
     }
 
@@ -136,51 +133,26 @@ fun SplashIntroScreen(
             }
         }
 
-        // Center Logo container
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // Center Logo container - Mathematically centered in the concentric rings, no text/subtitle
+        Box(
             modifier = Modifier
+                .size(136.dp)
                 .scale(scale)
                 .alpha(alpha)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(136.dp)
-                    .shadow(
-                        elevation = 28.dp,
-                        shape = RoundedCornerShape(32.dp),
-                        ambientColor = accentColor,
-                        spotColor = accentColor
-                    )
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(PureBlack),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = activeIcon?.title ?: "Vinyltune Logo",
-                    modifier = Modifier.fillMaxSize()
+                .shadow(
+                    elevation = 28.dp,
+                    shape = RoundedCornerShape(32.dp),
+                    ambientColor = accentColor,
+                    spotColor = accentColor
                 )
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            Text(
-                text = "VINYLTUNE",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 6.sp,
-                color = TextPrimary
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = activeIcon?.subtitle?.uppercase() ?: "AUDIOPHILE TURNTABLE EXPERIENCE",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 2.5.sp,
-                color = accentColor
+                .clip(RoundedCornerShape(32.dp))
+                .background(PureBlack),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = activeIcon?.title ?: "Vinyltune Logo",
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

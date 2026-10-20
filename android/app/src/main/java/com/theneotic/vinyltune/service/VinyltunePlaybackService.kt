@@ -72,20 +72,15 @@ class VinyltunePlaybackService : MediaSessionService() {
             .build()
 
         val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")
+            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(25000)
             .setReadTimeoutMs(25000)
-            .setDefaultRequestProperties(
-                mapOf(
-                    "Origin" to "https://www.youtube.com",
-                    "Referer" to "https://www.youtube.com/",
-                    "Accept" to "*/*"
-                )
-            )
+
+        val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this, httpDataSourceFactory)
 
         val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(httpDataSourceFactory)
+            .setDataSourceFactory(defaultDataSourceFactory)
 
         exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -192,6 +187,15 @@ class VinyltunePlaybackService : MediaSessionService() {
             Timber.w(e, "Foreground notification start deferred or not permitted in current state")
         }
     }
+
+    fun playAudioUrl(
+        url: String,
+        title: String,
+        artist: String,
+        coverUrl: String? = null,
+        localFilePath: String? = null,
+        videoId: String? = null
+    ) = playStream(url, title, artist, coverUrl, localFilePath, videoId)
 
     fun playStream(
         url: String,

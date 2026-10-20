@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.theneotic.vinyltune.core.database.dao.*
 import com.theneotic.vinyltune.core.database.entity.*
 
@@ -37,7 +38,6 @@ abstract class VinyltuneDatabase : RoomDatabase() {
     abstract fun appearanceConfigDao(): AppearanceConfigDao
     abstract fun statsDao(): StatsDao
 
-
     companion object {
         @Volatile
         private var INSTANCE: VinyltuneDatabase? = null
@@ -64,6 +64,19 @@ abstract class VinyltuneDatabase : RoomDatabase() {
                 )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .fallbackToDestructiveMigration()
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        try {
+                            // Auto-heal play counts and play time from playback_events
+                            db.execSQL("""
+                                UPDATE songs SET 
+                                    playCount = (SELECT COUNT(1) FROM playback_events WHERE playback_events.songId = songs.songId)
+                                WHERE playCount = 0 AND EXISTS (SELECT 1 FROM playback_events WHERE playback_events.songId = songs.songId);
+                            """.trimIndent())
+                        } catch (_: Exception) {}
+                    }
+                })
                 .build()
                 INSTANCE = instance
                 instance

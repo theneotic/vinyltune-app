@@ -26,15 +26,23 @@ class LastFmManager(private val context: Context) {
 
     companion object {
         const val DEFAULT_API_KEY = "d8c6000a28a61040275c4cf624f192d8"
+        const val DEFAULT_SECRET = "5347be7b22f778a4fb0037ebf8691ee9"
         const val ENDPOINT_LASTFM = "https://ws.audioscrobbler.com/2.0/"
+        const val ENDPOINT_LIBREFM = "https://libre.fm/2.0/"
+        const val LIBREFM_KEY = "archivetune"
+        const val LIBREFM_SECRET = "archivetune"
     }
+
+    var provider: String
+        get() = prefs.getString("provider", "lastfm") ?: "lastfm"
+        set(value) = prefs.edit().putString("provider", value).apply()
 
     var apiKey: String
         get() = prefs.getString("api_key", DEFAULT_API_KEY)?.ifBlank { DEFAULT_API_KEY } ?: DEFAULT_API_KEY
         set(value) = prefs.edit().putString("api_key", value.trim()).apply()
 
     var secret: String
-        get() = prefs.getString("secret", "") ?: ""
+        get() = prefs.getString("secret", DEFAULT_SECRET)?.ifBlank { DEFAULT_SECRET } ?: DEFAULT_SECRET
         set(value) = prefs.edit().putString("secret", value.trim()).apply()
 
     var sessionKey: String
@@ -96,15 +104,33 @@ class LastFmManager(private val context: Context) {
         return md5(sb.toString())
     }
 
+    fun getActiveEndpoint(): String =
+        if (provider.equals("librefm", ignoreCase = true)) ENDPOINT_LIBREFM else ENDPOINT_LASTFM
+
     suspend fun loginWithMobileSession(
         user: String,
         pass: String,
         customKey: String? = null,
-        customSecret: String? = null
+        customSecret: String? = null,
+        isLibreFm: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val key = customKey?.trim()?.ifBlank { apiKey } ?: apiKey
-            val sec = customSecret?.trim()?.ifBlank { secret } ?: secret
+            if (isLibreFm) {
+                provider = "librefm"
+            } else {
+                provider = "lastfm"
+            }
+            val targetEndpoint = getActiveEndpoint()
+            val key = if (isLibreFm) {
+                customKey?.trim()?.ifBlank { LIBREFM_KEY } ?: LIBREFM_KEY
+            } else {
+                customKey?.trim()?.ifBlank { apiKey } ?: apiKey
+            }
+            val sec = if (isLibreFm) {
+                customSecret?.trim()?.ifBlank { LIBREFM_SECRET } ?: LIBREFM_SECRET
+            } else {
+                customSecret?.trim()?.ifBlank { secret } ?: secret
+            }
 
             val params = mutableMapOf(
                 "method" to "auth.getMobileSession",
@@ -124,7 +150,7 @@ class LastFmManager(private val context: Context) {
             }
 
             val request = Request.Builder()
-                .url(ENDPOINT_LASTFM)
+                .url(targetEndpoint)
                 .post(formBuilder.build())
                 .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
                 .build()
@@ -136,7 +162,7 @@ class LastFmManager(private val context: Context) {
             if (json.has("error")) {
                 val errCode = json.optInt("error")
                 val message = json.optString("message", "Error $errCode")
-                return@withContext Result.failure(Exception("Last.fm error ($errCode): $message"))
+                return@withContext Result.failure(Exception("${if (isLibreFm) "Libre.fm" else "Last.fm"} error ($errCode): $message"))
             }
 
             val session = json.optJSONObject("session")
@@ -147,9 +173,9 @@ class LastFmManager(private val context: Context) {
                 return@withContext Result.success(uname)
             }
 
-            Result.failure(Exception("Failed to obtain session key from Last.fm response"))
+            Result.failure(Exception("Failed to obtain session key from response"))
         } catch (e: Exception) {
-            Timber.e(e, "Error authenticating with Last.fm")
+            Timber.e(e, "Error authenticating with scrobbler service")
             Result.failure(e)
         }
     }
@@ -233,7 +259,7 @@ class LastFmManager(private val context: Context) {
             }
 
             val request = Request.Builder()
-                .url(ENDPOINT_LASTFM)
+                .url(getActiveEndpoint())
                 .post(formBuilder.build())
                 .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
                 .build()
@@ -297,7 +323,7 @@ class LastFmManager(private val context: Context) {
             }
 
             val request = Request.Builder()
-                .url(ENDPOINT_LASTFM)
+                .url(getActiveEndpoint())
                 .post(formBuilder.build())
                 .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
                 .build()
@@ -347,7 +373,7 @@ class LastFmManager(private val context: Context) {
             }
 
             val request = Request.Builder()
-                .url(ENDPOINT_LASTFM)
+                .url(getActiveEndpoint())
                 .post(formBuilder.build())
                 .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
                 .build()

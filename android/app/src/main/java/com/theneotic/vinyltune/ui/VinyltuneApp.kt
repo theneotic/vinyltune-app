@@ -123,6 +123,7 @@ fun VinyltuneApp(
     var durationMs by remember { mutableStateOf(0L) }
     var lyrics by remember { mutableStateOf<List<LyricsLine>>(emptyList()) }
     var isAutoMixEnabled by remember { mutableStateOf(true) }
+    var isMiniPlayerDismissed by remember { mutableStateOf(false) }
 
     val lyricsManager = remember { SyncedLyricsManager(context) }
     var dynamicTrackColor by remember { mutableStateOf<Color?>(null) }
@@ -229,11 +230,16 @@ fun VinyltuneApp(
                     }
                 }
                 if (audioUrl.isNotBlank()) {
-                    val mediaItem = androidx.media3.common.MediaItem.fromUri(audioUrl)
-                    service.exoPlayer.setMediaItem(mediaItem)
-                    service.exoPlayer.prepare()
-                    service.exoPlayer.play()
+                    service.playAudioUrl(
+                        url = audioUrl,
+                        title = songToPlay.title,
+                        artist = songToPlay.artistName,
+                        coverUrl = songToPlay.coverUrl,
+                        localFilePath = songToPlay.localFilePath,
+                        videoId = songToPlay.songId
+                    )
                     isPlaying = true
+                    isMiniPlayerDismissed = false
                 }
             }
             database.songDao().recordPlayEvent(songToPlay.songId, 1000L, System.currentTimeMillis())
@@ -300,8 +306,8 @@ fun VinyltuneApp(
                                     .fillMaxWidth()
                                     .navigationBarsPadding()
                             ) {
-                                // 1. Sliding Floating Miniplayer
-                                if (currentSong != null) {
+                                // 1. Sliding Floating Miniplayer (Dismissable via swipe-down)
+                                if (currentSong != null && !isMiniPlayerDismissed) {
                                     MiniPlayer(
                                         currentSong = currentSong,
                                         isPlaying = isPlaying,
@@ -310,19 +316,22 @@ fun VinyltuneApp(
                                         onSkipNext = skipNext,
                                         onSkipPrevious = skipPrevious,
                                         onToggleFavorite = toggleFavorite,
-                                        onExpandPlayer = { isPlayerExpanded = true }
+                                        onExpandPlayer = { isPlayerExpanded = true },
+                                        onDismiss = { isMiniPlayerDismissed = true }
                                     )
                                 }
 
-                                // 2. Floating Navigation Toolbar with Tabs
-                                FloatingNavigationToolbar(
-                                    currentTab = currentTab,
-                                    onTabSelected = { tab ->
-                                        currentTab = tab
-                                        showSettings = false
-                                        showDownloadsScreen = false
-                                    }
-                                )
+                                // 2. Floating Navigation Toolbar with Tabs (Hidden on Settings & Downloads)
+                                if (!showSettings && !showDownloadsScreen) {
+                                    FloatingNavigationToolbar(
+                                        currentTab = currentTab,
+                                        onTabSelected = { tab ->
+                                            currentTab = tab
+                                            showSettings = false
+                                            showDownloadsScreen = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -360,9 +369,13 @@ fun VinyltuneApp(
                                     AppTab.HOME -> {
                                         HomeScreen(
                                             songs = songs,
+                                            playlists = playlists,
                                             activeAccount = activeAccount,
                                             isLoading = isLoadingHome,
                                             onSongSelected = playTrack,
+                                            onPlaylistSelected = { pl ->
+                                                currentTab = AppTab.LIBRARY
+                                            },
                                             onOpenSearch = { currentTab = AppTab.EXPLORE },
                                             onOpenAccountSync = { showAccountSync = true },
                                             onOpenSettings = { showSettings = true },

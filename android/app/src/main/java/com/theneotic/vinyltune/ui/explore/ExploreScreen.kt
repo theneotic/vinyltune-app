@@ -34,6 +34,15 @@ import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.delay
 
+enum class ExploreSearchFilter(val label: String) {
+    ALL("All Results"),
+    SONGS("Songs"),
+    ALBUMS("Albums"),
+    ARTISTS("Artists"),
+    YOUTUBE_STREAM("YouTube Stream"),
+    LIBRARY("Library")
+}
+
 data class GenreCard(val name: String, val startColor: Color, val endColor: Color)
 
 @Composable
@@ -99,6 +108,19 @@ fun ExploreScreen(
         combined
     }
 
+    var selectedFilter by remember { mutableStateOf(ExploreSearchFilter.ALL) }
+
+    val filteredDisplayResults = remember(combinedResults, selectedFilter, localFiltered, onlineResults) {
+        when (selectedFilter) {
+            ExploreSearchFilter.ALL -> combinedResults
+            ExploreSearchFilter.SONGS -> combinedResults.filter { !it.title.isNullOrBlank() }
+            ExploreSearchFilter.ALBUMS -> combinedResults.distinctBy { it.albumTitle ?: it.title }
+            ExploreSearchFilter.ARTISTS -> combinedResults.distinctBy { it.artistName }
+            ExploreSearchFilter.YOUTUBE_STREAM -> onlineResults
+            ExploreSearchFilter.LIBRARY -> localFiltered
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -127,8 +149,52 @@ fun ExploreScreen(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             ),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
         )
+
+        // ArchiveTune Search Filter Pills Row
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(ExploreSearchFilter.values()) { filter ->
+                val isSelected = selectedFilter == filter
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        selectedFilter = filter
+                    },
+                    label = {
+                        Text(
+                            text = filter.label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    leadingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Rounded.Done,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        labelColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    border = null
+                )
+            }
+        }
 
         if (isSearching) {
             LinearProgressIndicator(
@@ -154,7 +220,7 @@ fun ExploreScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "SEARCH RESULTS (${combinedResults.size})",
+                            text = "${selectedFilter.label.uppercase()} (${filteredDisplayResults.size})",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.5.sp,
@@ -166,7 +232,7 @@ fun ExploreScreen(
                     }
                 }
 
-                if (combinedResults.isEmpty() && !isSearching) {
+                if (filteredDisplayResults.isEmpty() && !isSearching) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -182,7 +248,7 @@ fun ExploreScreen(
                     }
                 }
 
-                items(combinedResults) { song ->
+                items(filteredDisplayResults) { song ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

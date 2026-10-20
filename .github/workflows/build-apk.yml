@@ -92,17 +92,18 @@ jobs:
           body: |
             ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
-            Production release introducing native Last.fm & ListenBrainz scrobbling, live Now Playing broadcasts, automated offline queue synchronization, balanced monogram centering, zero-vector gradient crash resolution, and 10 artisan icon packs.
+            Major release introducing full ArchiveTune parity: 11 synced lyrics providers, direct in-app APK updater, dynamic adaptive theming, comprehensive listening stats, curated multi-shelf homepage, native Last.fm/Libre.fm login, playlist detail viewer, and swipe-down miniplayer dismissal.
 
             ### What's New in v${{ env.APP_VERSION }}
-            - **Native Last.fm Integration**: Full scrobbler support with direct session key, password login, and browser web authentication. Displays connected status and live Now Playing broadcasts.
-            - **Native ListenBrainz Integration**: Scrobble tracks and broadcast live listens directly to MusicBrainz with token validation.
-            - **Offline Scrobble Vault**: Automatically queues listens during offline sessions and flushes to Last.fm and ListenBrainz when network connectivity is restored.
-            - **Centered & Balanced App Logo**: Re-calibrated signature "V" monogram alignment with squircle mask, fixing rightward offset across splash, home badge, and launcher.
-            - **Startup Crash Fix**: Resolved 2-second splash screen transition exit by fixing the degenerate linear gradient in `ShimmerHost` and removing adaptive icon mipmap references from Compose painters.
-            - **Foreground Service Stabilization**: Hardened background playback notifications against `ForegroundServiceStartNotAllowedException` on Android 14+ (API 34+).
-            - **10 Custom Artisan Icon Packs**: Cosmic Noir, Velvet Obsidian, Electric Teal, Golden Vintage, Neon Prism, Cyber Sunset, Midnight Sapphire, Rose Quartz, Sunset Amber, and Jade Emerald with instant launcher alias switching.
-            - **Lossless Media3 Architecture**: ExoPlayer engine with EBU R128 loudness normalization and vintage vinyl equalizer DSP.
+            - **In-App Direct APK Updater**: Direct in-app download and installation with live progress bar and FileProvider package installer — no browser or GitHub navigation needed.
+            - **11 Synced Lyrics Providers**: Full multi-provider lyrics engine featuring BetterLyrics, BetterLyrics Portato, YouLyPlus, LrcLib, KuGou, Megalobiz, SimpMusic, Unison, Paxsenix Apple Music, Paxsenix Spotify, and Paxsenix Musixmatch, with custom priority reordering and provider toggles.
+            - **Global Dynamic Adaptive Theming**: Rich album art color extraction tints surfaces, card containers, bottom navigation toolbar, and miniplayer across Dark and OLED modes.
+            - **Rich ArchiveTune-style Homepage**: Curated shelves including Quick Picks, 3x3 Speed Dial, Playlists For You, Keep Listening, Forgotten Favorites, From Your Artists, and Mood Chips.
+            - **Comprehensive Listening Stats & Analytics**: Continuous time-window filtering (1W, 1M, 3M, 6M, 1Y, All Time), top artist segmented distribution charts, #1 spotlight cards, and ranked top 50 tracks with direct play actions.
+            - **Playlist Detail Screen**: Browse imported and local playlists, inspect track lists, and initiate playback directly.
+            - **Swipe-Down MiniPlayer Dismissal**: Fluid vertical drag gesture to collapse or close the persistent miniplayer bar.
+            - **Native In-App Last.fm & Libre.fm Login**: Segmented credential login directly inside the app with session authorization without external browser redirects.
+            - **Centered Clean Logo Splash**: Streamlined intro animation showcasing only the clean monogram without redundant subtitles.
 
             ### Downloads
             - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)

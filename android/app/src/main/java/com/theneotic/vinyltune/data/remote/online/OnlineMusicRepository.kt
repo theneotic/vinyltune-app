@@ -163,70 +163,28 @@ class OnlineMusicRepository(private val context: Context) {
 
         val visitorData = getOrFetchVisitorData()
 
-        // Strategy 1: ANDROID_VR Client with Dynamic Visitor ID (Direct High-Fidelity Audio Streams)
+        // 2. High-Performance Battle-Tested Native Stream Extraction via NewPipe Extractor
         try {
-            val vrBody = JSONObject().apply {
-                put("context", JSONObject().apply {
-                    put("client", JSONObject().apply {
-                        put("clientName", "ANDROID_VR")
-                        put("clientVersion", "1.65.10")
-                        if (visitorData.isNotBlank()) put("visitorData", visitorData)
-                        put("hl", "en")
-                        put("gl", "US")
-                    })
-                })
-                put("videoId", videoId)
-            }
-
-            val vrReqBuilder = Request.Builder()
-                .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 12L; Quest 3)")
-                .header("Origin", "https://www.youtube.com")
-                .header("Referer", "https://www.youtube.com/")
-                .post(vrBody.toString().toRequestBody("application/json".toMediaType()))
-
-            if (visitorData.isNotBlank()) {
-                vrReqBuilder.header("X-Goog-Visitor-Id", visitorData)
-            }
-
-            httpClient.newCall(vrReqBuilder.build()).execute().use { response ->
-                if (response.isSuccessful) {
-                    val root = JSONObject(response.body?.string().orEmpty())
-                    val playability = root.optJSONObject("playabilityStatus")?.optString("status")
-                    if (playability == "OK") {
-                        val streamingData = root.optJSONObject("streamingData")
-                        val adaptiveFormats = streamingData?.optJSONArray("adaptiveFormats")
-                        if (adaptiveFormats != null) {
-                            var bestUrl: String? = null
-                            var bestBitrate = -1
-                            for (i in 0 until adaptiveFormats.length()) {
-                                val fmt = adaptiveFormats.getJSONObject(i)
-                                val mime = fmt.optString("mimeType", "")
-                                if (mime.startsWith("audio/")) {
-                                    val directUrl = fmt.optString("url", "")
-                                    val bitrate = fmt.optInt("bitrate", 0)
-                                    val itag = fmt.optInt("itag", 0)
-                                    if (directUrl.isNotBlank()) {
-                                        // Prefer Opus (itag 251) or higher bitrate audio
-                                        if (itag == 251 || (bitrate > bestBitrate && bestUrl == null)) {
-                                            bestUrl = directUrl
-                                            bestBitrate = bitrate
-                                            if (itag == 251) break
-                                        }
-                                    }
-                                }
-                            }
-                            if (!bestUrl.isNullOrBlank()) {
-                                streamCache[videoId] = Pair(bestUrl, System.currentTimeMillis())
-                                GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved direct stream via ANDROID_VR for $videoId (bitrate: $bestBitrate)")
-                                return@withContext bestUrl
-                            }
-                        }
-                    }
+            ensureNewPipeInitialized()
+            val streamInfo = StreamInfo.getInfo("https://www.youtube.com/watch?v=$videoId")
+            val audioStreams = streamInfo.audioStreams
+            if (!audioStreams.isNullOrEmpty()) {
+                val bestAudio = audioStreams.maxByOrNull { it.averageBitrate } ?: audioStreams.first()
+                val url = bestAudio.url
+                if (!url.isNullOrBlank()) {
+                    streamCache[videoId] = Pair(url, System.currentTimeMillis())
+                    GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved pristine audio stream for $videoId (bitrate: ${bestAudio.averageBitrate} kbps, itag: ${bestAudio.itag})")
+                    return@withContext url
                 }
             }
+            val hls = streamInfo.hlsUrl
+            if (!hls.isNullOrBlank()) {
+                streamCache[videoId] = Pair(hls, System.currentTimeMillis())
+                GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved pristine HLS stream for $videoId")
+                return@withContext hls
+            }
         } catch (e: Exception) {
-            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "ANDROID_VR stream attempt for $videoId: ${e.message}")
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "NewPipe extraction notice for $videoId: ${e.message}")
         }
 
         // Strategy 2: MWEB Client with Native JavaScript Signature Deobfuscator

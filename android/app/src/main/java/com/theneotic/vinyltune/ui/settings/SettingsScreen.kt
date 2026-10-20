@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.theneotic.vinyltune.BuildConfig
+import com.theneotic.vinyltune.data.remote.lyrics.providers.LyricsProviderRegistry
+import com.theneotic.vinyltune.data.remote.lyrics.providers.LyricsProvider
 import com.theneotic.vinyltune.data.appicon.VinyltuneAppIconManager
 import com.theneotic.vinyltune.data.local.backup.BackupEngine
 import com.theneotic.vinyltune.data.local.storage.StorageVaultManager
@@ -387,7 +392,7 @@ private fun MainSettingsListView(
     onOpenAccount: () -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Group 1: Account & Stats
@@ -652,7 +657,7 @@ private fun AccountSubPage(
     var isSpotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -747,7 +752,7 @@ private fun AccountSubPage(
 @Composable
 private fun ListeningStatsSubPage() {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -797,7 +802,7 @@ private fun AppearanceSubPage(
     val activeIcon = remember(activeIconId) { iconManager.getActiveIcon() }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Theme Mode Selector
@@ -1073,7 +1078,7 @@ private fun PlaybackSubPage(
     onAudioQualityChanged: (String) -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1182,7 +1187,7 @@ private fun VinylCanvasSubPage() {
     var rpmMode by remember { mutableStateOf("33 1/3 RPM") }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1248,21 +1253,194 @@ private fun VinylCanvasSubPage() {
 
 @Composable
 private fun LyricsSubPage() {
-    var syncedEngineEnabled by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    var providersOrder by remember { mutableStateOf(LyricsProviderRegistry.getPreferredOrder(context)) }
+    var enabledMap by remember {
+        mutableStateOf(
+            LyricsProviderRegistry.allProviders.associate { it.name to LyricsProviderRegistry.isProviderEnabled(context, it.name) }
+        )
+    }
+    var showOrderDialog by remember { mutableStateOf(false) }
+    var showPaxsenixKeyDialog by remember { mutableStateOf(false) }
+    var paxsenixApiKey by remember { mutableStateOf(LyricsProviderRegistry.getPaxsenixApiKey(context)) }
+
+    var lyricsLineBlur by remember { mutableStateOf(true) }
+    var lyricsAutoScroll by remember { mutableStateOf(true) }
+    var lyricsClickChange by remember { mutableStateOf(true) }
     var romanizeJapanese by remember { mutableStateOf(true) }
     var romanizeKorean by remember { mutableStateOf(true) }
+    var romanizeChinese by remember { mutableStateOf(true) }
+
+    if (showOrderDialog) {
+        LyricsProviderOrderDialog(
+            currentOrder = providersOrder,
+            onDismiss = { showOrderDialog = false },
+            onConfirm = { newOrder ->
+                providersOrder = newOrder
+                LyricsProviderRegistry.savePreferredOrder(context, newOrder)
+                showOrderDialog = false
+            }
+        )
+    }
+
+    if (showPaxsenixKeyDialog) {
+        PaxsenixApiKeyDialog(
+            currentKey = paxsenixApiKey,
+            onDismiss = { showPaxsenixKeyDialog = false },
+            onConfirm = { newKey ->
+                paxsenixApiKey = newKey
+                LyricsProviderRegistry.setPaxsenixApiKey(context, newKey)
+                showPaxsenixKeyDialog = false
+            }
+        )
+    }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Preferred Provider & Ordering
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Lyrics Engine Providers", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Preferred Lyrics Engine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Configure provider fallback order and priority (11 providers active)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Surface(
+                        onClick = { showOrderDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Preferred Provider Order", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Primary: " + (providersOrder.firstOrNull() ?: "LRCLIB") + " (" + providersOrder.size.toString() + " providers registered)", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Icon(Icons.Rounded.Reorder, contentDescription = "Reorder", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Surface(
+                        onClick = { showPaxsenixKeyDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Paxsenix API Key", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text(if (paxsenixApiKey.isNotBlank()) "••••••••••••" + paxsenixApiKey.takeLast(4) else "Using public gateway (Optional custom key)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Rounded.VpnKey, contentDescription = "API Key", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+
+        // All 11 Providers Switches
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Providers (11 Active)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val providerDescriptions = mapOf(
+                        "BetterLyrics" to "High-fidelity syllable and line-by-line timed lyrics",
+                        "BetterLyrics Portato" to "Fast alternate mirror for BetterLyrics endpoint",
+                        "YouLyPlus" to "Multi-mirror failover dynamic community synced lyrics",
+                        "LRCLIB" to "Standard open-source millisecond-synchronized lyrics",
+                        "KuGou" to "Comprehensive international and Asian synced LRC catalogue",
+                        "Megalobiz" to "Crowdsourced timestamped synced lyrics archive",
+                        "SimpMusic" to "Lightweight open-source synced lyrics repository",
+                        "Unison" to "High precision multi-artist synchronized lyrics",
+                        "Paxsenix: Apple Music" to "Apple Music catalog synchronized lyrics extraction",
+                        "Paxsenix: Spotify" to "Spotify catalog synchronized lyrics mirror",
+                        "Paxsenix: Musixmatch" to "Musixmatch verified timestamped lyrics archive"
+                    )
+
+                    providersOrder.forEachIndexed { index, providerName ->
+                        val isEnabled = enabledMap[providerName] ?: true
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = (index + 1).toString() + ". " + providerName,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                                        fontSize = 14.sp
+                                    )
+                                    if (index == 0) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("PRIMARY", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = providerDescriptions[providerName] ?: "Synchronized lyrics engine",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isEnabled,
+                                onCheckedChange = { newState ->
+                                    enabledMap = enabledMap.toMutableMap().apply { put(providerName, newState) }
+                                    LyricsProviderRegistry.setProviderEnabled(context, providerName, newState)
+                                }
+                            )
+                        }
+                        if (index < providersOrder.size - 1) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 8.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Display & Typography
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Display & Phonetics", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
@@ -1271,16 +1449,27 @@ private fun LyricsSubPage() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("LRCLIB Synced Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                            Text("High hit rate millisecond-synchronized lyrics engine", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Auto-Scroll Synchronized Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Center current line as music plays", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(
-                            checked = syncedEngineEnabled,
-                            onCheckedChange = { syncedEngineEnabled = it }
-                        )
+                        Switch(checked = lyricsAutoScroll, onCheckedChange = { lyricsAutoScroll = it })
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Tap Line to Seek Audio", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Jump turntable needle directly to selected lyric timestamp", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = lyricsClickChange, onCheckedChange = { lyricsClickChange = it })
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1289,15 +1478,12 @@ private fun LyricsSubPage() {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Romanize Japanese Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                            Text("Display Romaji phonetic transliteration for Kanji", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Phonetic Romaji reading for Kanji & Kana", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(
-                            checked = romanizeJapanese,
-                            onCheckedChange = { romanizeJapanese = it }
-                        )
+                        Switch(checked = romanizeJapanese, onCheckedChange = { romanizeJapanese = it })
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1306,17 +1492,173 @@ private fun LyricsSubPage() {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Romanize Korean Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                            Text("Display Revised Romanization for Hangul", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Revised Romanization for Hangul characters", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(
-                            checked = romanizeKorean,
-                            onCheckedChange = { romanizeKorean = it }
-                        )
+                        Switch(checked = romanizeKorean, onCheckedChange = { romanizeKorean = it })
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Romanize Chinese (Pinyin)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Tone-marked Romanization for Simplified/Traditional Hanzi", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = romanizeChinese, onCheckedChange = { romanizeChinese = it })
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LyricsProviderOrderDialog(
+    currentOrder: List<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<String>) -> Unit
+) {
+    var list by remember { mutableStateOf(currentOrder) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Preferred Lyrics Providers", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    "Reorder providers by fallback priority. Vinyltune queries providers sequentially from top to bottom.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                list.forEachIndexed { index, name ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = (index + 1).toString(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.width(24.dp)
+                                )
+                                Text(
+                                    text = name,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 13.sp
+                                )
+                            }
+
+                            Row {
+                                IconButton(
+                                    onClick = {
+                                        if (index > 0) {
+                                            val mutable = list.toMutableList()
+                                            val item = mutable.removeAt(index)
+                                            mutable.add(index - 1, item)
+                                            list = mutable
+                                        }
+                                    },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move Up", modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (index < list.size - 1) {
+                                            val mutable = list.toMutableList()
+                                            val item = mutable.removeAt(index)
+                                            mutable.add(index + 1, item)
+                                            list = mutable
+                                        }
+                                    },
+                                    enabled = index < list.size - 1,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move Down", modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(list) }) {
+                Text("Save Order")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                list = LyricsProviderRegistry.defaultOrder
+            }) {
+                Text("Reset Defaults")
+            }
+        }
+    )
+}
+
+@Composable
+private fun PaxsenixApiKeyDialog(
+    currentKey: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var keyInput by remember { mutableStateOf(currentKey) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Paxsenix API Key", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Enter a custom Paxsenix API key to unlock priority rate limits for Apple Music, Spotify, and Musixmatch lyrics extraction.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    label = { Text("API Key") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(keyInput.trim()) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -1329,7 +1671,7 @@ private fun ContentSubPage(
     var showCountryMenu by remember { mutableStateOf(false) }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1409,7 +1751,7 @@ private fun BehaviorSubPage(
     var resumeOnStartup by remember { mutableStateOf(false) }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1500,7 +1842,7 @@ private fun IntegrationsSubPage(
     var flushFeedback by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Connected Accounts Card
@@ -1822,6 +2164,7 @@ private fun LastFmConnectDialog(
     onConnected: (String) -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    var selectedProviderIndex by remember { mutableStateOf(if (lastFmManager.provider == "librefm") 1 else 0) }
     var username by remember { mutableStateOf(lastFmManager.username) }
     var password by remember { mutableStateOf("") }
     var sessionKeyInput by remember { mutableStateOf("") }
@@ -1830,18 +2173,53 @@ private fun LastFmConnectDialog(
     var customSecret by remember { mutableStateOf(lastFmManager.secret) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isWaitingWebAuth by remember { mutableStateOf(false) }
+
+    val isLibreFm = selectedProviderIndex == 1
+    val providerName = if (isLibreFm) "Libre.fm" else "Last.fm"
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Connect Last.fm", fontWeight = FontWeight.Bold) },
+        title = { Text("Connect " + providerName, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Provider Selector Tabs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("Last.fm", "Libre.fm").forEachIndexed { idx, title ->
+                        val isSelected = selectedProviderIndex == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .clickable {
+                                    selectedProviderIndex = idx
+                                    errorMessage = null
+                                }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
                 Text(
-                    "Sign in with your Last.fm account or session key to scrobble and broadcast currently spinning vinyl.",
+                    "Sign in with your " + providerName + " account to automatically scrobble and broadcast currently spinning vinyl tracks.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1849,7 +2227,7 @@ private fun LastFmConnectDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username or Email") },
+                    label = { Text("Username") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1857,35 +2235,16 @@ private fun LastFmConnectDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password (or Session Key below)") },
+                    label = { Text("Password") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                TextButton(
+                    onClick = { showAdvanced = !showAdvanced },
+                    modifier = Modifier.align(Alignment.End)
                 ) {
-                    TextButton(onClick = { showAdvanced = !showAdvanced }) {
-                        Text(if (showAdvanced) "Hide Advanced" else "Direct Session / API Keys", fontSize = 11.sp)
-                    }
-
-                    TextButton(onClick = {
-                        coroutineScope.launch {
-                            isLoading = true
-                            errorMessage = null
-                            val res = lastFmManager.startWebAuth(customApiKey, customSecret)
-                            isLoading = false
-                            if (res.isSuccess) {
-                                isWaitingWebAuth = true
-                            } else {
-                                errorMessage = res.exceptionOrNull()?.message ?: "Web auth error"
-                            }
-                        }
-                    }) {
-                        Text("Web Browser Auth", fontSize = 11.sp)
-                    }
+                    Text(if (showAdvanced) "Hide Advanced" else "Direct Session Key / API Keys", fontSize = 11.sp)
                 }
 
                 if (showAdvanced) {
@@ -1914,14 +2273,6 @@ private fun LastFmConnectDialog(
                     )
                 }
 
-                if (isWaitingWebAuth) {
-                    Text(
-                        "Browser opened! Please click 'Yes, allow access' in Last.fm, then click Complete below.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
                 errorMessage?.let {
                     Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
@@ -1933,25 +2284,24 @@ private fun LastFmConnectDialog(
                     coroutineScope.launch {
                         isLoading = true
                         errorMessage = null
-                        if (isWaitingWebAuth) {
-                            val res = lastFmManager.completeWebAuth()
-                            isLoading = false
-                            if (res.isSuccess) {
-                                onConnected(res.getOrNull() ?: username)
-                            } else {
-                                errorMessage = res.exceptionOrNull()?.message ?: "Session error"
-                            }
-                        } else if (sessionKeyInput.isNotBlank()) {
-                            lastFmManager.saveSession(username.ifBlank { "Last.fm User" }, sessionKeyInput, customApiKey, customSecret)
+                        if (sessionKeyInput.isNotBlank()) {
+                            lastFmManager.saveSession(username.ifBlank { providerName + " User" }, sessionKeyInput, customApiKey, customSecret)
+                            lastFmManager.provider = if (isLibreFm) "librefm" else "lastfm"
                             isLoading = false
                             onConnected(username.ifBlank { "User" })
                         } else if (username.isNotBlank() && password.isNotBlank()) {
-                            val res = lastFmManager.loginWithMobileSession(username, password, customApiKey, customSecret)
+                            val res = lastFmManager.loginWithMobileSession(
+                                user = username,
+                                pass = password,
+                                customKey = customApiKey,
+                                customSecret = customSecret,
+                                isLibreFm = isLibreFm
+                            )
                             isLoading = false
                             if (res.isSuccess) {
                                 onConnected(res.getOrNull() ?: username)
                             } else {
-                                errorMessage = res.exceptionOrNull()?.message ?: "Login failed"
+                                errorMessage = res.exceptionOrNull()?.message ?: "Login failed. Check your credentials."
                             }
                         } else {
                             isLoading = false
@@ -1963,13 +2313,13 @@ private fun LastFmConnectDialog(
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
+                } else {
+                    Text("Connect")
                 }
-                Text(if (isWaitingWebAuth) "Complete Auth" else "Connect")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
                 Text("Cancel")
             }
         }
@@ -2062,7 +2412,7 @@ private fun AiFilterSubPage(
     onAiFilterChanged: (Boolean) -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2101,7 +2451,7 @@ private fun NetworkSubPage(
     onOfflineScrobbleChanged: (Boolean) -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2177,7 +2527,7 @@ private fun StorageSubPage(
     val scope = rememberCoroutineScope()
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2263,7 +2613,7 @@ private fun BackupSubPage(
     onRestore: () -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2318,7 +2668,7 @@ private fun DeveloperSubPage(
     onOpenLogcat: () -> Unit
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2355,8 +2705,15 @@ private fun UpdatesSubPage(
     updateStatusText: String?,
     onCheckUpdate: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadStatus by remember { mutableStateOf<String?>(null) }
+    var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2371,24 +2728,101 @@ private fun UpdatesSubPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Vinyltune Studio v11.7.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
-                            Text(updateStatusText ?: "Build 1170 • Release Channel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Vinyltune Studio v" + BuildConfig.VERSION_NAME, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+                            Text(updateStatusText ?: ("Build " + BuildConfig.VERSION_CODE.toString() + " • Release Channel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         Button(
                             onClick = onCheckUpdate,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            enabled = !isCheckingUpdate
+                            enabled = !isCheckingUpdate && !isDownloading
                         ) {
                             Text(if (isCheckingUpdate) "Checking..." else "Check Updates", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
 
-                    if (updateInfo != null && updateInfo.isNewerThanCurrent) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text("Changelog for ${updateInfo.tagName}:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(updateInfo.changelog, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (updateInfo != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        if (updateInfo.isNewerThanCurrent) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("New Version Available: " + updateInfo.tagName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(updateInfo.changelog, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            if (isDownloading) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LinearProgressIndicator(
+                                        progress = { downloadProgress },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                    )
+                                    Text(
+                                        text = downloadStatus ?: "Downloading update...",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else {
+                                downloadStatus?.let {
+                                    Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                isDownloading = true
+                                                downloadStatus = "Initializing direct download..."
+                                                val dest = File(context.getExternalFilesDir(null) ?: context.filesDir, "vinyltune-update-" + updateInfo.tagName + ".apk")
+                                                val url = updateInfo.downloadUrl
+                                                if (!url.isNullOrBlank()) {
+                                                    val success = updateChecker.downloadApk(url, dest) { fraction ->
+                                                        downloadProgress = fraction
+                                                        downloadStatus = "Downloading update: " + (fraction * 100).toInt().toString() + "%"
+                                                    }
+                                                    isDownloading = false
+                                                    if (success && dest.exists()) {
+                                                        downloadedApkFile = dest
+                                                        downloadStatus = "Download complete! Opening installer..."
+                                                        updateChecker.installApk(context, dest)
+                                                    } else {
+                                                        downloadStatus = "Download failed. Please check network connection."
+                                                    }
+                                                } else {
+                                                    isDownloading = false
+                                                    downloadStatus = "No APK direct download URL found for this release."
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                    ) {
+                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Download & Install Update", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+
+                                    if (downloadedApkFile != null && downloadedApkFile!!.exists()) {
+                                        OutlinedButton(
+                                            onClick = { updateChecker.installApk(context, downloadedApkFile!!) }
+                                        ) {
+                                            Text("Install APK", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("You are on the latest release (v" + BuildConfig.VERSION_NAME + ")", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                     }
                 }
             }
@@ -2399,7 +2833,7 @@ private fun UpdatesSubPage(
 @Composable
 private fun AboutSubPage() {
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {

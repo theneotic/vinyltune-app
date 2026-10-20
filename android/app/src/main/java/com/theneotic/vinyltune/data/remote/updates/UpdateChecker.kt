@@ -1,11 +1,20 @@
 package com.theneotic.vinyltune.data.remote.updates
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.theneotic.vinyltune.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 data class AppReleaseInfo(
@@ -18,12 +27,13 @@ data class AppReleaseInfo(
 
 class UpdateChecker(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 ) {
     companion object {
-        const val CURRENT_VERSION_NAME = "11.7.0"
+        val CURRENT_VERSION_NAME: String
+            get() = BuildConfig.VERSION_NAME
         const val GITHUB_REPO = "theneotic/vinyltune-app"
     }
 
@@ -32,7 +42,7 @@ class UpdateChecker(
             val url = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinyltune/11.7.0")
+                .header("User-Agent", "Vinyltune/${BuildConfig.VERSION_NAME}")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -71,6 +81,79 @@ class UpdateChecker(
             Timber.d("GitHub update check failed: ${e.message}")
         }
         null
+    }
+
+    suspend fun downloadApk(
+        downloadUrl: String,
+        destinationFile: File,
+        onProgress: (Float) -> Unit
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            destinationFile.parentFile?.mkdirs()
+            val request = Request.Builder()
+                .url(downloadUrl)
+                .header("User-Agent", "Vinyltune/${BuildConfig.VERSION_NAME}")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext false
+                val body = response.body ?: return@withContext false
+                val contentLength = body.contentLength()
+                val inputStream = body.byteStream()
+                val outputStream = FileOutputStream(destinationFile)
+
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                var totalBytesRead = 0L
+
+                outputStream.use { out ->
+                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        out.write(buffer, 0, bytesRead)
+                        totalBytesRead += bytesRead
+                        if (contentLength > 0) {
+                            val progress = (totalBytesRead.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
+                            onProgress(progress)
+                        }
+                    }
+                    out.flush()
+                }
+                onProgress(1f)
+                true
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "APK direct download failed")
+            false
+        }
+    }
+
+    fun installApk(context: Context, apkFile: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (!context.packageManager.canRequestPackageInstalls()) {
+                    val settingsIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(settingsIntent)
+                    return
+                }
+            }
+
+            val apkUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to launch package installer for ${apkFile.absolutePath}")
+        }
     }
 
     private fun isVersionNewer(remote: String, current: String): Boolean {

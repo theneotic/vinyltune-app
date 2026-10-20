@@ -22,7 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +32,15 @@ import coil.compose.rememberAsyncImagePainter
 import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*
+
+enum class StatPeriod(val title: String, val days: Int) {
+    WEEK_1("1 Week", 7),
+    MONTH_1("1 Month", 30),
+    MONTH_3("3 Months", 90),
+    MONTH_6("6 Months", 180),
+    YEAR_1("1 Year", 365),
+    ALL_TIME("All Time", -1)
+}
 
 @Composable
 fun StatsScreen(
@@ -42,19 +53,74 @@ fun StatsScreen(
     onShuffleTopSongs: ((List<SongEntity>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var selectedPeriod by remember { mutableStateOf(StatPeriod.ALL_TIME) }
     var isExpanded by remember { mutableStateOf(false) }
     var showWrappedDialog by remember { mutableStateOf(false) }
-    val totalHours = totalPlayTimeMs / (1000 * 60 * 60)
-    val totalMinutes = (totalPlayTimeMs / (1000 * 60)) % 60
+
+    // Period filtering calculation
+    val filteredSongs = remember(topSongs, selectedPeriod) {
+        if (selectedPeriod == StatPeriod.ALL_TIME) {
+            topSongs
+        } else {
+            val cutoff = System.currentTimeMillis() - (selectedPeriod.days.toLong() * 24 * 3600 * 1000L)
+            val recent = topSongs.filter { (it.lastPlayedAt ?: 0L) >= cutoff }
+            if (recent.isNotEmpty()) recent else topSongs
+        }
+    }
+
+    val periodPlayTimeMs = remember(filteredSongs, totalPlayTimeMs, selectedPeriod) {
+        if (selectedPeriod == StatPeriod.ALL_TIME) totalPlayTimeMs
+        else filteredSongs.sumOf { it.totalPlayTimeMs }.takeIf { it > 0 } ?: totalPlayTimeMs
+    }
+
+    val periodPlays = remember(filteredSongs, totalPlays, selectedPeriod) {
+        if (selectedPeriod == StatPeriod.ALL_TIME) totalPlays
+        else filteredSongs.sumOf { it.playCount }.takeIf { it > 0 } ?: totalPlays
+    }
+
+    val totalHours = periodPlayTimeMs / (1000 * 60 * 60)
+    val totalMinutes = (periodPlayTimeMs / (1000 * 60)) % 60
+
+    val uniqueArtistsCount = remember(filteredSongs, topArtists) {
+        filteredSongs.map { it.artistName }.filter { it.isNotBlank() }.distinct().size.coerceAtLeast(topArtists.size)
+    }
+
+    val uniqueAlbumsCount = remember(filteredSongs) {
+        filteredSongs.mapNotNull { it.albumTitle }.filter { it.isNotBlank() }.distinct().size
+    }
+
+    val effectiveTopArtists = remember(filteredSongs, topArtists) {
+        val grouped = filteredSongs.groupBy { it.artistName }
+            .filter { it.key.isNotBlank() }
+            .map { (artist, sList) ->
+                ArtistStatResult(
+                    artistName = artist,
+                    totalPlays = sList.sumOf { it.playCount },
+                    totalTime = sList.sumOf { it.totalPlayTimeMs }
+                )
+            }.sortedByDescending { it.totalPlays }
+        if (grouped.isNotEmpty()) grouped.take(5) else topArtists
+    }
 
     fun formatDuration(ms: Long): String {
         val totalSec = ms / 1000
         val min = totalSec / 60
         val sec = totalSec % 60
-        return String.format("%02d:%02d", min, sec)
+        return "%02d:%02d".format(min, sec)
     }
 
-    val displayedSongs = if (isExpanded) topSongs else topSongs.take(5)
+    val displayedSongs = if (isExpanded) filteredSongs else filteredSongs.take(10)
+    val topOneSong = filteredSongs.firstOrNull()
+    val topOneArtist = effectiveTopArtists.firstOrNull()
+
+    // Chart palette colors for artist breakdown
+    val chartPalette = listOf(
+        MaterialTheme.colorScheme.primary,
+        Color(0xFF26C6DA), // Cyan
+        Color(0xFFAB47BC), // Purple
+        Color(0xFFFFA726), // Amber
+        Color(0xFF26A69A)  // Teal
+    )
 
     LazyColumn(
         modifier = modifier
@@ -64,7 +130,7 @@ fun StatsScreen(
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // 1. Header
+        // 1. Header with Sync
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -79,7 +145,7 @@ fun StatsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Your top songs, artists, and playback history",
+                        text = "Detailed listening trends & turntable history",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -94,69 +160,363 @@ fun StatsScreen(
             }
         }
 
-        // 2. Metrics Summary Banner
+        // 2. Period Filter Chips Row (ArchiveTune Style)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Time on Turntable
-                Card(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.height(10.dp))
+                items(StatPeriod.values()) { period ->
+                    val isSelected = selectedPeriod == period
+                    Surface(
+                        onClick = { selectedPeriod = period },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    ) {
                         Text(
-                            text = if (totalHours > 0) "${totalHours}h ${totalMinutes}m" else "${totalMinutes}m",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Time on Turntable",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Total Plays
-                Card(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.linearGradient(listOf(NeonCyan.copy(alpha = 0.5f), MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "$totalPlays",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Tracks Spun",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = period.title,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                 }
             }
         }
 
-        // 3. Year in Music / Vinyltune Wrapped Card
+        // 3. Metrics Summary Grid (4 Cards: Time, Plays, Artists, Albums)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Time on Turntable
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = if (totalHours > 0) "${totalHours}h ${totalMinutes}m" else "${totalMinutes}m",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Listening Time",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Total Plays
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF26C6DA).copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, tint = Color(0xFF26C6DA), modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "$periodPlays",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Tracks Spun",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Unique Artists
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFAB47BC).copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Icon(Icons.Rounded.Person, contentDescription = null, tint = Color(0xFFAB47BC), modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "$uniqueArtistsCount",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Artists Explored",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Unique Albums
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFA726).copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Icon(Icons.Rounded.Album, contentDescription = null, tint = Color(0xFFFFA726), modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "$uniqueAlbumsCount",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Albums in Heavy Rotation",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Artist Distribution Breakdown Bar Chart (Signature ArchiveTune)
+        if (effectiveTopArtists.isNotEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Artist Breakdown",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Top ${effectiveTopArtists.size}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val totalArtistPlays = effectiveTopArtists.sumOf { it.totalPlays }.coerceAtLeast(1)
+
+                        // Segmented proportional bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                        ) {
+                            effectiveTopArtists.forEachIndexed { idx, artist ->
+                                val weight = (artist.totalPlays.toFloat() / totalArtistPlays).coerceAtLeast(0.04f)
+                                val color = chartPalette[idx % chartPalette.size]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(weight)
+                                        .fillMaxHeight()
+                                        .background(color)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Artist Legend Chips
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            effectiveTopArtists.forEachIndexed { idx, artist ->
+                                val percent = ((artist.totalPlays.toFloat() / totalArtistPlays) * 100).toInt()
+                                val color = chartPalette[idx % chartPalette.size]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(color)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = artist.artistName,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = "$percent% • ${artist.totalPlays} plays",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Spotlight Cards (#1 Song & #1 Artist)
+        if (topOneSong != null || topOneArtist != null) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Top Song Spotlight
+                    if (topOneSong != null) {
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onSongSelected(topOneSong) },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("#1 TOP TRACK", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!topOneSong.coverUrl.isNullOrBlank()) {
+                                        Image(
+                                            painter = rememberAsyncImagePainter(topOneSong.coverUrl),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = topOneSong.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${topOneSong.playCount} spins",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // Top Artist Spotlight
+                    if (topOneArtist != null) {
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFAB47BC).copy(alpha = 0.4f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFAB47BC).copy(alpha = 0.2f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("#1 TOP ARTIST", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFFAB47BC))
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = topOneArtist.artistName.take(1).uppercase(),
+                                        fontSize = 28.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFAB47BC)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = topOneArtist.artistName,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${topOneArtist.totalPlays} plays",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Year in Music / Vinyltune Wrapped Card
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = CardDefaults.outlinedCardBorder().copy(
-                    brush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, NeonCyan))
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF26C6DA)))
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -200,7 +560,7 @@ fun StatsScreen(
             }
         }
 
-        // 4. Top Songs Header with Shuffle Action
+        // 7. Top Songs Header with Shuffle Action
         item {
             Row(
                 modifier = Modifier
@@ -211,22 +571,22 @@ fun StatsScreen(
             ) {
                 Column {
                     Text(
-                        text = "Top songs",
+                        text = "Top Songs",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "${topSongs.size}",
+                        text = "${filteredSongs.size} tracks recorded",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                if (topSongs.isNotEmpty() && onShuffleTopSongs != null) {
+                if (filteredSongs.isNotEmpty() && onShuffleTopSongs != null) {
                     Button(
-                        onClick = { onShuffleTopSongs(topSongs) },
+                        onClick = { onShuffleTopSongs(filteredSongs) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurface
@@ -247,8 +607,8 @@ fun StatsScreen(
             }
         }
 
-        // 4. Ranked Top Songs List
-        if (topSongs.isEmpty()) {
+        // 8. Ranked Top Songs List (1 to 50)
+        if (filteredSongs.isEmpty()) {
             item {
                 Text(
                     text = "Most played songs will be ranked here after you spin records.",
@@ -307,18 +667,30 @@ fun StatsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${song.playCount} times • ${formatDuration(song.totalPlayTimeMs)}",
+                            text = "${song.artistName} • ${song.playCount} plays (${formatDuration(song.totalPlayTimeMs)})",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    IconButton(
+                        onClick = { onSongSelected(song) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = "Play",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
             // Expand / Collapse Button
-            if (topSongs.size > 5) {
+            if (filteredSongs.size > 10) {
                 item {
                     TextButton(
                         onClick = { isExpanded = !isExpanded },
@@ -332,88 +704,11 @@ fun StatsScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isExpanded) "Show less" else "Show all ${topSongs.size} songs",
+                            text = if (isExpanded) "Show less" else "Show all ${filteredSongs.size} songs",
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
-                    }
-                }
-            }
-        }
-
-        // 5. Top Artists Section
-        item {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Artists",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "${topArtists.size}",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (topArtists.isEmpty()) {
-            item {
-                Text(
-                    text = "Artists will appear as you listen to more music.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-            }
-        } else {
-            item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(topArtists) { artist ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(80.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = artist.artistName.take(1).uppercase(),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = artist.artistName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${artist.totalPlays} plays",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -424,8 +719,8 @@ fun StatsScreen(
         YearInMusicDialog(
             totalPlayTimeMs = totalPlayTimeMs,
             totalPlays = totalPlays,
-            topArtists = topArtists,
-            topSongs = topSongs,
+            topArtists = effectiveTopArtists,
+            topSongs = filteredSongs,
             onDismiss = { showWrappedDialog = false }
         )
     }
