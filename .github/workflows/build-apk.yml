@@ -92,18 +92,19 @@ jobs:
           body: |
             ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
-            Major release introducing full ArchiveTune parity: 11 synced lyrics providers, direct in-app APK updater, dynamic adaptive theming, comprehensive listening stats, curated multi-shelf homepage, native Last.fm/Libre.fm login, playlist detail viewer, and swipe-down miniplayer dismissal.
+            Major feature release achieving full ArchiveTune parity: ResolvingDataSource continuous queue engine, Android Quick Settings media notification, live Innertube Moods & Genres vibe screens, backup import healing, playlist custom covers & action suite, dynamic Top Songs selector, and storage vacuum compaction.
 
             ### What's New in v${{ env.APP_VERSION }}
-            - **In-App Direct APK Updater**: Direct in-app download and installation with live progress bar and FileProvider package installer — no browser or GitHub navigation needed.
-            - **11 Synced Lyrics Providers**: Full multi-provider lyrics engine featuring BetterLyrics, BetterLyrics Portato, YouLyPlus, LrcLib, KuGou, Megalobiz, SimpMusic, Unison, Paxsenix Apple Music, Paxsenix Spotify, and Paxsenix Musixmatch, with custom priority reordering and provider toggles.
-            - **Global Dynamic Adaptive Theming**: Rich album art color extraction tints surfaces, card containers, bottom navigation toolbar, and miniplayer across Dark and OLED modes.
-            - **Rich ArchiveTune-style Homepage**: Curated shelves including Quick Picks, 3x3 Speed Dial, Playlists For You, Keep Listening, Forgotten Favorites, From Your Artists, and Mood Chips.
-            - **Comprehensive Listening Stats & Analytics**: Continuous time-window filtering (1W, 1M, 3M, 6M, 1Y, All Time), top artist segmented distribution charts, #1 spotlight cards, and ranked top 50 tracks with direct play actions.
-            - **Playlist Detail Screen**: Browse imported and local playlists, inspect track lists, and initiate playback directly.
-            - **Swipe-Down MiniPlayer Dismissal**: Fluid vertical drag gesture to collapse or close the persistent miniplayer bar.
-            - **Native In-App Last.fm & Libre.fm Login**: Segmented credential login directly inside the app with session authorization without external browser redirects.
-            - **Centered Clean Logo Splash**: Streamlined intro animation showcasing only the clean monogram without redundant subtitles.
+            - **ResolvingDataSource Continuous Queue**: Zero-latency auto-advance between tracks powered by ExoPlayer `ResolvingDataSource.Factory`, continuous queue playback across all Home shelves, playlists, and explore pages, plus algorithmic radio auto-mix extension (`fetchRadioQueue`) when nearing queue end.
+            - **Android Quick Settings Media Notification**: Native system media notification with seekbar, previous, play/pause, and next controls seamlessly integrated via `VinyltuneMediaNotificationProvider`.
+            - **Live Innertube Moods & Genres Browse Sub-Screens**: Replaced static buttons with live Innertube mood cards (`FEmusic_moods_and_genres`) opening dedicated `BrowseCategoryScreen` populated with curated Albums, Playlists, and Singles.
+            - **Backup Database Import & Barren Stats Healing**: Enhanced `BackupEngine` to auto-tag all user playlist and history tracks with `inLibrary = true`, resolving empty playlists and barren stats when restoring SQLite backups.
+            - **Playlist Suite & Custom Cover Image Picker**: Custom cover image selection with local persistent storage, full 3-dots action menu (Play all, Shuffle, Start radio, Edit details, Pin to top, Delete), and queue integration.
+            - **Dynamic "My Top Songs" Selector**: Configurable top songs count (Top 20, 50, 100) in Content Settings dynamically wired to Room auto-playlists.
+            - **Storage Optimization & VACUUM Compaction**: Added SQLite WAL checkpoint truncation, database VACUUM, and full cache purge utility to `StorageVaultManager` to reclaim disk space after large library operations.
+            - **YouTube Music Liked Songs Pagination**: Extended sync engine to handle recursive continuation tokens up to 1,500 liked tracks.
+            - **11 Synced Lyrics Providers**: Full multi-provider lyrics engine featuring BetterLyrics, BetterLyrics Portato, YouLyPlus, LrcLib, KuGou, Megalobiz, SimpMusic, Unison, Paxsenix Apple Music, Paxsenix Spotify, and Paxsenix Musixmatch.
+            - **In-App Direct APK Updater**: Direct in-app download and installation with live progress bar and FileProvider package installer.
 
             ### Downloads
             - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
