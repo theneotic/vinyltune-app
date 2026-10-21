@@ -53,6 +53,35 @@ class StorageVaultManager(private val context: Context) {
         }
     }
 
+    suspend fun vacuumDatabase(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+            db.openHelper.writableDatabase.execSQL("PRAGMA wal_checkpoint(TRUNCATE);")
+            db.openHelper.writableDatabase.execSQL("VACUUM;")
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun clearAllCache(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            clearAudioCache()
+            clearImageThumbnails()
+            context.cacheDir.listFiles()?.forEach { file ->
+                if (file.isDirectory && file.name != "databases") {
+                    file.deleteRecursively()
+                } else if (file.isFile) {
+                    file.delete()
+                }
+            }
+            vacuumDatabase()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun getFolderSize(dir: File): Long {
         if (!dir.exists()) return 0L
         var total = 0L
