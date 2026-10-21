@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +49,7 @@ fun HomeScreen(
     activeAccount: YouTubeAccountEntity?,
     isLoading: Boolean,
     onSongSelected: (SongEntity) -> Unit,
+    onPlayQueue: ((List<SongEntity>, Int) -> Unit)? = null,
     onPlaylistSelected: ((PlaylistEntity) -> Unit)? = null,
     onOpenSearch: () -> Unit,
     onOpenAccountSync: () -> Unit,
@@ -429,7 +431,9 @@ fun HomeScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable {
-                            if (displayQuickPicks.isNotEmpty()) onSongSelected(displayQuickPicks.first())
+                            if (displayQuickPicks.isNotEmpty()) {
+                                onPlayQueue?.invoke(displayQuickPicks, 0) ?: onSongSelected(displayQuickPicks.first())
+                            }
                         }
                     )
                 }
@@ -439,13 +443,13 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.padding(top = 8.dp)
                 ) {
-                    items(displayQuickPicks) { song ->
+                    itemsIndexed(displayQuickPicks) { index, song ->
                         Column(
                             modifier = Modifier
                                 .width(150.dp)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSongSelected(song)
+                                    onPlayQueue?.invoke(displayQuickPicks, index) ?: onSongSelected(song)
                                 }
                         ) {
                             Box(
@@ -558,16 +562,17 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        rows.forEach { rowSongs ->
+                        rows.forEachIndexed { rIdx, rowSongs ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                rowSongs.forEach { song ->
+                                rowSongs.forEachIndexed { cIdx, song ->
+                                    val flatIdx = rIdx * 3 + cIdx
                                     Surface(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onSongSelected(song)
+                                            onPlayQueue?.invoke(displaySpeedDial, flatIdx.coerceIn(displaySpeedDial.indices)) ?: onSongSelected(song)
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -734,11 +739,11 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
-                        items(displayKeepListening) { song ->
+                        itemsIndexed(displayKeepListening) { index, song ->
                             Surface(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSongSelected(song)
+                                    onPlayQueue?.invoke(displayKeepListening, index) ?: onSongSelected(song)
                                 },
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -830,11 +835,11 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
-                        items(displayForgottenFavorites) { song ->
+                        itemsIndexed(displayForgottenFavorites) { index, song ->
                             Surface(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onSongSelected(song)
+                                    onPlayQueue?.invoke(displayForgottenFavorites, index) ?: onSongSelected(song)
                                 },
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -938,11 +943,11 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.padding(top = 8.dp)
                             ) {
-                                items(artistSongs.take(6)) { song ->
+                                itemsIndexed(artistSongs.take(6)) { index, song ->
                                     Surface(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onSongSelected(song)
+                                            onPlayQueue?.invoke(artistSongs, index) ?: onSongSelected(song)
                                         },
                                         shape = RoundedCornerShape(12.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,

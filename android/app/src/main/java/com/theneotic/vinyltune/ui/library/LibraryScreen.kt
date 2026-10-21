@@ -39,6 +39,7 @@ fun LibraryScreen(
     downloadCount: Int,
     onOpenDownloads: () -> Unit,
     onSongSelected: (SongEntity) -> Unit,
+    onPlayQueue: ((List<SongEntity>, Int) -> Unit)? = null,
     onCreatePlaylist: (String, String) -> Unit,
     onScanLocalFiles: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -49,11 +50,15 @@ fun LibraryScreen(
     var activePlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
+    val prefs = remember { context.getSharedPreferences("vinyltune_content_prefs", android.content.Context.MODE_PRIVATE) }
+    val topSize = remember { prefs.getString("top_size", "50")?.toIntOrNull() ?: 50 }
+
     if (activePlaylist != null) {
         PlaylistDetailView(
             playlist = activePlaylist!!,
             database = db,
             onSongSelected = onSongSelected,
+            onPlayQueue = onPlayQueue,
             onBack = { activePlaylist = null },
             modifier = modifier
         )
@@ -244,8 +249,8 @@ fun LibraryScreen(
                                     .width(150.dp)
                                     .clickable {
                                         activePlaylist = PlaylistEntity(
-                                            playlistId = "top_50_virtual",
-                                            name = "Top 50 Most Spun",
+                                            playlistId = "top_${topSize}_virtual",
+                                            name = "Top $topSize Most Spun",
                                             description = "Your highest rotation"
                                         )
                                     },
@@ -263,7 +268,7 @@ fun LibraryScreen(
                                         Icon(Icons.Rounded.Whatshot, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Text("Top 50 Most Spun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("Top $topSize Most Spun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     Text("Your highest rotation", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }

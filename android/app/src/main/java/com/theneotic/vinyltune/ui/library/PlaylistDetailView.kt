@@ -1,5 +1,9 @@
 package com.theneotic.vinyltune.ui.library
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,31 +30,75 @@ import coil.compose.rememberAsyncImagePainter
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.io.File
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDetailView(
     playlist: PlaylistEntity,
     database: VinyltuneDatabase,
     onSongSelected: (SongEntity) -> Unit,
+    onPlayQueue: ((List<SongEntity>, Int) -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var currentPlaylist by remember { mutableStateOf(playlist) }
     var songs by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
+    var showMenu by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editName by remember { mutableStateOf(playlist.name) }
+    var editDesc by remember { mutableStateOf(playlist.description ?: "") }
+
+    val isVirtual = playlist.playlistId.endsWith("_virtual")
+
+    // Image picker launcher for playlist custom cover
+    val coverPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val coversDir = File(context.filesDir, "playlist_covers")
+                    if (!coversDir.exists()) coversDir.mkdirs()
+                    val targetFile = File(coversDir, "${playlist.playlistId}_cover.jpg")
+                    context.contentResolver.openInputStream(selectedUri)?.use { input ->
+                        targetFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    val path = targetFile.absolutePath
+                    val updated = currentPlaylist.copy(coverUrl = path)
+                    currentPlaylist = updated
+                    database.playlistDao().upsertPlaylist(updated)
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to copy playlist cover")
+                }
+            }
+        }
+    }
+
     LaunchedEffect(playlist.playlistId) {
         isLoading = true
-        songs = when (playlist.playlistId) {
-            "liked_songs_virtual" -> database.songDao().getLikedSongs()
-            "top_50_virtual" -> database.songDao().getLibrarySongs().sortedByDescending { it.playCount }.take(50)
-            "forgotten_gems_virtual" -> {
+        songs = when {
+            playlist.playlistId == "liked_songs_virtual" -> database.songDao().getLikedSongs()
+            playlist.playlistId.startsWith("top_") -> {
+                val prefs = context.getSharedPreferences("vinyltune_content_prefs", Context.MODE_PRIVATE)
+                val topSize = prefs.getString("top_size", "50")?.toIntOrNull() ?: 50
+                database.songDao().getTopPlayedSongs(topSize)
+            }
+            playlist.playlistId == "forgotten_gems_virtual" -> {
                 val lib = database.songDao().getLibrarySongs()
                 val forgotten = lib.filter { it.playCount > 1 }.reversed()
                 if (forgotten.isNotEmpty()) forgotten.take(50) else lib.take(50)
             }
-            "recently_added_virtual" -> database.songDao().getLibrarySongs().reversed().take(50)
+            playlist.playlistId == "recently_added_virtual" -> database.songDao().getLibrarySongs().reversed().take(50)
             else -> database.playlistDao().getSongsForPlaylist(playlist.playlistId)
         }
         isLoading = false
@@ -70,7 +119,7 @@ fun PlaylistDetailView(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top App Bar with back navigation
+        // Top App Bar with back navigation & 3-dots menu
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,13 +135,148 @@ fun PlaylistDetailView(
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = playlist.name,
+                text = currentPlaylist.name,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
+            )
+
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Options",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Start Radio", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            showMenu = false
+                            if (songs.isNotEmpty()) {
+                                onPlayQueue?.invoke(songs, 0) ?: onSongSelected(songs.first())
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play All", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            showMenu = false
+                            if (songs.isNotEmpty()) {
+                                onPlayQueue?.invoke(songs, 0) ?: onSongSelected(songs.first())
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Shuffle", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            showMenu = false
+                            if (songs.isNotEmpty()) {
+                                onPlayQueue?.invoke(songs.shuffled(), 0) ?: onSongSelected(songs.shuffled().first())
+                            }
+                        }
+                    )
+                    if (!isVirtual) {
+                        DropdownMenuItem(
+                            text = { Text("Edit Details", fontSize = 13.sp) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                showMenu = false
+                                editName = currentPlaylist.name
+                                editDesc = currentPlaylist.description ?: ""
+                                showEditDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Change Cover Image", fontSize = 13.sp) },
+                            leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                showMenu = false
+                                coverPickerLauncher.launch("image/*")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (currentPlaylist.isPinned) "Unpin Playlist" else "Pin to Top", fontSize = 13.sp) },
+                            leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                showMenu = false
+                                scope.launch {
+                                    val updated = currentPlaylist.copy(isPinned = !currentPlaylist.isPinned)
+                                    currentPlaylist = updated
+                                    database.playlistDao().upsertPlaylist(updated)
+                                }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete Playlist", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                showMenu = false
+                                scope.launch {
+                                    database.playlistDao().deletePlaylist(currentPlaylist.playlistId)
+                                    onBack()
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Edit Playlist Dialog
+        if (showEditDialog) {
+            AlertDialog(
+                onDismissRequest = { showEditDialog = false },
+                title = { Text("Edit Playlist") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editName,
+                            onValueChange = { editName = it },
+                            label = { Text("Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = editDesc,
+                            onValueChange = { editDesc = it },
+                            label = { Text("Description") },
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showEditDialog = false
+                            scope.launch {
+                                val updated = currentPlaylist.copy(name = editName.trim(), description = editDesc.trim())
+                                currentPlaylist = updated
+                                database.playlistDao().upsertPlaylist(updated)
+                            }
+                        }
+                    ) {
+                        Text("Save")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
             )
         }
 
@@ -115,12 +299,15 @@ fun PlaylistDetailView(
                         modifier = Modifier
                             .size(100.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surface),
+                            .background(MaterialTheme.colorScheme.surface)
+                            .clickable(enabled = !isVirtual) {
+                                coverPickerLauncher.launch("image/*")
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (!playlist.coverUrl.isNullOrBlank()) {
+                        if (!currentPlaylist.coverUrl.isNullOrBlank()) {
                             Image(
-                                painter = rememberAsyncImagePainter(playlist.coverUrl),
+                                painter = rememberAsyncImagePainter(currentPlaylist.coverUrl),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -140,13 +327,32 @@ fun PlaylistDetailView(
                                 modifier = Modifier.size(44.dp)
                             )
                         }
+
+                        if (!isVirtual) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(4.dp)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CameraAlt,
+                                    contentDescription = "Change Cover",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(16.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = playlist.name,
+                            text = currentPlaylist.name,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -159,10 +365,10 @@ fun PlaylistDetailView(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (!playlist.description.isNullOrBlank()) {
+                        if (!currentPlaylist.description.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = playlist.description,
+                                text = currentPlaylist.description!!,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -173,7 +379,7 @@ fun PlaylistDetailView(
                 }
             }
 
-            // Action Buttons: Play All & Shuffle
+            // Action Buttons: Play All & Shuffle (Direct continuous queue support)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -181,7 +387,9 @@ fun PlaylistDetailView(
                 ) {
                     Button(
                         onClick = {
-                            if (songs.isNotEmpty()) onSongSelected(songs.first())
+                            if (songs.isNotEmpty()) {
+                                onPlayQueue?.invoke(songs, 0) ?: onSongSelected(songs.first())
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
@@ -195,7 +403,10 @@ fun PlaylistDetailView(
 
                     Button(
                         onClick = {
-                            if (songs.isNotEmpty()) onSongSelected(songs.shuffled().first())
+                            if (songs.isNotEmpty()) {
+                                val shuffled = songs.shuffled()
+                                onPlayQueue?.invoke(shuffled, 0) ?: onSongSelected(shuffled.first())
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
@@ -241,7 +452,9 @@ fun PlaylistDetailView(
             } else {
                 itemsIndexed(songs, key = { idx, song -> "${song.songId}_$idx" }) { index, song ->
                     Surface(
-                        onClick = { onSongSelected(song) },
+                        onClick = {
+                            onPlayQueue?.invoke(songs, index) ?: onSongSelected(song)
+                        },
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
@@ -310,20 +523,22 @@ fun PlaylistDetailView(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            IconButton(
-                                onClick = {
-                                    scope.launch {
-                                        database.playlistDao().removeSongFromPlaylist(playlist.playlistId, song.songId)
-                                        songs = database.playlistDao().getSongsForPlaylist(playlist.playlistId)
+                            if (!isVirtual) {
+                                IconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            database.playlistDao().removeSongFromPlaylist(currentPlaylist.playlistId, song.songId)
+                                            songs = database.playlistDao().getSongsForPlaylist(currentPlaylist.playlistId)
+                                        }
                                     }
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Remove",
+                                        tint = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = "Remove",
-                                    tint = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(18.dp)
-                                )
                             }
                         }
                     }
