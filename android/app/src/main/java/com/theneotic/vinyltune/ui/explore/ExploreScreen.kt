@@ -30,6 +30,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.core.database.entity.YouTubeAccountEntity
+import com.theneotic.vinyltune.data.remote.online.MoodAndGenreItem
 import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.delay
@@ -50,6 +51,7 @@ fun ExploreScreen(
     songs: List<SongEntity>,
     activeAccount: YouTubeAccountEntity? = null,
     onSongSelected: (SongEntity) -> Unit,
+    onPlayQueue: ((List<SongEntity>, Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,6 +62,29 @@ fun ExploreScreen(
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var onlineResults by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
+    var selectedCategory by remember { mutableStateOf<MoodAndGenreItem?>(null) }
+    var moodAndGenres by remember { mutableStateOf<List<MoodAndGenreItem>>(emptyList()) }
+    var isLoadingCategories by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        isLoadingCategories = true
+        moodAndGenres = onlineRepo.fetchMoodAndGenres(activeAccount?.cookie)
+        isLoadingCategories = false
+    }
+
+    if (selectedCategory != null) {
+        BrowseCategoryScreen(
+            categoryTitle = selectedCategory!!.title,
+            browseId = selectedCategory!!.browseId,
+            params = selectedCategory!!.params,
+            activeAccount = activeAccount,
+            onBack = { selectedCategory = null },
+            onSongSelected = onSongSelected,
+            onPlayQueue = onPlayQueue,
+            modifier = modifier
+        )
+        return
+    }
 
     val genres = listOf(
         GenreCard("Late Night Jazz", Color(0xFF1E3C72), Color(0xFF2A5298)),
@@ -256,7 +281,12 @@ fun ExploreScreen(
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSongSelected(song)
+                                if (onPlayQueue != null) {
+                                    val idx = songs.indexOfFirst { it.songId == song.songId }.coerceAtLeast(0)
+                                    onPlayQueue(songs, idx)
+                                } else {
+                                    onSongSelected(song)
+                                }
                             }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -327,7 +357,12 @@ fun ExploreScreen(
                         IconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSongSelected(song)
+                                if (onPlayQueue != null && onlineResults.isNotEmpty()) {
+                                    val idx = onlineResults.indexOfFirst { it.songId == song.songId }.coerceAtLeast(0)
+                                    onPlayQueue(onlineResults, idx)
+                                } else {
+                                    onSongSelected(song)
+                                }
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
@@ -339,44 +374,65 @@ fun ExploreScreen(
                 // Explore Moods & Genres Grid
                 item {
                     Text(
-                        text = "EXPLORE MOODS & GENRES",
-                        fontSize = 12.sp,
+                        text = "MOOD & GENRES",
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp,
+                        letterSpacing = 1.2.sp,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        genres.chunked(2).forEach { rowGenres ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                rowGenres.forEach { genre ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(84.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                Brush.linearGradient(
-                                                    colors = listOf(genre.startColor, genre.endColor)
+                    if (isLoadingCategories && moodAndGenres.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(120.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            moodAndGenres.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowItems.forEach { item ->
+                                        val baseColor = Color(item.stripeColor)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(84.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            baseColor,
+                                                            baseColor.copy(alpha = 0.65f)
+                                                        )
+                                                    )
                                                 )
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    selectedCategory = item
+                                                }
+                                                .padding(14.dp),
+                                            contentAlignment = Alignment.BottomStart
+                                        ) {
+                                            Text(
+                                                text = item.title,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
                                             )
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                searchQuery = genre.name.split(" ").first()
-                                            }
-                                            .padding(14.dp),
-                                        contentAlignment = Alignment.BottomStart
-                                    ) {
-                                        Text(
-                                            text = genre.name,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
+                                        }
+                                    }
+                                    if (rowItems.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -462,7 +518,12 @@ fun ExploreScreen(
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSongSelected(song)
+                                if (onPlayQueue != null) {
+                                    val idx = songs.indexOfFirst { it.songId == song.songId }.coerceAtLeast(0)
+                                    onPlayQueue(songs, idx)
+                                } else {
+                                    onSongSelected(song)
+                                }
                             }
                             .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
