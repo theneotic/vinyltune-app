@@ -92,6 +92,7 @@ class OnlineMusicRepository(private val context: Context) {
         private const val SEARCH_URL = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
         private const val BROWSE_URL = "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
         private const val PLAYER_URL = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
+        private const val NEXT_URL = "https://music.youtube.com/youtubei/v1/next?prettyPrint=false"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         private const val ORIGIN = "https://music.youtube.com"
         @Volatile private var cachedVisitorData: String? = null
@@ -623,4 +624,333 @@ class OnlineMusicRepository(private val context: Context) {
         val bytes = md.digest(input.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
     }
+
+    suspend fun fetchMoodAndGenres(cookies: String? = null): List<MoodAndGenreItem> = withContext(Dispatchers.IO) {
+        val defaultList = listOf(
+            MoodAndGenreItem("Energize", 0xFFF57F17L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0lOcllPVEJ3MVE9"),
+            MoodAndGenreItem("Rock", 0xFFD32F2FL, "FEmusic_moods_and_genres_category", "ggMPOg1uX0dFblJFRWxlY3Ryb25pYw=="),
+            MoodAndGenreItem("Commute", 0xFFFBC02DL, "FEmusic_moods_and_genres_category", "ggMPOg1uX0ZPQ1VTRVJJRVNE"),
+            MoodAndGenreItem("Hip-hop", 0xFFE64A19L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0hpYkhvcA=="),
+            MoodAndGenreItem("2000s", 0xFF388E3CL, "FEmusic_moods_and_genres_category", "ggMPOg1uXzIwMDBz"),
+            MoodAndGenreItem("Pop", 0xFFAB47BCL, "FEmusic_moods_and_genres_category", "ggMPOg1uX1BvcA=="),
+            MoodAndGenreItem("African", 0xFF2E7D32L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0FmcmljYW4="),
+            MoodAndGenreItem("Indie & alternative", 0xFF5D4037L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0luZGll"),
+            MoodAndGenreItem("Indian indie", 0xFF00796BL, "FEmusic_moods_and_genres_category", "ggMPOg1uX0luZGlhbg=="),
+            MoodAndGenreItem("Chill", 0xFF0288D1L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0NoaWxs"),
+            MoodAndGenreItem("Focus", 0xFF512DA8L, "FEmusic_moods_and_genres_category", "ggMPOg1uX0ZvY3Vz"),
+            MoodAndGenreItem("Party", 0xFFC2185BL, "FEmusic_moods_and_genres_category", "ggMPOg1uX1BhcnR5"),
+            MoodAndGenreItem("Romance", 0xFFC62828L, "FEmusic_moods_and_genres_category", "ggMPOg1uX1JvbWFuY2U="),
+            MoodAndGenreItem("Sleep", 0xFF1976D2L, "FEmusic_moods_and_genres_category", "ggMPOg1uX1NsZWVw"),
+            MoodAndGenreItem("Workout", 0xFFE65100L, "FEmusic_moods_and_genres_category", "ggMPOg1uX1dvcmtvdXQ=")
+        )
+
+        try {
+            val visitorData = getOrFetchVisitorData()
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("browseId", "FEmusic_moods_and_genres")
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(BROWSE_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth -> reqBuilder.header("Authorization", auth) }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext defaultList
+                val jsonStr = resp.body?.string().orEmpty()
+                val parsed = parseMoodAndGenresJson(jsonStr)
+                if (parsed.isNotEmpty()) parsed else defaultList
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineExplore", "fetchMoodAndGenres error: ${e.message}")
+            defaultList
+        }
+    }
+
+    private fun parseMoodAndGenresJson(jsonStr: String): List<MoodAndGenreItem> {
+        val list = mutableListOf<MoodAndGenreItem>()
+        try {
+            val root = JSONObject(jsonStr)
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnBrowseResultsRenderer")
+                ?.optJSONArray("tabs") ?: return emptyList()
+
+            if (tabs.length() == 0) return emptyList()
+            val sections = tabs.getJSONObject(0)
+                .optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("sectionListRenderer")
+                ?.optJSONArray("contents") ?: return emptyList()
+
+            for (s in 0 until sections.length()) {
+                val sec = sections.getJSONObject(s)
+                val grid = sec.optJSONObject("gridRenderer") ?: continue
+                val items = grid.optJSONArray("items") ?: continue
+                for (i in 0 until items.length()) {
+                    val it = items.getJSONObject(i)
+                    val btn = it.optJSONObject("musicNavigationButtonRenderer") ?: continue
+                    val title = btn.optJSONObject("buttonText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: continue
+                    val colorHex = btn.optJSONObject("solid")?.optLong("leftStripeColor") ?: 0xFF424242L
+                    val ep = btn.optJSONObject("clickCommand")?.optJSONObject("browseEndpoint")
+                    val browseId = ep?.optString("browseId") ?: continue
+                    val params = ep.optString("params", null)
+                    list.add(MoodAndGenreItem(title, colorHex, browseId, params))
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineExploreParser", "parseMoodAndGenres error: ${e.message}")
+        }
+        return list
+    }
+
+    suspend fun fetchBrowseResult(browseId: String, params: String?, cookies: String? = null): BrowseCategoryResult = withContext(Dispatchers.IO) {
+        try {
+            val visitorData = getOrFetchVisitorData()
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("browseId", browseId)
+                if (!params.isNullOrBlank()) {
+                    put("params", params)
+                }
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(BROWSE_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth -> reqBuilder.header("Authorization", auth) }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext BrowseCategoryResult("Browse", emptyList())
+                val jsonStr = resp.body?.string().orEmpty()
+                parseBrowseResultJson(jsonStr)
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineBrowse", "fetchBrowseResult error: ${e.message}")
+            BrowseCategoryResult("Browse", emptyList())
+        }
+    }
+
+    private fun parseBrowseResultJson(jsonStr: String): BrowseCategoryResult {
+        val sectionsList = mutableListOf<BrowseCategorySection>()
+        var mainTitle = "Browse"
+
+        try {
+            val root = JSONObject(jsonStr)
+            val header = root.optJSONObject("header")?.optJSONObject("musicHeaderRenderer")
+            mainTitle = header?.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Curated Selection"
+
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnBrowseResultsRenderer")
+                ?.optJSONArray("tabs") ?: return BrowseCategoryResult(mainTitle, emptyList())
+
+            if (tabs.length() == 0) return BrowseCategoryResult(mainTitle, emptyList())
+            val sections = tabs.getJSONObject(0)
+                .optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("sectionListRenderer")
+                ?.optJSONArray("contents") ?: return BrowseCategoryResult(mainTitle, emptyList())
+
+            for (s in 0 until sections.length()) {
+                val sec = sections.getJSONObject(s)
+                val shelf = sec.optJSONObject("musicCarouselShelfRenderer") ?: sec.optJSONObject("musicShelfRenderer") ?: continue
+                val shelfTitle = shelf.optJSONObject("header")
+                    ?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")
+                    ?.optJSONObject("title")
+                    ?.optJSONArray("runs")
+                    ?.optJSONObject(0)
+                    ?.optString("text") ?: "Featured"
+
+                val contents = shelf.optJSONArray("contents") ?: continue
+                val sectionSongs = mutableListOf<SongEntity>()
+
+                for (i in 0 until contents.length()) {
+                    val it = contents.getJSONObject(i)
+                    val renderer = it.optJSONObject("musicTwoRowItemRenderer")
+                        ?: it.optJSONObject("musicResponsiveListItemRenderer") ?: continue
+
+                    val videoId = renderer.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("watchEndpoint")?.optString("videoId")
+                        ?: renderer.optJSONObject("playlistItemData")?.optString("videoId")
+                        ?: renderer.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
+
+                    if (videoId.isNullOrBlank()) continue
+
+                    val title = renderer.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
+                        ?: "Selected Track"
+
+                    val artist = renderer.optJSONObject("subtitle")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
+                        ?: "YouTube Music"
+
+                    val thumbs = renderer.optJSONObject("thumbnailRenderer")
+                        ?.optJSONObject("musicThumbnailRenderer")
+                        ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                        ?: renderer.optJSONObject("thumbnail")
+                            ?.optJSONObject("musicThumbnailRenderer")
+                            ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+
+                    val coverUrl = if (thumbs != null && thumbs.length() > 0) {
+                        thumbs.getJSONObject(thumbs.length() - 1).optString("url")
+                    } else null
+
+                    sectionSongs.add(
+                        SongEntity(
+                            songId = videoId,
+                            title = title,
+                            artistId = null,
+                            artistName = artist,
+                            coverUrl = coverUrl,
+                            durationMs = 210000L,
+                            inLibrary = false
+                        )
+                    )
+                }
+
+                if (sectionSongs.isNotEmpty()) {
+                    sectionsList.add(BrowseCategorySection(shelfTitle, sectionSongs))
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineBrowseParser", "parseBrowseResult error: ${e.message}")
+        }
+
+        return BrowseCategoryResult(mainTitle, sectionsList)
+    }
+
+    suspend fun fetchRadioQueue(videoId: String, cookies: String? = null): List<SongEntity> = withContext(Dispatchers.IO) {
+        val list = mutableListOf<SongEntity>()
+        try {
+            val visitorData = getOrFetchVisitorData()
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("videoId", videoId)
+                put("playlistId", "RDAMVM$videoId")
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(NEXT_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth -> reqBuilder.header("Authorization", auth) }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext emptyList()
+                val jsonStr = resp.body?.string().orEmpty()
+                parseRadioQueueJson(jsonStr, list)
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineRadio", "fetchRadioQueue error: ${e.message}")
+        }
+        list
+    }
+
+    private fun parseRadioQueueJson(jsonStr: String, results: MutableList<SongEntity>) {
+        try {
+            val root = JSONObject(jsonStr)
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnMusicWatchNextResultsRenderer")
+                ?.optJSONObject("tabbedRenderer")
+                ?.optJSONObject("watchNextTabbedResultsRenderer")
+                ?.optJSONArray("tabs") ?: return
+
+            if (tabs.length() == 0) return
+            val playlistPanel = tabs.getJSONObject(0)
+                .optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicQueueRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("playlistPanelRenderer")
+                ?.optJSONArray("contents") ?: return
+
+            for (i in 0 until playlistPanel.length()) {
+                val it = playlistPanel.getJSONObject(i)
+                val renderer = it.optJSONObject("playlistPanelVideoRenderer") ?: continue
+                val videoId = renderer.optString("videoId")
+                if (videoId.isNullOrBlank()) continue
+
+                val title = renderer.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Track"
+                val artist = renderer.optJSONObject("longBylineText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Artist"
+
+                val thumbs = renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                val coverUrl = if (thumbs != null && thumbs.length() > 0) {
+                    thumbs.getJSONObject(thumbs.length() - 1).optString("url")
+                } else null
+
+                results.add(
+                    SongEntity(
+                        songId = videoId,
+                        title = title,
+                        artistId = null,
+                        artistName = artist,
+                        coverUrl = coverUrl,
+                        durationMs = 210000L,
+                        inLibrary = false
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineRadioParser", "parseRadioQueue error: ${e.message}")
+        }
+    }
 }
+
+data class MoodAndGenreItem(
+    val title: String,
+    val stripeColor: Long,
+    val browseId: String,
+    val params: String? = null
+)
+
+data class BrowseCategorySection(
+    val title: String,
+    val items: List<SongEntity>
+)
+
+data class BrowseCategoryResult(
+    val title: String?,
+    val sections: List<BrowseCategorySection>
+)

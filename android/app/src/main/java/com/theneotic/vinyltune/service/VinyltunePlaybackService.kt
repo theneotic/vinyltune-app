@@ -14,6 +14,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.theneotic.vinyltune.core.database.entity.SongEntity
+import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinyltune.R
 import com.theneotic.vinyltune.core.audio.crossfade.GaplessCrossfadeProcessor
 import com.theneotic.vinyltune.core.audio.dsp.EbuR128LoudnessProcessor
@@ -53,6 +55,10 @@ class VinyltunePlaybackService : MediaSessionService() {
 
     var isSponsorBlockEnabled: Boolean = true
     private var activeSponsorSegments: List<SponsorSegment> = emptyList()
+    val onlineRepo: OnlineMusicRepository by lazy { OnlineMusicRepository(this) }
+    var onTrackChangedListener: ((MediaItem) -> Unit)? = null
+    var isAutoMixEnabled: Boolean = true
+    private var isExtendingQueue: Boolean = false
 
     companion object {
         const val CHANNEL_ID = "vinyltune_playback_channel"
@@ -93,8 +99,34 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this, httpDataSourceFactory)
 
+        val resolvingDataSourceFactory = androidx.media3.datasource.ResolvingDataSource.Factory(
+            defaultDataSourceFactory
+        ) { dataSpec ->
+            val uriStr = dataSpec.uri.toString()
+            if (uriStr.contains("youtube.com") || uriStr.contains("youtu.be")) {
+                val videoId = dataSpec.uri.getQueryParameter("v")
+                    ?: dataSpec.key
+                    ?: uriStr.substringAfterLast("/")
+                val preloaded = preloadManager.getPreloadedFile(videoId)
+                if (preloaded != null && preloaded.exists()) {
+                    dataSpec.buildUpon().setUri(android.net.Uri.fromFile(preloaded)).build()
+                } else {
+                    val resolvedUrl = runBlocking(Dispatchers.IO) {
+                        onlineRepo.resolveStreamUrl(videoId)
+                    }
+                    if (!resolvedUrl.isNullOrBlank()) {
+                        dataSpec.buildUpon().setUri(android.net.Uri.parse(resolvedUrl)).build()
+                    } else {
+                        dataSpec
+                    }
+                }
+            } else {
+                dataSpec
+            }
+        }
+
         val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(defaultDataSourceFactory)
+            .setDataSourceFactory(resolvingDataSourceFactory)
 
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -129,6 +161,9 @@ class VinyltunePlaybackService : MediaSessionService() {
             .setSessionActivity(sessionPendingIntent)
             .build()
 
+        val notificationProvider = VinyltuneMediaNotificationProvider(this, R.drawable.ic_vinyl)
+        setMediaNotificationProvider(notificationProvider)
+
         exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
@@ -139,9 +174,37 @@ class VinyltunePlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                startForegroundNotification()
                 if (isPlaying) {
                     startSponsorBlockWatcher()
+                }
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (mediaItem != null) {
+                    currentTitle = mediaItem.mediaMetadata.title?.toString() ?: "Vinyltune"
+                    currentArtist = mediaItem.mediaMetadata.artist?.toString() ?: "Turntable Ready"
+                    currentCoverUrl = mediaItem.mediaMetadata.artworkUri?.toString()
+                    onTrackChangedListener?.invoke(mediaItem)
+
+                    val songId = mediaItem.mediaId
+                    if (!songId.isNullOrBlank()) {
+                        serviceScope.launch {
+                            try {
+                                activeSponsorSegments = sponsorBlockRepository.getSegments(songId)
+                            } catch (_: Exception) {}
+                        }
+                    }
+                    discordClient.updatePresence(currentTitle, currentArtist, currentCoverUrl, System.currentTimeMillis() / 1000)
+                    serviceScope.launch(Dispatchers.IO) {
+                        try {
+                            lastFmManager.updateNowPlaying(currentArtist, currentTitle)
+                            listenBrainzManager.updateNowPlaying(currentArtist, currentTitle)
+                        } catch (_: Exception) {}
+                    }
+
+                    if (isAutoMixEnabled && exoPlayer.mediaItemCount - exoPlayer.currentMediaItemIndex <= 3) {
+                        extendQueueWithRadio(songId)
+                    }
                 }
             }
 
@@ -173,12 +236,6 @@ class VinyltunePlaybackService : MediaSessionService() {
                 )
             }
         })
-
-        try {
-            startForegroundNotification()
-        } catch (e: Exception) {
-            Timber.w(e, "Deferred initial foreground notification")
-        }
     }
 
     fun getEqualizerManager(): HardwareEqualizerManager? = equalizerManager
@@ -266,6 +323,112 @@ class VinyltunePlaybackService : MediaSessionService() {
         videoId: String? = null
     ) = playStream(url, title, artist, coverUrl, localFilePath, videoId)
 
+    fun playSongList(
+        songs: List<SongEntity>,
+        startIndex: Int = 0,
+        playWhenReady: Boolean = true
+    ) {
+        if (songs.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(songs.indices)
+        val target = songs[safeIndex]
+        currentTitle = target.title
+        currentArtist = target.artistName
+        currentCoverUrl = target.coverUrl
+
+        val mediaItems = songs.map { song ->
+            val isLocal = !song.localFilePath.isNullOrBlank() && java.io.File(song.localFilePath).exists()
+            val uri = if (isLocal) {
+                android.net.Uri.fromFile(java.io.File(song.localFilePath))
+            } else if (!song.audioUrl.isNullOrBlank() && !song.audioUrl.contains("youtube.com") && !song.audioUrl.contains("youtu.be")) {
+                android.net.Uri.parse(song.audioUrl)
+            } else {
+                android.net.Uri.parse("https://www.youtube.com/watch?v=${song.songId}")
+            }
+
+            val meta = androidx.media3.common.MediaMetadata.Builder()
+                .setTitle(song.title)
+                .setArtist(song.artistName)
+                .setDisplayTitle(song.title)
+                .apply {
+                    if (!song.coverUrl.isNullOrBlank()) {
+                        setArtworkUri(android.net.Uri.parse(song.coverUrl))
+                    }
+                    val extras = android.os.Bundle().apply {
+                        putString("songId", song.songId)
+                        putString("localFilePath", song.localFilePath)
+                        putString("albumTitle", song.albumTitle)
+                    }
+                    setExtras(extras)
+                }.build()
+
+            MediaItem.Builder()
+                .setMediaId(song.songId)
+                .setUri(uri)
+                .setMediaMetadata(meta)
+                .build()
+        }
+
+        exoPlayer.setMediaItems(mediaItems, safeIndex, 0L)
+        exoPlayer.prepare()
+        if (playWhenReady) {
+            exoPlayer.play()
+        }
+
+        val videoId = target.songId
+        if (!videoId.isNullOrBlank()) {
+            serviceScope.launch {
+                try {
+                    activeSponsorSegments = sponsorBlockRepository.getSegments(videoId)
+                } catch (_: Exception) {}
+            }
+        }
+        discordClient.updatePresence(target.title, target.artistName, target.coverUrl, System.currentTimeMillis() / 1000)
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                lastFmManager.updateNowPlaying(target.artistName, target.title)
+                listenBrainzManager.updateNowPlaying(target.artistName, target.title)
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun extendQueueWithRadio(songId: String) {
+        if (isExtendingQueue) return
+        isExtendingQueue = true
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                val radioSongs = onlineRepo.fetchRadioQueue(songId)
+                if (radioSongs.isNotEmpty()) {
+                    val existingIds = (0 until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).mediaId }.toSet()
+                    val newSongs = radioSongs.filter { it.songId !in existingIds }
+                    withContext(Dispatchers.Main) {
+                        newSongs.forEach { song ->
+                            val meta = androidx.media3.common.MediaMetadata.Builder()
+                                .setTitle(song.title)
+                                .setArtist(song.artistName)
+                                .setDisplayTitle(song.title)
+                                .apply {
+                                    if (!song.coverUrl.isNullOrBlank()) {
+                                        setArtworkUri(android.net.Uri.parse(song.coverUrl))
+                                    }
+                                }.build()
+
+                            val item = MediaItem.Builder()
+                                .setMediaId(song.songId)
+                                .setUri(android.net.Uri.parse("https://www.youtube.com/watch?v=${song.songId}"))
+                                .setMediaMetadata(meta)
+                                .build()
+                            exoPlayer.addMediaItem(item)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "extendQueueWithRadio failed")
+            } finally {
+                isExtendingQueue = false
+            }
+        }
+    }
+
     fun playStream(
         url: String,
         title: String,
@@ -306,7 +469,6 @@ class VinyltunePlaybackService : MediaSessionService() {
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
         exoPlayer.play()
-        startForegroundNotification()
 
         // Fetch SponsorBlock segments asynchronously
         if (!videoId.isNullOrBlank()) {
