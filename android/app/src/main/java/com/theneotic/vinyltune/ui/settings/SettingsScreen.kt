@@ -80,6 +80,7 @@ fun SettingsScreen(
     topArtists: List<ArtistStatResult> = emptyList(),
     topSongs: List<SongEntity> = emptyList(),
     onSongSelected: ((SongEntity) -> Unit)? = null,
+    onBackupRestored: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -156,7 +157,12 @@ fun SettingsScreen(
                     }
                     val ok = backupEngine.restoreFromArchive(tempRestore)
                     tempRestore.delete()
-                    backupStatusText = if (ok) "Database restored successfully! Restart app to apply." else "Failed to restore database."
+                    if (ok) {
+                        backupStatusText = "Database restored successfully! Library updated."
+                        onBackupRestored()
+                    } else {
+                        backupStatusText = "Failed to restore database."
+                    }
                 } catch (e: Exception) {
                     backupStatusText = "Restore failed: ${e.message}"
                 }
@@ -1737,6 +1743,45 @@ private fun ContentSubPage(
                                         onClick = {
                                             onContentCountryChanged(country)
                                             showCountryMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    val localContext = LocalContext.current
+                    val contentPrefs = remember { localContext.getSharedPreferences("vinyltune_content_prefs", Context.MODE_PRIVATE) }
+                    var topSize by remember { mutableStateOf(contentPrefs.getString("top_size", "50") ?: "50") }
+                    var showTopSizeMenu by remember { mutableStateOf(false) }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("My Top Songs Size", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Set track limit for your top rotation auto-playlist", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Box {
+                            TextButton(onClick = { showTopSizeMenu = true }) {
+                                Text("Top $topSize", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                            DropdownMenu(
+                                expanded = showTopSizeMenu,
+                                onDismissRequest = { showTopSizeMenu = false },
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                            ) {
+                                listOf("20", "50", "100").forEach { size ->
+                                    DropdownMenuItem(
+                                        text = { Text("Top $size tracks", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface) },
+                                        onClick = {
+                                            topSize = size
+                                            contentPrefs.edit().putString("top_size", size).apply()
+                                            showTopSizeMenu = false
                                         }
                                     )
                                 }

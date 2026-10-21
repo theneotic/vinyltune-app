@@ -131,7 +131,7 @@ class YouTubeSyncManager(
         dataSyncId: String?
     ): Int {
         val payload = JSONObject().apply {
-            put("browseId", "FElibrary")
+            put("browseId", "VLLM")
             put("context", createClientContext(visitorData, dataSyncId))
         }
 
@@ -309,21 +309,61 @@ class YouTubeSyncManager(
             reqBuilder.addHeader("Authorization", "SAPISIDHASH $authHeader")
         }
 
-        val req = reqBuilder
-            .post(payload.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-
         try {
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                val body = resp.body?.string() ?: return emptyList()
-                val json = JSONObject(body)
-                parseMusicResponsiveItems(json, results)
-            }
+            var currentPayload = payload
+            var continuationToken: String? = null
+            var pages = 0
+
+            do {
+                val requestUrl = if (continuationToken.isNullOrBlank()) {
+                    INNERTUBE_API_URL
+                } else {
+                    "https://music.youtube.com/youtubei/v1/browse?continuation=$continuationToken&prettyPrint=false"
+                }
+
+                val req = reqBuilder
+                    .url(requestUrl)
+                    .post(currentPayload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val body = resp.body?.string() ?: return@use
+                    val json = JSONObject(body)
+                    parseMusicResponsiveItems(json, results)
+                    continuationToken = extractContinuationToken(json)
+                    pages++
+                }
+            } while (!continuationToken.isNullOrBlank() && pages < 15 && results.size < 1500)
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "YouTubeSync", "executeBrowseRequest failed: ${e.message}")
         }
         return results
+    }
+
+    private fun extractContinuationToken(node: Any): String? {
+        if (node is JSONObject) {
+            if (node.has("continuationEndpoint")) {
+                val token = node.optJSONObject("continuationEndpoint")
+                    ?.optJSONObject("continuationCommand")
+                    ?.optString("token")
+                if (!token.isNullOrBlank()) return token
+            }
+            if (node.has("nextContinuationData")) {
+                val token = node.optJSONObject("nextContinuationData")?.optString("continuation")
+                if (!token.isNullOrBlank()) return token
+            }
+            for (key in node.keys()) {
+                val found = extractContinuationToken(node.get(key))
+                if (found != null) return found
+            }
+        } else if (node is JSONArray) {
+            for (i in 0 until node.length()) {
+                val found = extractContinuationToken(node.get(i))
+                if (found != null) return found
+            }
+        }
+        return null
     }
 
     private fun parseMusicResponsiveItems(node: Any, results: MutableList<SyncedTrackItem>) {

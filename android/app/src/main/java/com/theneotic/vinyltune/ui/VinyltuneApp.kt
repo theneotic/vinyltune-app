@@ -193,71 +193,84 @@ fun VinyltuneApp(
         }
     }
 
-    // Playback Polling ticker
-    LaunchedEffect(isPlaying) {
+    // Reload database collections after backup restoration or account sync
+    val reloadLibraryData = {
+        coroutineScope.launch {
+            songs = database.songDao().getLibrarySongs()
+            likedSongs = database.songDao().getLikedSongs()
+            playlists = database.playlistDao().getPlaylists()
+            activeAccount = database.youtubeAccountDao().getActiveAccount()
+            totalPlayTimeMs = database.statsDao().getTotalPlayTimeMs() ?: 0L
+            totalPlays = database.statsDao().getTotalPlaybackCount()
+            topArtists = database.statsDao().getTopArtists(5)
+            recentRecognitions = database.musicRecognitionDao().getRecentRecognitions(10)
+        }
+        Unit
+    }
+
+    // Playback Polling ticker & track change synchronization
+    LaunchedEffect(isPlaying, songs) {
         while (true) {
             val service = VinyltunePlaybackService.instance
             if (service != null) {
                 isPlaying = service.exoPlayer.isPlaying
                 currentPositionMs = service.exoPlayer.currentPosition
                 durationMs = service.exoPlayer.duration.coerceAtLeast(0L)
+                service.onTrackChangedListener = { mediaItem ->
+                    val trackId = mediaItem.mediaId
+                    val foundSong = songs.find { it.songId == trackId }
+                        ?: SongEntity(
+                            songId = trackId,
+                            title = mediaItem.mediaMetadata.title?.toString() ?: "Vinyltune Track",
+                            artistName = mediaItem.mediaMetadata.artist?.toString() ?: "Unknown Artist",
+                            coverUrl = mediaItem.mediaMetadata.artworkUri?.toString(),
+                            durationMs = 0L
+                        )
+                    currentSong = foundSong
+                    isMiniPlayerDismissed = false
+                }
             }
             delay(400)
         }
     }
 
-    // Actions
-    val playTrack: (SongEntity) -> Unit = { songToPlay: SongEntity ->
-        currentSong = songToPlay
-        coroutineScope.launch {
-            var service = VinyltunePlaybackService.instance
-            if (service == null) {
-                try {
-                    context.startService(android.content.Intent(context, VinyltunePlaybackService::class.java))
-                } catch (_: Exception) {}
-                for (i in 0 until 12) {
-                    delay(100)
-                    service = VinyltunePlaybackService.instance
-                    if (service != null) break
-                }
-            }
-
-            if (service != null) {
-                val isLocal = !songToPlay.localFilePath.isNullOrBlank() && java.io.File(songToPlay.localFilePath).exists()
-                var audioUrl = if (isLocal) songToPlay.localFilePath else null
-
-                if (audioUrl.isNullOrBlank()) {
-                    val rawUrl = songToPlay.audioUrl
-                    if (!rawUrl.isNullOrBlank() && !rawUrl.contains("youtube.com") && !rawUrl.contains("youtu.be")) {
-                        audioUrl = rawUrl
+    // Queue Playback Action with ExoPlayer ResolvingDataSource & Continuous Next/Auto-Mix
+    val playQueue: (List<SongEntity>, Int) -> Unit = { queueToPlay, startIndex ->
+        if (queueToPlay.isNotEmpty()) {
+            val safeIndex = startIndex.coerceIn(0, queueToPlay.size - 1)
+            val selectedSong = queueToPlay[safeIndex]
+            currentSong = selectedSong
+            isMiniPlayerDismissed = false
+            coroutineScope.launch {
+                var service = VinyltunePlaybackService.instance
+                if (service == null) {
+                    try {
+                        context.startService(android.content.Intent(context, VinyltunePlaybackService::class.java))
+                    } catch (_: Exception) {}
+                    for (i in 0 until 12) {
+                        delay(100)
+                        service = VinyltunePlaybackService.instance
+                        if (service != null) break
                     }
                 }
-
-                if (audioUrl.isNullOrBlank()) {
-                    // Resolve live audio stream from online repository
-                    val resolved = onlineRepo.resolveStreamUrl(songToPlay.songId, activeAccount?.cookie)
-                    if (!resolved.isNullOrBlank()) {
-                        audioUrl = resolved
-                        currentSong = songToPlay.copy(audioUrl = resolved)
-                    }
-                }
-
-                if (!audioUrl.isNullOrBlank()) {
-                    service.playAudioUrl(
-                        url = audioUrl,
-                        title = songToPlay.title,
-                        artist = songToPlay.artistName,
-                        coverUrl = songToPlay.coverUrl,
-                        localFilePath = songToPlay.localFilePath,
-                        videoId = songToPlay.songId
-                    )
+                if (service != null) {
+                    service.playSongList(queueToPlay, safeIndex)
                     isPlaying = true
-                    isMiniPlayerDismissed = false
                 }
+                database.songDao().recordPlayEvent(selectedSong.songId, 1000L, System.currentTimeMillis())
             }
-            database.songDao().recordPlayEvent(songToPlay.songId, 1000L, System.currentTimeMillis())
         }
         Unit
+    }
+
+    // Single Track Playback Action (routes through queue if in library, or creates single-item queue)
+    val playTrack: (SongEntity) -> Unit = { songToPlay: SongEntity ->
+        val foundIndex = songs.indexOfFirst { it.songId == songToPlay.songId }
+        if (foundIndex != -1) {
+            playQueue(songs, foundIndex)
+        } else {
+            playQueue(listOf(songToPlay), 0)
+        }
     }
 
     val togglePlayPause: () -> Unit = {
@@ -289,18 +302,24 @@ fun VinyltuneApp(
     }
 
     val skipNext = {
-        if (songs.isNotEmpty()) {
+        val service = VinyltunePlaybackService.instance
+        if (service != null && service.exoPlayer.mediaItemCount > 0 && service.exoPlayer.hasNextMediaItem()) {
+            service.exoPlayer.seekToNextMediaItem()
+        } else if (songs.isNotEmpty()) {
             val currentIndex = songs.indexOfFirst { it.songId == currentSong?.songId }
             val nextIndex = if (currentIndex in 0 until songs.size - 1) currentIndex + 1 else 0
-            playTrack(songs[nextIndex])
+            playQueue(songs, nextIndex)
         }
     }
 
     val skipPrevious = {
-        if (songs.isNotEmpty()) {
+        val service = VinyltunePlaybackService.instance
+        if (service != null && service.exoPlayer.mediaItemCount > 0 && service.exoPlayer.hasPreviousMediaItem()) {
+            service.exoPlayer.seekToPreviousMediaItem()
+        } else if (songs.isNotEmpty()) {
             val currentIndex = songs.indexOfFirst { it.songId == currentSong?.songId }
             val prevIndex = if (currentIndex > 0) currentIndex - 1 else songs.size - 1
-            playTrack(songs[prevIndex])
+            playQueue(songs, prevIndex)
         }
     }
 
@@ -376,6 +395,7 @@ fun VinyltuneApp(
                                     topSongs = songs.sortedByDescending { it.playCount },
                                     onSongSelected = playTrack,
                                     onOpenAccountSync = { showAccountSync = true },
+                                    onBackupRestored = reloadLibraryData,
                                     onBack = { showSettings = false }
                                 )
                             }
@@ -395,6 +415,7 @@ fun VinyltuneApp(
                                     playlist = selectedPlaylistForDetail!!,
                                     database = database,
                                     onSongSelected = playTrack,
+                                    onPlayQueue = playQueue,
                                     onBack = { selectedPlaylistForDetail = null }
                                 )
                             }
@@ -407,6 +428,7 @@ fun VinyltuneApp(
                                             activeAccount = activeAccount,
                                             isLoading = isLoadingHome,
                                             onSongSelected = playTrack,
+                                            onPlayQueue = playQueue,
                                             onPlaylistSelected = { pl ->
                                                 selectedPlaylistForDetail = pl
                                             },
@@ -420,7 +442,9 @@ fun VinyltuneApp(
                                     AppTab.EXPLORE -> {
                                         ExploreScreen(
                                             songs = songs,
-                                            onSongSelected = playTrack
+                                            activeAccount = activeAccount,
+                                            onSongSelected = playTrack,
+                                            onPlayQueue = playQueue
                                         )
                                     }
                                     AppTab.LIBRARY -> {
@@ -430,6 +454,7 @@ fun VinyltuneApp(
                                             downloadCount = downloads.size,
                                             onOpenDownloads = { showDownloadsScreen = true },
                                             onSongSelected = playTrack,
+                                            onPlayQueue = playQueue,
                                             onCreatePlaylist = { name, desc ->
                                                 coroutineScope.launch {
                                                     val newPl = PlaylistEntity(
@@ -471,7 +496,10 @@ fun VinyltuneApp(
                         lyrics = lyrics,
                         queue = songs,
                         isAutoMixEnabled = isAutoMixEnabled,
-                        onToggleAutoMix = { isAutoMixEnabled = !isAutoMixEnabled },
+                        onToggleAutoMix = {
+                            isAutoMixEnabled = !isAutoMixEnabled
+                            VinyltunePlaybackService.instance?.isAutoMixEnabled = isAutoMixEnabled
+                        },
                         onSelectTrack = playTrack,
                         onPlayPause = togglePlayPause,
                         onSeekTo = { targetMs ->
