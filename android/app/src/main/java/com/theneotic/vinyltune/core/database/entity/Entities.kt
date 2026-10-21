@@ -17,7 +17,7 @@ import androidx.room.PrimaryKey
 data class SongEntity(
     @PrimaryKey val songId: String,          // Matches schema alias: songId, trackId, mediaId
     val title: String,                       // Matches schema alias: title, trackName, song
-    val artistId: String?,                   // Matches schema alias: artistId, performerId
+    val artistId: String? = null,                   // Matches schema alias: artistId, performerId
     val artistName: String,                  // Matches schema alias: artistName, performer
     val albumId: String? = null,
     val albumTitle: String? = null,
