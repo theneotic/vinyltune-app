@@ -33,6 +33,15 @@ interface SongDao {
     @Query("UPDATE songs SET isLiked = :isLiked WHERE songId = :songId")
     suspend fun updateLikedStatus(songId: String, isLiked: Boolean)
 
+    @Query("UPDATE songs SET localFilePath = :localFilePath WHERE songId = :songId")
+    suspend fun updateLocalFilePath(songId: String, localFilePath: String?)
+
+    @Query("SELECT * FROM songs WHERE localFilePath IS NOT NULL AND localFilePath != ''")
+    suspend fun getOfflineSongs(): List<SongEntity>
+
+    @Query("SELECT * FROM songs WHERE localFilePath IS NOT NULL AND localFilePath != ''")
+    fun observeOfflineSongs(): Flow<List<SongEntity>>
+
     @Query("UPDATE songs SET playCount = playCount + 1, totalPlayTimeMs = totalPlayTimeMs + :playMs, lastPlayedAt = :timestamp WHERE songId = :songId")
     suspend fun recordPlayEvent(songId: String, playMs: Long, timestamp: Long)
 

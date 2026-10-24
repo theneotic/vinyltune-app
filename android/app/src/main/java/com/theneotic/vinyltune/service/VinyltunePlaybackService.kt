@@ -103,10 +103,25 @@ class VinyltunePlaybackService : MediaSessionService() {
             defaultDataSourceFactory
         ) { dataSpec ->
             val uriStr = dataSpec.uri.toString()
+            if (uriStr.startsWith("file://") || java.io.File(uriStr).exists()) {
+                val f = if (uriStr.startsWith("file://")) java.io.File(android.net.Uri.parse(uriStr).path.orEmpty()) else java.io.File(uriStr)
+                if (f.exists() && f.length() > 0) {
+                    return@Factory dataSpec.buildUpon().setUri(android.net.Uri.fromFile(f)).build()
+                }
+            }
+
             if (uriStr.contains("youtube.com") || uriStr.contains("youtu.be")) {
                 val videoId = dataSpec.uri.getQueryParameter("v")
                     ?: dataSpec.key
                     ?: uriStr.substringAfterLast("/")
+
+                // Check offline downloads first
+                val downloadDir = java.io.File(getExternalFilesDir(null), "vinyl_downloads")
+                val potentialDownloadedFile = java.io.File(downloadDir, "${videoId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.m4a")
+                if (potentialDownloadedFile.exists() && potentialDownloadedFile.length() > 0) {
+                    return@Factory dataSpec.buildUpon().setUri(android.net.Uri.fromFile(potentialDownloadedFile)).build()
+                }
+
                 val preloaded = preloadManager.getPreloadedFile(videoId)
                 if (preloaded != null && preloaded.exists()) {
                     dataSpec.buildUpon().setUri(android.net.Uri.fromFile(preloaded)).build()
@@ -166,7 +181,7 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
                     equalizerManager?.release()
                     equalizerManager = HardwareEqualizerManager(audioSessionId)
                     equalizerManager?.applyVintageVinylPreset()
@@ -176,6 +191,9 @@ class VinyltunePlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     startSponsorBlockWatcher()
+                    startStatsTracking()
+                } else {
+                    statsTrackingJob?.cancel()
                 }
             }
 
@@ -238,7 +256,16 @@ class VinyltunePlaybackService : MediaSessionService() {
         })
     }
 
-    fun getEqualizerManager(): HardwareEqualizerManager? = equalizerManager
+    fun getEqualizerManager(): HardwareEqualizerManager? {
+        if (equalizerManager == null && ::exoPlayer.isInitialized) {
+            val sessionId = exoPlayer.audioSessionId
+            if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
+                equalizerManager = HardwareEqualizerManager(sessionId)
+                equalizerManager?.applyVintageVinylPreset()
+            }
+        }
+        return equalizerManager
+    }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -336,9 +363,12 @@ class VinyltunePlaybackService : MediaSessionService() {
         currentCoverUrl = target.coverUrl
 
         val mediaItems = songs.map { song ->
-            val isLocal = !song.localFilePath.isNullOrBlank() && java.io.File(song.localFilePath).exists()
+            val downloadDir = java.io.File(getExternalFilesDir(null), "vinyl_downloads")
+            val downloadedFile = java.io.File(downloadDir, "${song.songId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.m4a")
+            val isLocal = (!song.localFilePath.isNullOrBlank() && java.io.File(song.localFilePath).exists()) || (downloadedFile.exists() && downloadedFile.length() > 0)
             val uri = if (isLocal) {
-                android.net.Uri.fromFile(java.io.File(song.localFilePath))
+                val f = if (!song.localFilePath.isNullOrBlank() && java.io.File(song.localFilePath).exists()) java.io.File(song.localFilePath) else downloadedFile
+                android.net.Uri.fromFile(f)
             } else if (!song.audioUrl.isNullOrBlank() && !song.audioUrl.contains("youtube.com") && !song.audioUrl.contains("youtu.be")) {
                 android.net.Uri.parse(song.audioUrl)
             } else {
@@ -517,6 +547,29 @@ class VinyltunePlaybackService : MediaSessionService() {
                     }
                 }
                 delay(500)
+            }
+        }
+    }
+
+    private var statsTrackingJob: Job? = null
+    private fun startStatsTracking() {
+        statsTrackingJob?.cancel()
+        statsTrackingJob = serviceScope.launch(Dispatchers.IO) {
+            val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(this@VinyltunePlaybackService)
+            while (isActive && exoPlayer.isPlaying) {
+                delay(10_000L)
+                if (exoPlayer.isPlaying) {
+                    val songId = exoPlayer.currentMediaItem?.mediaId
+                    if (!songId.isNullOrBlank()) {
+                        db.songDao().recordPlayEvent(songId, 10_000L, System.currentTimeMillis())
+                        val event = com.theneotic.vinyltune.core.database.entity.PlaybackEventEntity(
+                            songId = songId,
+                            playedAt = System.currentTimeMillis(),
+                            playTimeMs = 10_000L
+                        )
+                        db.playbackEventDao().insertEvent(event)
+                    }
+                }
             }
         }
     }

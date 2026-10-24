@@ -76,6 +76,19 @@ class VinyltuneDownloadManager(
                 GlobalLog.append(android.util.Log.INFO, "DownloadManager", "Starting download: $title by $artistName")
 
                 val targetFile = File(downloadsDir, "${songId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.m4a")
+
+                var effectiveUrl = audioUrl.trim()
+                if (effectiveUrl.isBlank() || effectiveUrl.contains("youtube.com") || effectiveUrl.contains("youtu.be")) {
+                    val repo = com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository(context)
+                    val resolved = repo.resolveStreamUrl(songId)
+                    if (!resolved.isNullOrBlank()) {
+                        effectiveUrl = resolved
+                    }
+                }
+
+                if (effectiveUrl.isBlank()) {
+                    throw IllegalStateException("Unable to resolve valid audio stream URL for $songId")
+                }
                 
                 database.downloadDao().upsertDownload(
                     DownloadEntity(
@@ -84,7 +97,7 @@ class VinyltuneDownloadManager(
                         artistName = artistName,
                         albumTitle = albumTitle,
                         coverUrl = coverUrl,
-                        audioUrl = audioUrl,
+                        audioUrl = effectiveUrl,
                         localFilePath = targetFile.absolutePath,
                         status = "DOWNLOADING",
                         progress = 0f,
@@ -95,7 +108,7 @@ class VinyltuneDownloadManager(
                 )
 
                 val req = Request.Builder()
-                    .url(audioUrl)
+                    .url(effectiveUrl)
                     .addHeader("User-Agent", "Mozilla/5.0 (Android 14; Mobile; rv:131.0)")
                     .build()
 
@@ -143,6 +156,7 @@ class VinyltuneDownloadManager(
                         totalBytes = downloadedBytes,
                         localFilePath = targetFile.absolutePath
                     )
+                    database.songDao().updateLocalFilePath(songId, targetFile.absolutePath)
                     GlobalLog.append(android.util.Log.INFO, "DownloadManager", "Download complete: $title ($downloadedBytes bytes)")
                 }
             } catch (e: Exception) {
