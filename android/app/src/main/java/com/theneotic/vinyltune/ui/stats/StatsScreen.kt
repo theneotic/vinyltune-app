@@ -102,6 +102,24 @@ fun StatsScreen(
         if (grouped.isNotEmpty()) grouped.take(5) else topArtists
     }
 
+    fun makeTimeString(duration: Long?): String {
+        if (duration == null || duration <= 0) return "0s"
+        var sec = duration / 1000
+        val day = sec / 86400
+        sec %= 86400
+        val hour = sec / 3600
+        sec %= 3600
+        val minute = sec / 60
+        sec %= 60
+
+        return when {
+            day > 0 -> "%dd %dh %dm %ds".format(day, hour, minute, sec)
+            hour > 0 -> "%dh %dm %ds".format(hour, minute, sec)
+            minute > 0 -> "%dm %ds".format(minute, sec)
+            else -> "%ds".format(sec)
+        }
+    }
+
     fun formatDuration(ms: Long): String {
         val totalSec = ms / 1000
         val min = totalSec / 60
@@ -204,7 +222,7 @@ fun StatsScreen(
                             Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = if (totalHours > 0) "${totalHours}h ${totalMinutes}m" else "${totalMinutes}m",
+                                text = makeTimeString(periodPlayTimeMs),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface

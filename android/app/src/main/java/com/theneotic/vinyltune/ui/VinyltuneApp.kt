@@ -512,16 +512,14 @@ fun VinyltuneApp(
                         onToggleFavorite = toggleFavorite,
                         onDownloadOffline = {
                             currentSong?.let { s ->
-                                val url = s.audioUrl ?: ""
-                                if (url.isNotBlank()) {
-                                    downloadManager.startDownload(
-                                        songId = s.songId,
-                                        audioUrl = url,
-                                        title = s.title,
-                                        artistName = s.artistName,
-                                        coverUrl = s.coverUrl
-                                    )
-                                }
+                                downloadManager.startDownload(
+                                    songId = s.songId,
+                                    audioUrl = s.audioUrl.orEmpty(),
+                                    title = s.title,
+                                    artistName = s.artistName,
+                                    albumTitle = s.albumTitle,
+                                    coverUrl = s.coverUrl
+                                )
                             }
                         },
                         onDismiss = { isPlayerExpanded = false },

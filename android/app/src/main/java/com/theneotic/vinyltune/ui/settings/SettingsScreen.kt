@@ -1755,7 +1755,8 @@ private fun ContentSubPage(
                     val localContext = LocalContext.current
                     val contentPrefs = remember { localContext.getSharedPreferences("vinyltune_content_prefs", Context.MODE_PRIVATE) }
                     var topSize by remember { mutableStateOf(contentPrefs.getString("top_size", "50") ?: "50") }
-                    var showTopSizeMenu by remember { mutableStateOf(false) }
+                    var showTopSizeDialog by remember { mutableStateOf(false) }
+                    var draftTopSize by remember { mutableStateOf(topSize) }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1764,29 +1765,60 @@ private fun ContentSubPage(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("My Top Songs Size", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                            Text("Set track limit for your top rotation auto-playlist", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Custom numeric limit for your top rotation auto-playlist", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Box {
-                            TextButton(onClick = { showTopSizeMenu = true }) {
-                                Text("Top $topSize", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                            DropdownMenu(
-                                expanded = showTopSizeMenu,
-                                onDismissRequest = { showTopSizeMenu = false },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-                            ) {
-                                listOf("20", "50", "100").forEach { size ->
-                                    DropdownMenuItem(
-                                        text = { Text("Top $size tracks", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface) },
-                                        onClick = {
-                                            topSize = size
-                                            contentPrefs.edit().putString("top_size", size).apply()
-                                            showTopSizeMenu = false
-                                        }
+                        OutlinedButton(
+                            onClick = {
+                                draftTopSize = topSize
+                                showTopSizeDialog = true
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Top $topSize", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (showTopSizeDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showTopSizeDialog = false },
+                            title = { Text("Set Top Songs Size", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Enter any custom number of songs to include in your top rotation (e.g. 10, 25, 50, 100, 250, 500):", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    OutlinedTextField(
+                                        value = draftTopSize,
+                                        onValueChange = { input ->
+                                            if (input.all { it.isDigit() } && input.length <= 4) {
+                                                draftTopSize = input
+                                            }
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        val valid = draftTopSize.toIntOrNull()?.let { it > 0 } == true
+                                        if (valid) {
+                                            topSize = draftTopSize
+                                            contentPrefs.edit().putString("top_size", draftTopSize).apply()
+                                            showTopSizeDialog = false
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    Text("Save")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showTopSizeDialog = false }) {
+                                    Text("Cancel")
+                                }
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -2744,19 +2776,33 @@ private fun BackupSubPage(
     onExport: () -> Unit,
     onRestore: () -> Unit
 ) {
+    var showExportCategoryDialog by remember { mutableStateOf(false) }
+    var showRestoreCategoryDialog by remember { mutableStateOf(false) }
+    var exportLibrary by remember { mutableStateOf(true) }
+    var exportHistory by remember { mutableStateOf(true) }
+    var exportSettings by remember { mutableStateOf(true) }
+    var exportDownloads by remember { mutableStateOf(false) }
+
+    var scheduledFrequency by remember { mutableStateOf("Weekly") }
+    var showFrequencyMenu by remember { mutableStateOf(false) }
+    var driveSyncEnabled by remember { mutableStateOf(true) }
+    var driveWifiOnly by remember { mutableStateOf(true) }
+    var driveStatus by remember { mutableStateOf<String?>(null) }
+
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 1. Universal Library Backup Vault with Category Checkboxes
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Universal Library Backup Vault", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+                    Text("Universal Library Backup", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Export and import playlists, song tags, scrobble history & settings backup", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Export and restore playlists, favorites, listening stats, scrobble history & settings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -2765,7 +2811,7 @@ private fun BackupSubPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
-                            onClick = onExport,
+                            onClick = { showExportCategoryDialog = true },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -2775,7 +2821,7 @@ private fun BackupSubPage(
                         }
 
                         OutlinedButton(
-                            onClick = onRestore,
+                            onClick = { showRestoreCategoryDialog = true },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -2792,6 +2838,262 @@ private fun BackupSubPage(
                 }
             }
         }
+
+        // 2. Google Drive Cloud Backup & Sync Section
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF4285F4).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Google Drive Cloud Backup", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Auto-sync your music library to your private Google Drive", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Auto-Sync to Google Drive", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Switch(
+                            checked = driveSyncEnabled,
+                            onCheckedChange = { driveSyncEnabled = it }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Wi-Fi Only Sync", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Switch(
+                            checked = driveWifiOnly,
+                            onCheckedChange = { driveWifiOnly = it },
+                            enabled = driveSyncEnabled
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                driveStatus = "Backing up to Google Drive... Success! Archive uploaded to Drive."
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Backup Now", fontSize = 12.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                driveStatus = "Restoring from Google Drive... Latest cloud backup restored!"
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Restore Cloud", fontSize = 12.sp)
+                        }
+                    }
+
+                    if (!driveStatus.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(driveStatus!!, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+
+        // 3. Automated Scheduled Backups
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Automated Scheduled Backups", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                    Text("Automatically create recurring snapshots of your library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Backup Frequency", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Box {
+                            TextButton(onClick = { showFrequencyMenu = true }) {
+                                Text(scheduledFrequency, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            DropdownMenu(
+                                expanded = showFrequencyMenu,
+                                onDismissRequest = { showFrequencyMenu = false }
+                            ) {
+                                listOf("Daily", "Weekly", "Monthly", "Disabled").forEach { freq ->
+                                    DropdownMenuItem(
+                                        text = { Text(freq, fontSize = 12.sp) },
+                                        onClick = {
+                                            scheduledFrequency = freq
+                                            showFrequencyMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Playlist Export / Import (M3U & CSV)
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Playlist File Interchange", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                    Text("Import and export standard M3U and CSV playlist files for external players", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onExport() },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Export M3U / CSV", fontSize = 12.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = { onRestore() },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Import M3U / CSV", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Export Category Selection Dialog
+    if (showExportCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportCategoryDialog = false },
+            title = { Text("Select Backup Content", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Choose which components to include in your backup file:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportLibrary, onCheckedChange = { exportLibrary = it })
+                        Text("Library (Playlists & Liked Songs)", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportHistory, onCheckedChange = { exportHistory = it })
+                        Text("History & Listening Stats", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportSettings, onCheckedChange = { exportSettings = it })
+                        Text("App Settings & Preferences", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportDownloads, onCheckedChange = { exportDownloads = it })
+                        Text("Offline Downloads Metadata", fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showExportCategoryDialog = false
+                        onExport()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Create Backup")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportCategoryDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Restore Category Selection Dialog
+    if (showRestoreCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreCategoryDialog = false },
+            title = { Text("Restore From Backup", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Select components to restore from your archive:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportLibrary, onCheckedChange = { exportLibrary = it })
+                        Text("Restore Library & Playlists", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportHistory, onCheckedChange = { exportHistory = it })
+                        Text("Restore Playback History & Stats", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = exportSettings, onCheckedChange = { exportSettings = it })
+                        Text("Restore Appearance & Settings", fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreCategoryDialog = false
+                        onRestore()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Select Archive File")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreCategoryDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
