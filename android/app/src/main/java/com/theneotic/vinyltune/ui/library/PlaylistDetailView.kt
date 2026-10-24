@@ -99,6 +99,34 @@ fun PlaylistDetailView(
                 if (forgotten.isNotEmpty()) forgotten.take(50) else lib.take(50)
             }
             playlist.playlistId == "recently_added_virtual" -> database.songDao().getLibrarySongs().reversed().take(50)
+            playlist.playlistId.startsWith("spotify_") -> {
+                try {
+                    val spId = playlist.playlistId.removePrefix("spotify_")
+                    val auth = com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager(context)
+                    val tracksJson = auth.getPlaylistTracks(spId)
+                    val loaded = mutableListOf<SongEntity>()
+                    for (i in 0 until tracksJson.length()) {
+                        val t = tracksJson.getJSONObject(i)
+                        loaded.add(
+                            SongEntity(
+                                songId = "spotify_" + t.optString("id"),
+                                title = t.optString("title"),
+                                artistName = t.optString("artist"),
+                                albumTitle = t.optString("album"),
+                                durationMs = t.optLong("durationMs", 0L),
+                                coverUrl = t.optString("coverUrl")
+                            )
+                        )
+                    }
+                    if (loaded.isNotEmpty()) {
+                        database.songDao().upsertSongs(loaded)
+                    }
+                    loaded
+                } catch (e: Exception) {
+                    Timber.e(e, "Error loading spotify playlist tracks")
+                    emptyList()
+                }
+            }
             else -> database.playlistDao().getSongsForPlaylist(playlist.playlistId)
         }
         isLoading = false

@@ -65,7 +65,44 @@ fun LibraryScreen(
         return
     }
     var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Playlists", "Liked Songs", "Offline", "Artists")
+    val filters = listOf("All", "Playlists", "Spotify", "Liked Songs", "Offline", "Artists")
+    val spotifyAuth = remember { com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager(context) }
+    var spotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
+    var spotifyPlaylists by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var isLoadingSpotify by remember { mutableStateOf(false) }
+
+    val loadSpotifyPlaylists = remember(scope) {
+        {
+            if (spotifyAuth.isLoggedIn()) {
+                isLoadingSpotify = true
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    try {
+                        val arr = spotifyAuth.fetchSpotifyPlaylists()
+                        val list = mutableListOf<org.json.JSONObject>()
+                        for (i in 0 until arr.length()) {
+                            list.add(arr.getJSONObject(i))
+                        }
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            spotifyPlaylists = list
+                            spotifyLoggedIn = true
+                            isLoadingSpotify = false
+                        }
+                    } catch (e: Exception) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            isLoadingSpotify = false
+                        }
+                    }
+                }
+            } else {
+                spotifyLoggedIn = false
+                spotifyPlaylists = emptyList()
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadSpotifyPlaylists()
+    }
     val deduplicator = remember { com.theneotic.vinyltune.data.local.playlist.PlaylistDeduplicator(db) }
     val togetherHost = remember { com.theneotic.vinyltune.data.remote.together.MusicTogetherHost() }
     var showTogetherDialog by remember { mutableStateOf(false) }
@@ -227,6 +264,60 @@ fun LibraryScreen(
                 }
             }
 
+            // Spotify Connected Playlists Quick Card
+            if (selectedFilter == "All" || selectedFilter == "Playlists" || selectedFilter == "Spotify") {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable {
+                                if (spotifyLoggedIn) {
+                                    selectedFilter = "Spotify"
+                                } else {
+                                    val act = context as? android.app.Activity
+                                    if (act != null) {
+                                        spotifyAuth.launchLoginDialog(act) { success, _ ->
+                                            if (success) {
+                                                spotifyLoggedIn = true
+                                                loadSpotifyPlaylists()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF1DB954).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color(0xFF1DB954), modifier = Modifier.size(28.dp))
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Spotify Playlists", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                if (spotifyLoggedIn) "${spotifyPlaylists.size} playlists connected • Tap to view"
+                                else "Connect Spotify account to sync playlists",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            if (spotifyLoggedIn) Icons.Rounded.ChevronRight else Icons.Rounded.Login,
+                            contentDescription = null,
+                            tint = if (spotifyLoggedIn) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF1DB954)
+                        )
+                    }
+                }
+            }
+
             // Smart Auto-Curated Playlists
             if (selectedFilter == "All" || selectedFilter == "Playlists") {
                 item {
@@ -334,6 +425,128 @@ fun LibraryScreen(
                                     Text("Fresh tracks in library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Spotify Playlists Dedicated View
+            if (selectedFilter == "Spotify" || (selectedFilter == "All" && spotifyLoggedIn && spotifyPlaylists.isNotEmpty())) {
+                item {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SPOTIFY PLAYLISTS (${spotifyPlaylists.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = Color(0xFF1DB954)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isLoadingSpotify) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF1DB954))
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            IconButton(onClick = { loadSpotifyPlaylists() }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = Color(0xFF1DB954), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+
+                if (!spotifyLoggedIn) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Spotify Account Not Connected", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Log in to your Spotify account to import all your playlists and liked songs directly into VinylTune.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        val act = context as? android.app.Activity
+                                        if (act != null) {
+                                            spotifyAuth.launchLoginDialog(act) { success, _ ->
+                                                if (success) {
+                                                    spotifyLoggedIn = true
+                                                    loadSpotifyPlaylists()
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1DB954), contentColor = Color.White)
+                                ) {
+                                    Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Log In With Spotify")
+                                }
+                            }
+                        }
+                    }
+                } else if (spotifyPlaylists.isEmpty() && !isLoadingSpotify) {
+                    item {
+                        Text(
+                            text = "No Spotify playlists found in your account.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    }
+                } else {
+                    items(spotifyPlaylists) { spPl ->
+                        val spId = spPl.optString("id")
+                        val spName = spPl.optString("name", "Spotify Playlist")
+                        val spTracksCount = spPl.optInt("tracksCount", 0)
+                        val spCover = spPl.optString("coverUrl")
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable {
+                                    activePlaylist = PlaylistEntity(
+                                        playlistId = "spotify_$spId",
+                                        name = spName,
+                                        description = "$spTracksCount tracks • Spotify Playlist",
+                                        coverUrl = spCover
+                                    )
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF1DB954).copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (spCover.isNotBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(spCover),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color(0xFF1DB954))
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(spName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("$spTracksCount tracks • Spotify", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

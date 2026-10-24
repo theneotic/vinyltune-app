@@ -160,7 +160,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(targetEndpoint)
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
+                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -216,7 +216,7 @@ class LastFmManager(private val context: Context) {
                 val request = Request.Builder()
                     .url(ENDPOINT_LASTFM)
                     .post(formBuilder.build())
-                    .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
+                    .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
                     .build()
 
                 val response = client.newCall(request).execute()
@@ -274,7 +274,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
+                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -338,7 +338,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
+                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -388,7 +388,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "Vinyltune/1.0 (Android)")
+                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
                 .build()
 
             val response = client.newCall(request).execute()
