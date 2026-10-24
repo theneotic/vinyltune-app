@@ -183,6 +183,18 @@ class SyncedLyricsManager(private val context: Context) {
     fun parseLrcLines(rawLrc: String): List<LyricsLine> {
         val result = mutableListOf<LyricsLine>()
         if (rawLrc.isBlank()) return result
+        val trimmed = rawLrc.trim()
+        if (trimmed.startsWith("<") && (trimmed.contains("<tt", ignoreCase = true) || trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true))) {
+            val parsed = TTMLParser.parseTTML(trimmed)
+            if (parsed.isNotEmpty()) {
+                return parsed.map { line ->
+                    LyricsLine(
+                        startTimeMs = (line.startTime * 1000).toLong(),
+                        text = line.text
+                    )
+                }
+            }
+        }
         val lines = rawLrc.lines()
         for (line in lines) {
             val matcher = lrcPattern.matcher(line.trim())

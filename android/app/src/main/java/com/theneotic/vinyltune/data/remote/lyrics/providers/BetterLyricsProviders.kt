@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import com.theneotic.vinyltune.data.remote.lyrics.TTMLParser
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -62,7 +63,7 @@ class BetterLyricsProvider(
                 val body = response.body?.string().orEmpty()
                 val lrcText = extractLyricsContent(body)
                 if (lrcText.isNotBlank()) {
-                    val cleanLines = lrcText.lines().filter { it.isNotBlank() }
+                    val (preview, count) = extractPreviewAndLines(lrcText)
                     results.add(
                         LyricsSearchResultItem(
                             id = "betterlyrics_0",
@@ -71,9 +72,9 @@ class BetterLyricsProvider(
                             artistName = "BetterLyrics Provider",
                             isSynced = true,
                             isWordSynced = true,
-                            lineCount = cleanLines.size,
-                            characterCount = cleanLines.sumOf { it.length },
-                            preview = cleanLines.take(6).joinToString("\n"),
+                            lineCount = count,
+                            characterCount = preview.length,
+                            preview = preview,
                             syncedLyrics = lrcText
                         )
                     )
@@ -82,15 +83,32 @@ class BetterLyricsProvider(
         } catch (_: Exception) {}
         results
     }
+}
 
-    private fun extractLyricsContent(raw: String): String {
-        return try {
-            val json = JSONObject(raw)
-            json.optString("lyrics", json.optString("content", json.optString("lrc", raw)))
-        } catch (_: Exception) {
-            raw
+internal fun extractLyricsContent(raw: String): String {
+    return try {
+        val json = JSONObject(raw)
+        val ttml = json.optString("ttml", "")
+        if (ttml.isNotBlank()) return ttml
+        json.optString("lyrics", json.optString("content", json.optString("lrc", raw)))
+    } catch (_: Exception) {
+        raw
+    }
+}
+
+internal fun extractPreviewAndLines(lrcText: String): Pair<String, Int> {
+    val trimmed = lrcText.trim()
+    if (trimmed.startsWith("<") && (trimmed.contains("<tt", ignoreCase = true) || trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true))) {
+        val parsed = TTMLParser.parseTTML(trimmed)
+        if (parsed.isNotEmpty()) {
+            val preview = parsed.take(6).joinToString("\n") { it.text }
+            return Pair(preview, parsed.size)
         }
     }
+    val clean = lrcText.lines()
+        .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+        .filter { it.isNotBlank() && !it.startsWith("<") }
+    return Pair(clean.take(6).joinToString("\n"), clean.size)
 }
 
 class BetterLyricsPortatoProvider(
@@ -155,19 +173,11 @@ class BetterLyricsPortatoProvider(
                 val body = response.body?.string().orEmpty()
                 if (body.isBlank()) return@withContext results
 
-                val lrcText = try {
-                    val json = JSONObject(body)
-                    json.optString("lyrics", json.optString("content", body))
-                } catch (_: Exception) {
-                    body
-                }
+                val lrcText = extractLyricsContent(body)
 
                 if (lrcText.isNotBlank()) {
-                    val cleanLines = lrcText.lines()
-                        .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
-                        .filter { it.isNotBlank() }
-                    val preview = cleanLines.take(6).joinToString("\n")
-
+                    val (preview, count) = extractPreviewAndLines(lrcText)
+                    val isTtml = lrcText.trim().startsWith("<") && lrcText.contains("<tt", ignoreCase = true)
                     results.add(
                         LyricsSearchResultItem(
                             id = "portato_0",
@@ -176,13 +186,13 @@ class BetterLyricsPortatoProvider(
                             artistName = "BetterLyrics Portato",
                             albumName = null,
                             durationSec = 0,
-                            isSynced = lrcText.contains(Regex("""\[\d{2}:\d{2}""")),
+                            isSynced = true,
                             isWordSynced = true,
-                            lineCount = cleanLines.size,
-                            characterCount = cleanLines.sumOf { it.length },
+                            lineCount = count,
+                            characterCount = preview.length,
                             preview = preview,
-                            syncedLyrics = if (lrcText.contains(Regex("""\[\d{2}:\d{2}"""))) lrcText else null,
-                            plainLyrics = if (!lrcText.contains(Regex("""\[\d{2}:\d{2}"""))) lrcText else null
+                            syncedLyrics = lrcText,
+                            plainLyrics = null
                         )
                     )
                 }

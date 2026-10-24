@@ -103,7 +103,28 @@ object LyricsProviderRegistry {
         val active = getOrderedActiveProviders(context)
         val deferred = active.map { provider ->
             async(Dispatchers.IO) {
-                runCatching { provider.searchLyrics(query) }.getOrDefault(emptyList())
+                val found = runCatching { provider.searchLyrics(query) }.getOrNull().orEmpty()
+                if (found.isEmpty()) {
+                    listOf(
+                        LyricsSearchResultItem(
+                            id = "${provider.name}_empty",
+                            providerName = provider.name,
+                            trackName = "*${provider.name.uppercase()} - NO LYRICS FOUND*",
+                            artistName = "",
+                            albumName = null,
+                            durationSec = 0,
+                            isSynced = false,
+                            isWordSynced = false,
+                            lineCount = 0,
+                            characterCount = 0,
+                            preview = "No lyrics found from ${provider.name}.",
+                            syncedLyrics = null,
+                            plainLyrics = null
+                        )
+                    )
+                } else {
+                    found
+                }
             }
         }
         deferred.awaitAll().flatten()
