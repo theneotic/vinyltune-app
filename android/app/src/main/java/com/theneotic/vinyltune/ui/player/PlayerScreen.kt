@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -215,7 +217,28 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .pointerInput(Unit) {
+                    var dragY = 0f
+                    detectDragGestures(
+                        onDragStart = { dragY = 0f },
+                        onDragEnd = {
+                            if (dragY > 110f) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDismiss()
+                            } else if (dragY < -90f) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showQueueSheet = true
+                            }
+                            dragY = 0f
+                        },
+                        onDragCancel = { dragY = 0f },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragY += dragAmount.y
+                        }
+                    )
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -717,12 +740,19 @@ fun PlayerScreen(
             QueueSheet(
                 queue = queue,
                 currentSong = song,
+                isPlaying = isPlaying,
                 isAutoMixEnabled = isAutoMixEnabled,
                 onToggleAutoMix = onToggleAutoMix,
                 onSelectTrack = { selectedSong ->
                     onSelectTrack(selectedSong)
                     showQueueSheet = false
                 },
+                onClearQueue = {
+                    val s = VinyltunePlaybackService.instance
+                    s?.exoPlayer?.stop()
+                    s?.exoPlayer?.clearMediaItems()
+                },
+                onToggleFavorite = onToggleFavorite,
                 onDismiss = { showQueueSheet = false }
             )
         }
