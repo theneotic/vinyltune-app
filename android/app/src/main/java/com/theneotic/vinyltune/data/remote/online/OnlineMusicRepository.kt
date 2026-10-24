@@ -89,6 +89,11 @@ class OnlineMusicRepository(private val context: Context) {
     private val streamCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     companion object {
+        const val FILTER_SONG = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+        const val FILTER_ALBUM = "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
+        const val FILTER_ARTIST = "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"
+        const val FILTER_COMMUNITY_PLAYLIST = "EgeKAQQoAEABagoQAxAEEAoQCRAF"
+
         private const val SEARCH_URL = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
         private const val BROWSE_URL = "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
         private const val PLAYER_URL = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -152,6 +157,27 @@ class OnlineMusicRepository(private val context: Context) {
 
     suspend fun resolveStreamUrl(videoId: String, cookies: String? = null): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
+
+        // Spotify Virtual ID resolution to YouTube Music
+        if (videoId.startsWith("spotify_")) {
+            try {
+                val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+                val song = db.songDao().getSongById(videoId)
+                if (song != null) {
+                    val searchResults = searchOnlineTyped("${song.title} ${song.artistName}", FILTER_SONG)
+                    val targetSong = searchResults.filterIsInstance<SearchItemResult.Song>().firstOrNull()
+                    if (targetSong != null) {
+                        val resolved = resolveStreamUrl(targetSong.song.songId, cookies)
+                        if (resolved != null) {
+                            streamCache[videoId] = Pair(resolved, System.currentTimeMillis())
+                            return@withContext resolved
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                GlobalLog.append(android.util.Log.WARN, "StreamResolver", "Spotify track stream resolution notice: ${e.message}")
+            }
+        }
 
         // 1. In-memory cache check (valid for 2 hours)
         streamCache[videoId]?.let { (cachedUrl, timestamp) ->
@@ -936,6 +962,300 @@ class OnlineMusicRepository(private val context: Context) {
             GlobalLog.append(android.util.Log.WARN, "OnlineRadioParser", "parseRadioQueue error: ${e.message}")
         }
     }
+
+    suspend fun fetchPlaylistOrAlbum(
+        id: String,
+        cookies: String? = null
+    ): Pair<BrowsePlaylistHeader, List<SongEntity>> = withContext(Dispatchers.IO) {
+        val songs = mutableListOf<SongEntity>()
+        var header = BrowsePlaylistHeader(id, "Curated Collection", "YouTube Music", null, 0)
+        try {
+            val visitorData = getOrFetchVisitorData()
+            val browseId = if (id.startsWith("VL") || id.startsWith("MPREb_")) id else "VL$id"
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("browseId", browseId)
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(BROWSE_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth -> reqBuilder.header("Authorization", auth) }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext Pair(header, songs)
+                val jsonStr = resp.body?.string().orEmpty()
+                val root = JSONObject(jsonStr)
+
+                val headerObj = root.optJSONObject("header")?.optJSONObject("musicDetailHeaderRenderer")
+                    ?: root.optJSONObject("header")?.optJSONObject("musicResponsiveHeaderRenderer")
+                    ?: root.optJSONObject("header")?.optJSONObject("musicVisualHeaderRenderer")
+
+                val title = headerObj?.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Curated Playlist"
+                val subtitleRuns = headerObj?.optJSONObject("subtitle")?.optJSONArray("runs")
+                    ?: headerObj?.optJSONObject("straplineTextOne")?.optJSONArray("runs")
+                val author = subtitleRuns?.optJSONObject(0)?.optString("text") ?: "YouTube Music"
+
+                val thumbs = headerObj?.optJSONObject("thumbnail")
+                    ?.optJSONObject("musicThumbnailRenderer")
+                    ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                    ?: headerObj?.optJSONObject("thumbnail")
+                    ?.optJSONObject("croppedSquareThumbnailRenderer")
+                    ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+
+                val coverUrl = if (thumbs != null && thumbs.length() > 0) {
+                    thumbs.getJSONObject(thumbs.length() - 1).optString("url")
+                } else null
+
+                val tabs = root.optJSONObject("contents")
+                    ?.optJSONObject("singleColumnBrowseResultsRenderer")
+                    ?.optJSONArray("tabs")
+
+                val sectionList = if (tabs != null && tabs.length() > 0) {
+                    tabs.getJSONObject(0).optJSONObject("tabRenderer")
+                        ?.optJSONObject("content")
+                        ?.optJSONObject("sectionListRenderer")
+                        ?.optJSONArray("contents")
+                } else null
+
+                if (sectionList != null) {
+                    for (s in 0 until sectionList.length()) {
+                        val sec = sectionList.getJSONObject(s)
+                        val shelf = sec.optJSONObject("musicPlaylistShelfRenderer")
+                            ?: sec.optJSONObject("musicShelfRenderer") ?: continue
+                        val contents = shelf.optJSONArray("contents") ?: continue
+
+                        for (i in 0 until contents.length()) {
+                            val it = contents.getJSONObject(i)
+                            val renderer = it.optJSONObject("musicResponsiveListItemRenderer") ?: continue
+                            val videoId = renderer.optJSONObject("playlistItemData")?.optString("videoId")
+                                ?: renderer.optJSONObject("overlay")?.optJSONObject("musicItemThumbnailOverlayRenderer")
+                                    ?.optJSONObject("content")?.optJSONObject("musicPlayButtonRenderer")
+                                    ?.optJSONObject("playNavigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")
+                                ?: renderer.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")
+
+                            if (videoId.isNullOrBlank()) continue
+
+                            val flexCols = renderer.optJSONArray("flexColumns") ?: continue
+                            if (flexCols.length() == 0) continue
+
+                            val trackTitle = flexCols.getJSONObject(0)
+                                .optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                                ?.optJSONObject("text")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Track"
+
+                            var artistName = author
+                            var albumName: String? = null
+                            if (flexCols.length() > 1) {
+                                val runs = flexCols.getJSONObject(1)
+                                    .optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                                    ?.optJSONObject("text")?.optJSONArray("runs")
+                                if (runs != null && runs.length() > 0) {
+                                    val parts = mutableListOf<String>()
+                                    for (r in 0 until runs.length()) {
+                                        val t = runs.getJSONObject(r).optString("text")
+                                        if (t != " • " && t != "•") parts.add(t)
+                                    }
+                                    if (parts.isNotEmpty()) artistName = parts[0]
+                                    if (parts.size > 1) albumName = parts[1]
+                                }
+                            }
+
+                            val itemThumbs = renderer.optJSONObject("thumbnail")
+                                ?.optJSONObject("musicThumbnailRenderer")
+                                ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                            val trackCover = if (itemThumbs != null && itemThumbs.length() > 0) {
+                                itemThumbs.getJSONObject(itemThumbs.length() - 1).optString("url")
+                            } else coverUrl
+
+                            songs.add(
+                                SongEntity(
+                                    songId = videoId,
+                                    title = trackTitle,
+                                    artistId = null,
+                                    artistName = artistName,
+                                    albumTitle = albumName,
+                                    coverUrl = trackCover,
+                                    durationMs = 210000L,
+                                    inLibrary = false
+                                )
+                            )
+                        }
+                    }
+                }
+
+                header = BrowsePlaylistHeader(id, title, author, coverUrl, songs.size)
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlinePlaylist", "fetchPlaylistOrAlbum error: ${e.message}")
+        }
+        Pair(header, songs)
+    }
+
+    suspend fun searchOnlineTyped(
+        query: String,
+        filter: String? = null,
+        cookies: String? = null
+    ): List<SearchItemResult> = withContext(Dispatchers.IO) {
+        val list = mutableListOf<SearchItemResult>()
+        if (query.isBlank()) return@withContext list
+        try {
+            val visitorData = getOrFetchVisitorData()
+            val reqBody = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20241015.01.00")
+                        put("visitorData", visitorData)
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("query", query)
+                if (!filter.isNullOrBlank()) {
+                    put("params", filter)
+                }
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(SEARCH_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", ORIGIN)
+                .header("Referer", "$ORIGIN/")
+                .post(reqBody.toString().toRequestBody("application/json".toMediaType()))
+
+            if (!cookies.isNullOrBlank()) {
+                reqBuilder.header("Cookie", cookies)
+                extractSapisidHash(cookies)?.let { auth -> reqBuilder.header("Authorization", auth) }
+            }
+
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
+                if (!response.isSuccessful) return@withContext list
+                val jsonStr = response.body?.string().orEmpty()
+                parseTypedSearchResults(jsonStr, filter, list)
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineSearchTyped", "Search error: ${e.message}")
+        }
+        list
+    }
+
+    private fun parseTypedSearchResults(jsonStr: String, currentFilter: String?, list: MutableList<SearchItemResult>) {
+        try {
+            val root = JSONObject(jsonStr)
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("tabbedSearchResultsRenderer")
+                ?.optJSONArray("tabs") ?: return
+
+            if (tabs.length() == 0) return
+            val sectionList = tabs.getJSONObject(0)
+                .optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("sectionListRenderer")
+                ?.optJSONArray("contents") ?: return
+
+            for (s in 0 until sectionList.length()) {
+                val secObj = sectionList.getJSONObject(s)
+                val items = when {
+                    secObj.has("musicCardShelfRenderer") -> secObj.getJSONObject("musicCardShelfRenderer").optJSONArray("contents")
+                    secObj.has("itemSectionRenderer") -> secObj.getJSONObject("itemSectionRenderer").optJSONArray("contents")
+                    secObj.has("musicShelfRenderer") -> secObj.getJSONObject("musicShelfRenderer").optJSONArray("contents")
+                    else -> null
+                } ?: continue
+
+                for (i in 0 until items.length()) {
+                    val it = items.getJSONObject(i)
+                    val renderer = it.optJSONObject("musicResponsiveListItemRenderer") ?: continue
+
+                    val navEndpoint = renderer.optJSONObject("navigationEndpoint")
+                    val browseEndpoint = navEndpoint?.optJSONObject("browseEndpoint")
+                    val browseId = browseEndpoint?.optString("browseId").orEmpty()
+                    val pageType = browseEndpoint?.optJSONObject("browseEndpointContextSupportedConfigs")
+                        ?.optJSONObject("browseEndpointContextMusicConfig")?.optString("pageType").orEmpty()
+
+                    val flexCols = renderer.optJSONArray("flexColumns") ?: continue
+                    if (flexCols.length() == 0) continue
+
+                    val title = flexCols.getJSONObject(0)
+                        .optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                        ?.optJSONObject("text")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: "Unknown"
+
+                    val subtitleRuns = if (flexCols.length() > 1) {
+                        flexCols.getJSONObject(1)
+                            .optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                            ?.optJSONObject("text")?.optJSONArray("runs")
+                    } else null
+
+                    val parts = mutableListOf<String>()
+                    if (subtitleRuns != null) {
+                        for (r in 0 until subtitleRuns.length()) {
+                            val t = subtitleRuns.getJSONObject(r).optString("text")
+                            if (t != " • " && t != "•") parts.add(t)
+                        }
+                    }
+
+                    val thumbs = renderer.optJSONObject("thumbnail")
+                        ?.optJSONObject("musicThumbnailRenderer")
+                        ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                    val coverUrl = if (thumbs != null && thumbs.length() > 0) {
+                        thumbs.getJSONObject(thumbs.length() - 1).optString("url")
+                    } else null
+
+                    // Determine type
+                    if (currentFilter == FILTER_ALBUM || browseId.startsWith("MPREb_") || pageType == "MUSIC_PAGE_TYPE_ALBUM") {
+                        val artist = parts.firstOrNull { it != "Album" && it != "Single" && it != "EP" } ?: "Artist"
+                        val year = parts.lastOrNull { it.matches(Regex("\\d{4}")) }
+                        list.add(SearchItemResult.Album(browseId, title, artist, year, coverUrl))
+                    } else if (currentFilter == FILTER_ARTIST || browseId.startsWith("UC") || pageType == "MUSIC_PAGE_TYPE_ARTIST") {
+                        val subs = parts.firstOrNull { it.contains("subscribers", ignoreCase = true) } ?: parts.joinToString(" • ")
+                        list.add(SearchItemResult.Artist(browseId, title, subs, coverUrl))
+                    } else if (currentFilter == FILTER_COMMUNITY_PLAYLIST || browseId.startsWith("VL") || pageType == "MUSIC_PAGE_TYPE_PLAYLIST") {
+                        val author = parts.firstOrNull { it != "Playlist" } ?: "YouTube Music"
+                        val trackCount = parts.firstOrNull { it.contains("song", ignoreCase = true) || it.contains("track", ignoreCase = true) }
+                        list.add(SearchItemResult.Playlist(browseId, title, author, trackCount, coverUrl))
+                    } else {
+                        // Song
+                        val videoId = renderer.optJSONObject("playlistItemData")?.optString("videoId")
+                            ?: navEndpoint?.optJSONObject("watchEndpoint")?.optString("videoId")
+                        if (!videoId.isNullOrBlank()) {
+                            val artist = parts.firstOrNull { it != "Song" && it != "Video" } ?: "Unknown Artist"
+                            val album = if (parts.size > 2) parts[1] else null
+                            list.add(
+                                SearchItemResult.Song(
+                                    SongEntity(
+                                        songId = videoId,
+                                        title = title,
+                                        artistId = null,
+                                        artistName = artist,
+                                        albumTitle = album,
+                                        coverUrl = coverUrl,
+                                        durationMs = 210000L,
+                                        inLibrary = false
+                                    )
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "OnlineSearchParser", "parseTypedSearchResults error: ${e.message}")
+        }
+    }
 }
 
 data class MoodAndGenreItem(
@@ -954,3 +1274,35 @@ data class BrowseCategoryResult(
     val title: String?,
     val sections: List<BrowseCategorySection>
 )
+
+data class BrowsePlaylistHeader(
+    val id: String,
+    val title: String,
+    val author: String,
+    val coverUrl: String?,
+    val trackCount: Int
+)
+
+sealed class SearchItemResult {
+    data class Song(val song: SongEntity) : SearchItemResult()
+    data class Album(
+        val id: String,
+        val title: String,
+        val artist: String,
+        val year: String?,
+        val coverUrl: String?
+    ) : SearchItemResult()
+    data class Artist(
+        val id: String,
+        val name: String,
+        val subscribers: String?,
+        val avatarUrl: String?
+    ) : SearchItemResult()
+    data class Playlist(
+        val id: String,
+        val title: String,
+        val author: String?,
+        val trackCount: String?,
+        val coverUrl: String?
+    ) : SearchItemResult()
+}

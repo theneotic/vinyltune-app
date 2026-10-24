@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -31,7 +32,11 @@ import coil.request.ImageRequest
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.core.database.entity.YouTubeAccountEntity
 import com.theneotic.vinyltune.data.remote.online.BrowseCategoryResult
+import com.theneotic.vinyltune.data.remote.online.BrowsePlaylistHeader
 import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Close
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,11 +51,15 @@ fun BrowseCategoryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val onlineRepo = remember { OnlineMusicRepository(context) }
 
     var isLoading by remember { mutableStateOf(true) }
     var browseResult by remember { mutableStateOf<BrowseCategoryResult?>(null) }
+    var activeOnlinePlaylist by remember { mutableStateOf<BrowsePlaylistHeader?>(null) }
+    var activeOnlineSongs by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
+    var isLoadingPlaylist by remember { mutableStateOf(false) }
 
     LaunchedEffect(browseId, params) {
         isLoading = true
@@ -144,6 +153,20 @@ fun BrowseCategoryScreen(
                                         song = item,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            scope.launch {
+                                                isLoadingPlaylist = true
+                                                val (header, songs) = onlineRepo.fetchPlaylistOrAlbum(item.songId, activeAccount?.cookie)
+                                                activeOnlinePlaylist = header.copy(
+                                                    title = if (header.title == "Curated Collection") item.title else header.title,
+                                                    author = if (header.author == "YouTube Music") item.artistName else header.author,
+                                                    coverUrl = header.coverUrl ?: item.coverUrl
+                                                )
+                                                activeOnlineSongs = if (songs.isNotEmpty()) songs else listOf(item)
+                                                isLoadingPlaylist = false
+                                            }
+                                        },
+                                        onQuickPlay = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             if (onPlayQueue != null) {
                                                 val idx = section.items.indexOfFirst { it.songId == item.songId }.coerceAtLeast(0)
                                                 onPlayQueue(section.items, idx)
@@ -159,13 +182,225 @@ fun BrowseCategoryScreen(
                 }
             }
         }
+
+        // Online Playlist Detail Sheet matching ArchiveTune
+        if (activeOnlinePlaylist != null) {
+            val playlist = activeOnlinePlaylist!!
+            ModalBottomSheet(
+                onDismissRequest = { activeOnlinePlaylist = null },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.85f)
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    // Header: Art + Title + Author
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            if (!playlist.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(context)
+                                            .data(playlist.coverUrl)
+                                            .crossfade(true)
+                                            .build()
+                                    ),
+                                    contentDescription = playlist.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp).align(Alignment.Center)
+                                )
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = playlist.title,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${playlist.author} • ${activeOnlineSongs.size} songs",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Action Buttons: Play All + Shuffle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                if (activeOnlineSongs.isNotEmpty()) {
+                                    if (onPlayQueue != null) onPlayQueue(activeOnlineSongs, 0)
+                                    else onSongSelected(activeOnlineSongs[0])
+                                    activeOnlinePlaylist = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Play All", fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (activeOnlineSongs.isNotEmpty()) {
+                                    val shuffled = activeOnlineSongs.shuffled()
+                                    if (onPlayQueue != null) onPlayQueue(shuffled, 0)
+                                    else onSongSelected(shuffled[0])
+                                    activeOnlinePlaylist = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Shuffle", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Tracklist
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(activeOnlineSongs) { index, track ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        if (onPlayQueue != null) onPlayQueue(activeOnlineSongs, index)
+                                        else onSongSelected(track)
+                                        activeOnlinePlaylist = null
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${index + 1}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(28.dp)
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    if (!track.coverUrl.isNullOrBlank()) {
+                                        Image(
+                                            painter = rememberAsyncImagePainter(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(track.coverUrl)
+                                                    .crossfade(true)
+                                                    .build()
+                                            ),
+                                            contentDescription = track.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = track.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = track.artistName,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Loading overlay
+        if (isLoadingPlaylist) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                        Text("Loading playlist...", fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun CategoryItemCard(
     song: SongEntity,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onQuickPlay: () -> Unit = onClick
 ) {
     val context = LocalContext.current
     Column(
@@ -209,6 +444,7 @@ private fun CategoryItemCard(
                     .padding(4.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color.Black.copy(alpha = 0.65f))
+                    .clickable(onClick = onQuickPlay)
                     .align(Alignment.BottomEnd),
                 contentAlignment = Alignment.Center
             ) {
