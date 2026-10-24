@@ -92,19 +92,21 @@ jobs:
           body: |
             ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
-            Major feature release achieving full ArchiveTune parity: ResolvingDataSource continuous queue engine, Android Quick Settings media notification, live Innertube Moods & Genres vibe screens, backup import healing, playlist custom covers & action suite, dynamic Top Songs selector, and storage vacuum compaction.
+            Major 12-module ArchiveTune parity overhaul:
 
             ### What's New in v${{ env.APP_VERSION }}
-            - **ResolvingDataSource Continuous Queue**: Zero-latency auto-advance between tracks powered by ExoPlayer `ResolvingDataSource.Factory`, continuous queue playback across all Home shelves, playlists, and explore pages, plus algorithmic radio auto-mix extension (`fetchRadioQueue`) when nearing queue end.
-            - **Android Quick Settings Media Notification**: Native system media notification with seekbar, previous, play/pause, and next controls seamlessly integrated via `VinyltuneMediaNotificationProvider`.
-            - **Live Innertube Moods & Genres Browse Sub-Screens**: Replaced static buttons with live Innertube mood cards (`FEmusic_moods_and_genres`) opening dedicated `BrowseCategoryScreen` populated with curated Albums, Playlists, and Singles.
-            - **Backup Database Import & Barren Stats Healing**: Enhanced `BackupEngine` to auto-tag all user playlist and history tracks with `inLibrary = true`, resolving empty playlists and barren stats when restoring SQLite backups.
-            - **Playlist Suite & Custom Cover Image Picker**: Custom cover image selection with local persistent storage, full 3-dots action menu (Play all, Shuffle, Start radio, Edit details, Pin to top, Delete), and queue integration.
-            - **Dynamic "My Top Songs" Selector**: Configurable top songs count (Top 20, 50, 100) in Content Settings dynamically wired to Room auto-playlists.
-            - **Storage Optimization & VACUUM Compaction**: Added SQLite WAL checkpoint truncation, database VACUUM, and full cache purge utility to `StorageVaultManager` to reclaim disk space after large library operations.
-            - **YouTube Music Liked Songs Pagination**: Extended sync engine to handle recursive continuation tokens up to 1,500 liked tracks.
-            - **11 Synced Lyrics Providers**: Full multi-provider lyrics engine featuring BetterLyrics, BetterLyrics Portato, YouLyPlus, LrcLib, KuGou, Megalobiz, SimpMusic, Unison, Paxsenix Apple Music, Paxsenix Spotify, and Paxsenix Musixmatch.
-            - **In-App Direct APK Updater**: Direct in-app download and installation with live progress bar and FileProvider package installer.
+            - **Slide-up Queue Sheet & Gestures**: Smooth vertical drag gestures on player (drag down to dismiss/close, drag up to reveal full queue sheet) with drag handle, lock/unlock toggle pill, red confirmation prompt for Clear Queue, Shuffle & Repeat, and infinite autoplay (∞).
+            - **Live Equalizer Wave Indicator**: 3-bar animated equalizer wave component overlaid directly on the actively playing track card.
+            - **Typed Innertube Search Engine**: Filter chips for All, Songs, Albums, Artists, and Playlists using native Innertube filters with cleanly categorized results.
+            - **Moods & Genres Playlist Browse**: Mood, Genre, and Vibe cards open dedicated playlist bottom sheets with tracks and Play All/Shuffle rather than playing a flat single track.
+            - **TTML Syllable & Word-Sync Lyrics Engine**: Ported complete TTML syllable/word-sync parser with Romanization fallback and enabled all 11 lyrics providers.
+            - **100% Offline Song Downloading & Playback**: Pre-resolves streams, writes to local disk, and checks local storage first via ResolvingDataSource for pure offline playback without internet.
+            - **Fixed Last.fm & Libre.fm Scrobbler**: Repaired MD5 `api_sig` generation, session retrieval, and scrobble payloads to eliminate "Invalid signature supplied" errors.
+            - **Spotify Account Playlists**: Added Spotify filter chip and quick card, loads user playlists with track details, and resolves virtual Spotify IDs to high-quality audio streams.
+            - **Universal Backup & Restore Suite**: Category selection checkboxes (History, Favorites, Playlists, Settings, Search), Google Drive cloud backup, automated schedules, and M3U/CSV export/import.
+            - **Overhauled Listening Stats**: Formatted listening time as `Xd Xh Xm Xs`, ranked Top Songs, and automated play event tracking every 10 seconds of active playback.
+            - **Custom Numeric Top Songs Limit**: Interactive numeric input dialog allowing users to enter any custom top songs number saved directly to settings.
+            - **Studio Hardware DSP Equalizer**: 5-band gain sliders (60Hz, 230Hz, 910Hz, 3.6kHz, 14.0kHz) with +15.0 dB readout pills, master switch, Output Gain with auto headroom, and Bass Boost / Virtualizer.
 
             ### Downloads
             - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
