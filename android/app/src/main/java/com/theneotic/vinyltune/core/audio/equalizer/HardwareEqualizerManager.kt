@@ -16,6 +16,7 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var reverb: PresetReverb? = null
+    private var loudnessEnhancer: android.media.audiofx.LoudnessEnhancer? = null
 
     init {
         try {
@@ -23,9 +24,27 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
             bassBoost = BassBoost(0, audioSessionId).apply { enabled = true }
             virtualizer = Virtualizer(0, audioSessionId).apply { enabled = true }
             reverb = PresetReverb(0, audioSessionId).apply { enabled = true }
+            loudnessEnhancer = android.media.audiofx.LoudnessEnhancer(audioSessionId).apply { enabled = true }
         } catch (e: Exception) {
             Timber.w(e, "Hardware audiofx initialization exception")
         }
+    }
+
+    fun isEnabled(): Boolean = equalizer?.enabled ?: false
+
+    fun setEnabled(enabled: Boolean) {
+        try {
+            equalizer?.enabled = enabled
+            bassBoost?.enabled = enabled
+            virtualizer?.enabled = enabled
+            loudnessEnhancer?.enabled = enabled
+        } catch (_: Exception) {}
+    }
+
+    fun setTargetGain(gainMilliBels: Int) {
+        try {
+            loudnessEnhancer?.setTargetGain(gainMilliBels)
+        } catch (_: Exception) {}
     }
 
     val numberOfBands: Short
@@ -176,10 +195,12 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
             bassBoost?.release()
             virtualizer?.release()
             reverb?.release()
+            loudnessEnhancer?.release()
         } catch (_: Exception) {}
         equalizer = null
         bassBoost = null
         virtualizer = null
         reverb = null
+        loudnessEnhancer = null
     }
 }
