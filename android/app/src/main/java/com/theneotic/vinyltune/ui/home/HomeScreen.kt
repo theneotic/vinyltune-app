@@ -309,7 +309,10 @@ fun HomeScreen(
                         try {
                             if (!activeIcon?.accentHex.isNullOrBlank()) {
                                 Color(android.graphics.Color.parseColor(activeIcon.accentHex))
-                            } else null
+                            } else {
+                                val res = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: 0
+                                ColorExtractor.extractColorFromDrawable(context, res)
+                            }
                         } catch (_: Exception) {
                             null
                         }

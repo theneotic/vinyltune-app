@@ -1,4 +1,4 @@
-﻿package com.theneotic.vinyltune.ui.theme
+package com.theneotic.vinyltune.ui.theme
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -77,6 +77,32 @@ object ColorExtractor {
     }
 
     suspend fun extractPrimaryColorFromUrl(context: Context, url: String?): Color? = extractPrimaryColor(context, url, null)
+
+    fun extractColorFromDrawable(context: Context, resId: Int): Color? {
+        if (resId == 0) return null
+        return try {
+            val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId) ?: return null
+            val bitmap = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+                drawable.bitmap
+            } else {
+                val w = drawable.intrinsicWidth.coerceAtLeast(1)
+                val h = drawable.intrinsicHeight.coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                drawable.setBounds(0, 0, canvas.width, canvas.height)
+                drawable.draw(canvas)
+                bmp
+            }
+            val palette = Palette.from(bitmap).maximumColorCount(16).generate()
+            val swatch = palette.vibrantSwatch
+                ?: palette.dominantSwatch
+                ?: palette.mutedSwatch
+                ?: palette.lightVibrantSwatch
+            swatch?.rgb?.let { Color(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private const val MIN_SATURATION = 0.32f
     private const val MIN_BRIGHTNESS = 0.18f

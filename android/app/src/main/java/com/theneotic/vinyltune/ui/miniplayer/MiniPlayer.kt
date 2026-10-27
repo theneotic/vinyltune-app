@@ -224,7 +224,7 @@ fun MiniPlayer(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
-                            progress = { progressFraction },
+                            progress = { if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f) },
                             color = primaryColor,
                             trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
                             strokeWidth = 2.5.dp,

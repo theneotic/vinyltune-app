@@ -113,8 +113,9 @@ fun VinylTurntable(
             ) {
                 // Vinyl grooves & specular sheen
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (this.size.width <= 0f || this.size.height <= 0f) return@Canvas
                     val center = Offset(this.size.width / 2, this.size.height / 2)
-                    val maxRadius = this.size.width / 2
+                    val maxRadius = (this.size.width / 2).coerceAtLeast(1f)
 
                     // Concentric micro-grooves
                     val grooveRatios = listOf(
@@ -270,7 +271,8 @@ fun VinylTurntable(
             ) {
                 val canvasW = drawContext.size.width
                 val canvasH = drawContext.size.height
-                val pivotX = canvasW - 16.dp.toPx()
+                if (canvasW <= 0f || canvasH <= 0f) return@Canvas
+                val pivotX = (canvasW - 16.dp.toPx()).coerceAtLeast(0f)
                 val pivotY = 16.dp.toPx()
 
                 // Tonearm Pivot base

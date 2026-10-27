@@ -96,21 +96,27 @@ fun PlayerScreen(
     }
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
-    var currentVolume by remember {
-        mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7)
+    val streamMinVolume = remember {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            audioManager?.getStreamMinVolume(AudioManager.STREAM_MUSIC) ?: 0
+        } else 0
     }
-    val maxVolume = remember {
-        audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
+    val streamMaxVolume = remember {
+        (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(streamMinVolume + 1)
+    }
+    var currentVolume by remember {
+        val initialVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7
+        mutableIntStateOf(initialVol.coerceIn(streamMinVolume, streamMaxVolume))
     }
 
     val canvasRepo = remember { CanvasArtworkRepository() }
     var canvasVideoUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(song.songId) {
-        coroutineScope.launch {
+        try {
             val canvas = canvasRepo.resolveCanvas(song.title, song.artistName)
             canvasVideoUrl = canvas?.videoUrl
-        }
+        } catch (_: Exception) {}
     }
 
     if (showAod) {
@@ -142,19 +148,19 @@ fun PlayerScreen(
         return
     }
 
-    val progressFraction = if (durationMs > 0) {
+    val progressFraction = if (durationMs > 0 && !durationMs.toFloat().isNaN() && !currentPositionMs.toFloat().isNaN()) {
         (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
     val formattedCurrentTime = remember(currentPositionMs) {
-        val totalSec = currentPositionMs / 1000
+        val totalSec = (currentPositionMs / 1000).coerceAtLeast(0L)
         val min = totalSec / 60
         val sec = totalSec % 60
         String.format("%d:%02d", min, sec)
     }
 
     val formattedDuration = remember(durationMs) {
-        val totalSec = durationMs / 1000
+        val totalSec = (durationMs / 1000).coerceAtLeast(0L)
         val min = totalSec / 60
         val sec = totalSec % 60
         String.format("%d:%02d", min, sec)
@@ -182,7 +188,7 @@ fun PlayerScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(65.dp)
+                    .then(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) Modifier.blur(24.dp) else Modifier)
                     .alpha(0.35f)
             )
         }
@@ -444,9 +450,10 @@ fun PlayerScreen(
             // Seek Bar & Time Indicators with Central Format Pill
             Column(modifier = Modifier.fillMaxWidth()) {
                 Slider(
-                    value = progressFraction,
+                    value = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f),
                     onValueChange = { frac ->
-                        val targetMs = (frac * durationMs).toLong()
+                        val safeFrac = if (frac.isNaN()) 0f else frac.coerceIn(0f, 1f)
+                        val targetMs = (safeFrac * durationMs.coerceAtLeast(0L)).toLong()
                         onSeekTo(targetMs)
                     },
                     colors = SliderDefaults.colors(
@@ -604,12 +611,13 @@ fun PlayerScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Slider(
-                        value = currentVolume.toFloat(),
+                        value = currentVolume.coerceIn(streamMinVolume, streamMaxVolume).toFloat(),
                         onValueChange = {
-                            currentVolume = it.toInt()
-                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, currentVolume, 0)
+                            val target = it.toInt().coerceIn(streamMinVolume, streamMaxVolume)
+                            currentVolume = target
+                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                         },
-                        valueRange = 0f..maxVolume.toFloat(),
+                        valueRange = streamMinVolume.toFloat()..streamMaxVolume.toFloat(),
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
                             activeTrackColor = Color.White,

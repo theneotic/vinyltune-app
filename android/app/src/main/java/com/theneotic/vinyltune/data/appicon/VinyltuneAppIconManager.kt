@@ -142,7 +142,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 title = "Neon Pixel",
                 subtitle = "Retro cyberpunk arcade 8-bit glyph with electric glow",
                 author = "Vinyltune Design Lab",
-                accentHex = "#00E676",
+                accentHex = "#FD5E8C",
                 iconDrawableResId = R.drawable.ic_pack_neon_pixel,
                 heroDrawableResId = R.drawable.ic_hero_neon_pixel,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconNeonPixel"

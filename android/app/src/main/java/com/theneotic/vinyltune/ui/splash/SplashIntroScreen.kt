@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.theneotic.vinyltune.R
@@ -40,11 +41,15 @@ fun SplashIntroScreen(
     } catch (_: Exception) {
         R.drawable.app_logo
     }
+    val context = LocalContext.current
     val accentColor = remember(activeIcon) {
         try {
             if (!activeIcon?.accentHex.isNullOrBlank()) {
                 Color(android.graphics.Color.parseColor(activeIcon.accentHex))
-            } else VinylGold
+            } else {
+                val res = activeIcon?.heroDrawableResId ?: activeIcon?.iconDrawableResId ?: 0
+                ColorExtractor.extractColorFromDrawable(context, res) ?: VinylGold
+            }
         } catch (_: Exception) {
             VinylGold
         }
@@ -109,7 +114,7 @@ fun SplashIntroScreen(
                         Color.Transparent
                     ),
                     center = center,
-                    radius = size.width / 2
+                    radius = (size.width / 2).coerceAtLeast(1f)
                 )
             )
         }
