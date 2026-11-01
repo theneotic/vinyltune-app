@@ -122,12 +122,17 @@ class VinyltunePlaybackService : MediaSessionService() {
                     return@Factory dataSpec.buildUpon().setUri(android.net.Uri.fromFile(potentialDownloadedFile)).build()
                 }
 
-                val preloaded = preloadManager.getPreloadedFile(videoId)
+                val preloaded = try { preloadManager.getPreloadedFile(videoId) } catch (_: Exception) { null }
                 if (preloaded != null && preloaded.exists()) {
                     dataSpec.buildUpon().setUri(android.net.Uri.fromFile(preloaded)).build()
                 } else {
-                    val resolvedUrl = runBlocking(Dispatchers.IO) {
-                        onlineRepo.resolveStreamUrl(videoId)
+                    val resolvedUrl = try {
+                        runBlocking(Dispatchers.IO) {
+                            onlineRepo.resolveStreamUrl(videoId)
+                        }
+                    } catch (e: Exception) {
+                        Timber.w(e, "Failed resolving stream url for $videoId")
+                        null
                     }
                     if (!resolvedUrl.isNullOrBlank()) {
                         dataSpec.buildUpon().setUri(android.net.Uri.parse(resolvedUrl)).build()
@@ -182,9 +187,13 @@ class VinyltunePlaybackService : MediaSessionService() {
         exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
-                    equalizerManager?.release()
-                    equalizerManager = HardwareEqualizerManager(audioSessionId)
-                    equalizerManager?.applyVintageVinylPreset()
+                    try {
+                        equalizerManager?.release()
+                        equalizerManager = HardwareEqualizerManager(audioSessionId)
+                        equalizerManager?.applyVintageVinylPreset()
+                    } catch (e: Exception) {
+                        Timber.w(e, "Safe equalizer activation exception for audio session $audioSessionId")
+                    }
                 }
             }
 
@@ -400,6 +409,7 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         exoPlayer.setMediaItems(mediaItems, safeIndex, 0L)
         exoPlayer.prepare()
+        startForegroundNotification()
         if (playWhenReady) {
             exoPlayer.play()
         }

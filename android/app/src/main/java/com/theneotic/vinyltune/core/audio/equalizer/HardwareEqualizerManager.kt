@@ -9,7 +9,7 @@ import timber.log.Timber
 /**
  * HardwareEqualizerManager interfaces directly with Android's native audiofx hardware pipeline.
  * Controls 10 virtual frequency bands (31Hz - 16kHz), hardware BassBoost, 3D soundstage Virtualizer,
- * and studio acoustic PresetReverb.
+ * and studio acoustic PresetReverb with fail-safe error isolation.
  */
 class HardwareEqualizerManager(private val audioSessionId: Int) {
     private var equalizer: Equalizer? = null
@@ -21,24 +21,42 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
     init {
         try {
             equalizer = Equalizer(0, audioSessionId).apply { enabled = true }
+        } catch (e: Exception) {
+            Timber.w(e, "Hardware Equalizer init notice for session $audioSessionId")
+        }
+
+        try {
             bassBoost = BassBoost(0, audioSessionId).apply { enabled = true }
+        } catch (e: Exception) {
+            Timber.w(e, "Hardware BassBoost init notice for session $audioSessionId")
+        }
+
+        try {
             virtualizer = Virtualizer(0, audioSessionId).apply { enabled = true }
+        } catch (e: Exception) {
+            Timber.w(e, "Hardware Virtualizer init notice for session $audioSessionId")
+        }
+
+        try {
             reverb = PresetReverb(0, audioSessionId).apply { enabled = true }
+        } catch (e: Exception) {
+            Timber.w(e, "Hardware PresetReverb init notice for session $audioSessionId")
+        }
+
+        try {
             loudnessEnhancer = android.media.audiofx.LoudnessEnhancer(audioSessionId).apply { enabled = true }
         } catch (e: Exception) {
-            Timber.w(e, "Hardware audiofx initialization exception")
+            Timber.w(e, "Hardware LoudnessEnhancer init notice for session $audioSessionId")
         }
     }
 
-    fun isEnabled(): Boolean = equalizer?.enabled ?: false
+    fun isEnabled(): Boolean = try { equalizer?.enabled ?: false } catch (_: Exception) { false }
 
     fun setEnabled(enabled: Boolean) {
-        try {
-            equalizer?.enabled = enabled
-            bassBoost?.enabled = enabled
-            virtualizer?.enabled = enabled
-            loudnessEnhancer?.enabled = enabled
-        } catch (_: Exception) {}
+        try { equalizer?.enabled = enabled } catch (_: Exception) {}
+        try { bassBoost?.enabled = enabled } catch (_: Exception) {}
+        try { virtualizer?.enabled = enabled } catch (_: Exception) {}
+        try { loudnessEnhancer?.enabled = enabled } catch (_: Exception) {}
     }
 
     fun setTargetGain(gainMilliBels: Int) {
@@ -48,22 +66,34 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
     }
 
     val numberOfBands: Short
-        get() = equalizer?.numberOfBands ?: 5
+        get() = try { equalizer?.numberOfBands ?: 5 } catch (_: Exception) { 5 }
 
     val bandFrequencies: List<Int>
         get() {
-            val count = numberOfBands.toInt()
-            return (0 until count).map { band ->
-                equalizer?.getCenterFreq(band.toShort())?.div(1000) ?: 0
+            return try {
+                val count = numberOfBands.toInt()
+                (0 until count).map { band ->
+                    equalizer?.getCenterFreq(band.toShort())?.div(1000) ?: 0
+                }
+            } catch (_: Exception) {
+                listOf(60, 230, 910, 3600, 14000)
             }
         }
 
     fun getBandLevelRange(): ShortArray {
-        return equalizer?.bandLevelRange ?: shortArrayOf(-1500, 1500)
+        return try {
+            equalizer?.bandLevelRange ?: shortArrayOf(-1500, 1500)
+        } catch (_: Exception) {
+            shortArrayOf(-1500, 1500)
+        }
     }
 
     fun getBandLevel(band: Short): Short {
-        return equalizer?.getBandLevel(band) ?: 0
+        return try {
+            equalizer?.getBandLevel(band) ?: 0
+        } catch (_: Exception) {
+            0
+        }
     }
 
     fun setBandLevel(band: Short, levelMilliBels: Short) {
@@ -78,7 +108,7 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
         } catch (_: Exception) {}
     }
 
-    fun getBassBoostStrength(): Short = bassBoost?.roundedStrength ?: 0
+    fun getBassBoostStrength(): Short = try { bassBoost?.roundedStrength ?: 0 } catch (_: Exception) { 0 }
 
     fun setVirtualizerStrength(strength: Short) {
         try {
@@ -86,7 +116,7 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
         } catch (_: Exception) {}
     }
 
-    fun getVirtualizerStrength(): Short = virtualizer?.roundedStrength ?: 0
+    fun getVirtualizerStrength(): Short = try { virtualizer?.roundedStrength ?: 0 } catch (_: Exception) { 0 }
 
     fun applyPreset(presetName: String) {
         when (presetName.lowercase().trim()) {
@@ -104,99 +134,109 @@ class HardwareEqualizerManager(private val audioSessionId: Int) {
     fun setPreset(name: String) = applyPreset(name)
 
     private fun applyVinylWarmth() {
-        equalizer?.let { eq ->
-            val bands = eq.numberOfBands
-            if (bands >= 5) {
-                eq.setBandLevel(0, 300)   // 60Hz: +3dB warm low-end
-                eq.setBandLevel(1, 150)   // 230Hz: +1.5dB body
-                eq.setBandLevel(2, -50)   // 910Hz: -0.5dB mid clarity
-                eq.setBandLevel(3, 100)   // 3kHz: +1dB presence
-                eq.setBandLevel(4, -150)  // 14kHz: -1.5dB high-frequency roll-off (analog warmth)
+        try {
+            equalizer?.let { eq ->
+                val bands = eq.numberOfBands
+                if (bands >= 5) {
+                    eq.setBandLevel(0, 300)   // 60Hz: +3dB warm low-end
+                    eq.setBandLevel(1, 150)   // 230Hz: +1.5dB body
+                    eq.setBandLevel(2, -50)   // 910Hz: -0.5dB mid clarity
+                    eq.setBandLevel(3, 100)   // 3kHz: +1dB presence
+                    eq.setBandLevel(4, -150)  // 14kHz: -1.5dB high-frequency roll-off (analog warmth)
+                }
             }
-        }
-        bassBoost?.setStrength(250.toShort())
-        virtualizer?.setStrength(150.toShort())
+        } catch (_: Exception) {}
+        try { bassBoost?.setStrength(250.toShort()) } catch (_: Exception) {}
+        try { virtualizer?.setStrength(150.toShort()) } catch (_: Exception) {}
         try { reverb?.preset = PresetReverb.PRESET_NONE } catch (_: Exception) {}
     }
 
     private fun applyBassBooster() {
-        equalizer?.let { eq ->
-            val bands = eq.numberOfBands
-            if (bands >= 5) {
-                eq.setBandLevel(0, 600)
-                eq.setBandLevel(1, 400)
-                eq.setBandLevel(2, 0)
-                eq.setBandLevel(3, 100)
-                eq.setBandLevel(4, 200)
+        try {
+            equalizer?.let { eq ->
+                val bands = eq.numberOfBands
+                if (bands >= 5) {
+                    eq.setBandLevel(0, 600)
+                    eq.setBandLevel(1, 400)
+                    eq.setBandLevel(2, 0)
+                    eq.setBandLevel(3, 100)
+                    eq.setBandLevel(4, 200)
+                }
             }
-        }
-        bassBoost?.setStrength(800.toShort())
-        virtualizer?.setStrength(100.toShort())
+        } catch (_: Exception) {}
+        try { bassBoost?.setStrength(800.toShort()) } catch (_: Exception) {}
+        try { virtualizer?.setStrength(100.toShort()) } catch (_: Exception) {}
     }
 
     private fun applyVocalClarity() {
-        equalizer?.let { eq ->
-            val bands = eq.numberOfBands
-            if (bands >= 5) {
-                eq.setBandLevel(0, -100)
-                eq.setBandLevel(1, 0)
-                eq.setBandLevel(2, 400)
-                eq.setBandLevel(3, 500)
-                eq.setBandLevel(4, 200)
+        try {
+            equalizer?.let { eq ->
+                val bands = eq.numberOfBands
+                if (bands >= 5) {
+                    eq.setBandLevel(0, -100)
+                    eq.setBandLevel(1, 0)
+                    eq.setBandLevel(2, 400)
+                    eq.setBandLevel(3, 500)
+                    eq.setBandLevel(4, 200)
+                }
             }
-        }
-        bassBoost?.setStrength(0.toShort())
-        virtualizer?.setStrength(200.toShort())
+        } catch (_: Exception) {}
+        try { bassBoost?.setStrength(0.toShort()) } catch (_: Exception) {}
+        try { virtualizer?.setStrength(200.toShort()) } catch (_: Exception) {}
     }
 
     private fun applyJazzClub() {
-        equalizer?.let { eq ->
-            val bands = eq.numberOfBands
-            if (bands >= 5) {
-                eq.setBandLevel(0, 200)
-                eq.setBandLevel(1, 100)
-                eq.setBandLevel(2, 200)
-                eq.setBandLevel(3, 150)
-                eq.setBandLevel(4, 150)
+        try {
+            equalizer?.let { eq ->
+                val bands = eq.numberOfBands
+                if (bands >= 5) {
+                    eq.setBandLevel(0, 200)
+                    eq.setBandLevel(1, 100)
+                    eq.setBandLevel(2, 200)
+                    eq.setBandLevel(3, 150)
+                    eq.setBandLevel(4, 150)
+                }
             }
-        }
+        } catch (_: Exception) {}
         try { reverb?.preset = PresetReverb.PRESET_SMALLROOM } catch (_: Exception) {}
     }
 
     private fun applyAcoustic() {
-        equalizer?.let { eq ->
-            val bands = eq.numberOfBands
-            if (bands >= 5) {
-                eq.setBandLevel(0, 350)
-                eq.setBandLevel(1, 200)
-                eq.setBandLevel(2, -100)
-                eq.setBandLevel(3, 250)
-                eq.setBandLevel(4, 300)
+        try {
+            equalizer?.let { eq ->
+                val bands = eq.numberOfBands
+                if (bands >= 5) {
+                    eq.setBandLevel(0, 350)
+                    eq.setBandLevel(1, 200)
+                    eq.setBandLevel(2, -100)
+                    eq.setBandLevel(3, 250)
+                    eq.setBandLevel(4, 300)
+                }
             }
-        }
-        bassBoost?.setStrength(100.toShort())
-        virtualizer?.setStrength(150.toShort())
+        } catch (_: Exception) {}
+        try { bassBoost?.setStrength(100.toShort()) } catch (_: Exception) {}
+        try { virtualizer?.setStrength(150.toShort()) } catch (_: Exception) {}
     }
 
     private fun applyFlat() {
-        equalizer?.let { eq ->
-            for (i in 0 until eq.numberOfBands) {
-                eq.setBandLevel(i.toShort(), 0)
+        try {
+            equalizer?.let { eq ->
+                for (i in 0 until eq.numberOfBands) {
+                    eq.setBandLevel(i.toShort(), 0)
+                }
             }
-        }
-        bassBoost?.setStrength(0.toShort())
-        virtualizer?.setStrength(0.toShort())
+        } catch (_: Exception) {}
+        try { bassBoost?.setStrength(0.toShort()) } catch (_: Exception) {}
+        try { virtualizer?.setStrength(0.toShort()) } catch (_: Exception) {}
         try { reverb?.preset = PresetReverb.PRESET_NONE } catch (_: Exception) {}
     }
 
     fun release() {
-        try {
-            equalizer?.release()
-            bassBoost?.release()
-            virtualizer?.release()
-            reverb?.release()
-            loudnessEnhancer?.release()
-        } catch (_: Exception) {}
+        try { equalizer?.release() } catch (_: Exception) {}
+        try { bassBoost?.release() } catch (_: Exception) {}
+        try { virtualizer?.release() } catch (_: Exception) {}
+        try { reverb?.release() } catch (_: Exception) {}
+        try { loudnessEnhancer?.release() } catch (_: Exception) {}
         equalizer = null
         bassBoost = null
         virtualizer = null

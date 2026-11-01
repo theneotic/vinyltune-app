@@ -97,15 +97,21 @@ fun PlayerScreen(
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
     val streamMinVolume = remember {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            audioManager?.getStreamMinVolume(AudioManager.STREAM_MUSIC) ?: 0
-        } else 0
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                audioManager?.getStreamMinVolume(AudioManager.STREAM_MUSIC) ?: 0
+            } else 0
+        } catch (_: Exception) { 0 }
     }
     val streamMaxVolume = remember {
-        (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(streamMinVolume + 1)
+        try {
+            (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(streamMinVolume + 1)
+        } catch (_: Exception) { 15 }
     }
     var currentVolume by remember {
-        val initialVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7
+        val initialVol = try {
+            audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7
+        } catch (_: Exception) { 7 }
         mutableIntStateOf(initialVol.coerceIn(streamMinVolume, streamMaxVolume))
     }
 
@@ -615,7 +621,9 @@ fun PlayerScreen(
                         onValueChange = {
                             val target = it.toInt().coerceIn(streamMinVolume, streamMaxVolume)
                             currentVolume = target
-                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                            try {
+                                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                            } catch (_: Exception) {}
                         },
                         valueRange = streamMinVolume.toFloat()..streamMaxVolume.toFloat(),
                         colors = SliderDefaults.colors(

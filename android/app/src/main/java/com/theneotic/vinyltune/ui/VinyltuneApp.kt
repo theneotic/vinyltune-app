@@ -134,7 +134,8 @@ fun VinyltuneApp(
     // Proactively start service if not yet bound
     LaunchedEffect(Unit) {
         try {
-            context.startService(android.content.Intent(context, VinyltunePlaybackService::class.java))
+            val svcIntent = android.content.Intent(context, VinyltunePlaybackService::class.java)
+            androidx.core.content.ContextCompat.startForegroundService(context, svcIntent)
         } catch (_: Exception) {}
     }
 
@@ -245,19 +246,26 @@ fun VinyltuneApp(
                 var service = VinyltunePlaybackService.instance
                 if (service == null) {
                     try {
-                        context.startService(android.content.Intent(context, VinyltunePlaybackService::class.java))
+                        val svcIntent = android.content.Intent(context, VinyltunePlaybackService::class.java)
+                        androidx.core.content.ContextCompat.startForegroundService(context, svcIntent)
                     } catch (_: Exception) {}
-                    for (i in 0 until 12) {
+                    for (i in 0 until 15) {
                         delay(100)
                         service = VinyltunePlaybackService.instance
                         if (service != null) break
                     }
                 }
                 if (service != null) {
-                    service.playSongList(queueToPlay, safeIndex)
-                    isPlaying = true
+                    try {
+                        service.playSongList(queueToPlay, safeIndex)
+                        isPlaying = true
+                    } catch (e: Exception) {
+                        timber.log.Timber.e(e, "Error starting song list playback")
+                    }
                 }
-                database.songDao().recordPlayEvent(selectedSong.songId, 1000L, System.currentTimeMillis())
+                try {
+                    database.songDao().recordPlayEvent(selectedSong.songId, 1000L, System.currentTimeMillis())
+                } catch (_: Exception) {}
             }
         }
         Unit
