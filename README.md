@@ -4,7 +4,7 @@
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin_2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Compose](https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v11.6.0-orange)](https://github.com/theneotic/vinyltune-app/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v5.0.0-orange)](https://github.com/theneotic/vinyltune-app/releases/latest)
 
 > **Artisanal Turntable Physics · Millisecond-Synced Lyrics · Bit-Perfect DAC Decoding · Material 3 Expressive Dynamic Theming**
 
@@ -33,7 +33,7 @@
 
 Get the latest production-ready APK directly from the releases page:
 
-👉 **[Download Latest APK (v11.6.0)](https://github.com/theneotic/vinyltune-app/releases/latest)**
+👉 **[Download Latest APK (v5.0.0)](https://github.com/theneotic/vinyltune-app/releases/latest)**
 
 * Output artifact: `app-debug.apk` (29.4 MB)
 * Minimum Android version: Android 8.0 (API 26+)

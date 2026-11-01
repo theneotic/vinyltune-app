@@ -52,7 +52,7 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
                     appendLine("==========================================")
                     appendLine("          VINYLTUNE CRASH REPORT          ")
                     appendLine("==========================================")
-                    appendLine("App Version: 12.6.0 (Build 1260)")
+                    appendLine("App Version: ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
                     appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
                     appendLine("Android: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                     appendLine("Time: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault()).format(java.util.Date())}")
