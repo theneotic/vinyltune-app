@@ -39,17 +39,50 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
             GlobalLog.append(android.util.Log.INFO, "Vinyltune", "Vinyltune Application launching native core...")
         } catch (_: Exception) {}
 
-        // Global Uncaught Exception Handler to capture all crash traces
+        // Global Uncaught Exception Handler to capture all crash traces & launch copyable CrashReportActivity
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 val stackTrace = android.util.Log.getStackTraceString(throwable)
                 GlobalLog.append(android.util.Log.ERROR, "CrashDump", "FATAL EXCEPTION on thread ${thread.name}: $stackTrace")
                 Timber.e(throwable, "Fatal uncaught crash intercepted on ${thread.name}")
-                val crashFile = java.io.File(filesDir, "last_crash_dump.txt")
-                crashFile.writeText("Thread: ${thread.name}\nTime: ${System.currentTimeMillis()}\nStackTrace:\n$stackTrace")
-            } catch (_: Exception) {}
-            defaultHandler?.uncaughtException(thread, throwable)
+
+                val recentLogs = GlobalLog.getFormattedLogs()
+                val crashReport = buildString {
+                    appendLine("==========================================")
+                    appendLine("          VINYLTUNE CRASH REPORT          ")
+                    appendLine("==========================================")
+                    appendLine("App Version: 12.6.0 (Build 1260)")
+                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+                    appendLine("Android: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                    appendLine("Time: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault()).format(java.util.Date())}")
+                    appendLine("Thread: ${thread.name} (id: ${thread.id})")
+                    appendLine("Exception: ${throwable.javaClass.name}: ${throwable.message}")
+                    appendLine("\n--- STACK TRACE ---")
+                    appendLine(stackTrace)
+                    if (recentLogs.isNotBlank()) {
+                        appendLine("\n--- RECENT LOGCAT ACTIVITY ---")
+                        appendLine(recentLogs.takeLast(4000))
+                    }
+                    appendLine("==========================================")
+                }
+
+                val crashFile = java.io.File(filesDir, "crash_log.txt")
+                crashFile.writeText(crashReport)
+                val backupFile = java.io.File(filesDir, "last_crash_dump.txt")
+                backupFile.writeText(crashReport)
+
+                val intent = android.content.Intent(this, com.theneotic.vinyltune.ui.crash.CrashReportActivity::class.java).apply {
+                    putExtra(com.theneotic.vinyltune.ui.crash.CrashReportActivity.EXTRA_CRASH_LOG, crashReport)
+                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                }
+                startActivity(intent)
+
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            } catch (_: Exception) {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
         }
 
         // Initialize Room Database

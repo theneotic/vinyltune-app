@@ -3101,10 +3101,82 @@ private fun BackupSubPage(
 private fun DeveloperSubPage(
     onOpenLogcat: () -> Unit
 ) {
+    val context = LocalContext.current
+    val crashFile = remember { java.io.File(context.filesDir, "crash_log.txt") }
+    val hasCrashLog = remember { crashFile.exists() && crashFile.length() > 0 }
+
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Card 1: Crash Log Diagnostics & Instant Copy
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = if (hasCrashLog) Color(0xFFED5564) else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Crash Diagnostics & Logs", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        if (hasCrashLog) "A recent crash log was recorded. You can view or copy the full stack trace to share with developers."
+                        else "No crash dumps recorded. Application core is healthy.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                if (hasCrashLog) {
+                                    val log = crashFile.readText()
+                                    val intent = android.content.Intent(context, com.theneotic.vinyltune.ui.crash.CrashReportActivity::class.java).apply {
+                                        putExtra(com.theneotic.vinyltune.ui.crash.CrashReportActivity.EXTRA_CRASH_LOG, log)
+                                    }
+                                    context.startActivity(intent)
+                                } else {
+                                    android.widget.Toast.makeText(context, "No crashes recorded! Core is healthy.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (hasCrashLog) Color(0xFFED5564) else MaterialTheme.colorScheme.surfaceContainerHighest)
+                        ) {
+                            Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("View Crash Log", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (hasCrashLog) {
+                            OutlinedButton(
+                                onClick = {
+                                    val log = crashFile.readText()
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    val clip = android.content.ClipData.newPlainText("Vinyltune Crash Log", log)
+                                    clipboard.setPrimaryClip(clip)
+                                    android.widget.Toast.makeText(context, "Crash log copied to clipboard!", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Copy Log", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Card 2: Live Stream Engine Diagnostics
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),

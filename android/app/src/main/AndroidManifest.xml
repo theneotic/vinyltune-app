@@ -264,6 +264,13 @@
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
         </receiver>
+        <activity
+            android:name=".ui.crash.CrashReportActivity"
+            android:process=":crash"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:launchMode="singleTask"
+            android:exported="false" />
+
     </application>
 
     <!-- Permissions for Continuous Background Audio, Media, Microphone & Nearby Devices -->
