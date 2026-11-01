@@ -216,9 +216,11 @@ fun IconPackSheet(
                                 val success = iconManager.selectIcon(selectedPreviewIcon.id)
                                 isApplying = false
                                 if (success) {
+                                    val currentApp = com.theneotic.vinyltune.ui.theme.ThemeRepository.loadAppearance(context)
+                                    com.theneotic.vinyltune.ui.theme.ThemeRepository.saveAppearance(context, currentApp.copy(customColorHex = selectedPreviewIcon.accentHex))
                                     Toast.makeText(
                                         context,
-                                        "Applied \"${selectedPreviewIcon.title}\" to home screen! Launcher may take a moment to refresh.",
+                                        "Applied \"${selectedPreviewIcon.title}\" to home screen and synced theme aura!",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 } else {
@@ -281,6 +283,8 @@ fun IconPackSheet(
                             scope.launch {
                                 isApplying = true
                                 iconManager.selectIcon(VinyltuneAppIconManager.DEFAULT_ICON_ID)
+                                val currentApp = com.theneotic.vinyltune.ui.theme.ThemeRepository.loadAppearance(context)
+                                com.theneotic.vinyltune.ui.theme.ThemeRepository.saveAppearance(context, currentApp.copy(customColorHex = "#E50914"))
                                 isApplying = false
                                 Toast.makeText(context, "Restored Vinyltune Classic icon", Toast.LENGTH_SHORT).show()
                             }
