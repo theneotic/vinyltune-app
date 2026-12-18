@@ -90,8 +90,47 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
         // Initialize Room Database
         database = VinyltuneDatabase.getInstance(this)
 
+        // Initialize app-scoped settings, player host, and ported singletons before UI starts
+        initCoreSingletons()
+
         // Setup notification channels
         createNotificationChannels()
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun initCoreSingletons() {
+        runCatching { com.theneotic.vinyltune.data.settings.AppSettings.init(this) }
+            .onFailure { Timber.w(it, "AppSettings init failed") }
+
+        runCatching { com.theneotic.vinyltune.ui.player.VinyltunePlayerHost.install(this) }
+            .onFailure { Timber.e(it, "VinyltunePlayerHost install failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.lyrics.LyricsTranslation.cacheDir = cacheDir }
+            .onFailure { Timber.w(it, "LyricsTranslation cacheDir init failed") }
+
+        runCatching { com.theneotic.vinyltune.core.audio.LastPlayed.init(this) }
+            .onFailure { Timber.w(it, "LastPlayed init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.OfflinePlaylists.init(this, "Liked Songs") }
+            .onFailure { Timber.w(it, "OfflinePlaylists init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.canvas.CanvasCache.init(this) }
+            .onFailure { Timber.w(it, "CanvasCache init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.init(this) }
+            .onFailure { Timber.w(it, "SpotifyToken init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.together.ListenTogether.init(this) }
+            .onFailure { Timber.w(it, "ListenTogether init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.together.PartyPersonalQueueStash.init(this) }
+            .onFailure { Timber.w(it, "PartyPersonalQueueStash init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.stats.ArtistFacts.init(this) }
+            .onFailure { Timber.w(it, "ArtistFacts init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.stats.ListeningStats.init(this) }
+            .onFailure { Timber.w(it, "ListeningStats init failed") }
     }
 
     private fun createNotificationChannels() {

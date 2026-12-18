@@ -479,5 +479,12 @@ object ThemeRepository {
             .putFloat("blur_strength", app.blurStrength)
             .putBoolean("show_volume_bar", app.showVolumeBar)
             .apply()
+        com.theneotic.vinyltune.data.settings.AppSettings.syncFromAppearance(
+            reduceAnim = app.reduceAnimation,
+            reduceBlur = app.reduceDynamicBlur,
+            liquidGlass = app.liquidGlassEnabled,
+            lyricsBlur = app.lyricsBlurInactive,
+        )
+        com.theneotic.vinyltune.ui.player.VinyltunePlayerHost.syncAppearanceIfInstalled(app)
     }
 }
