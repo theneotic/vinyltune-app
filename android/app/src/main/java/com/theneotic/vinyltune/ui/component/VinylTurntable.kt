@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import com.theneotic.vinyltune.ui.theme.LocalAppearance
 import com.theneotic.vinyltune.ui.theme.PureBlack
+import com.theneotic.vinyltune.ui.theme.VinylDiscStyle
 import com.theneotic.vinyltune.ui.theme.VinylGold
 
 /**
@@ -78,6 +80,21 @@ fun VinylTurntable(
 
     val jacketSize = size * 0.88f
     val discSize = size * 0.84f
+    val appearance = LocalAppearance.current
+    val jacketCornerDp = appearance.customCornerRadiusDp.coerceIn(0, 28).dp
+    val effectiveSpin = isPlaying && !appearance.reduceAnimation
+
+    val discBaseColor = when (appearance.vinylDiscStyle) {
+        VinylDiscStyle.CLASSIC_BLACK -> Color(0xFF111114)
+        VinylDiscStyle.TRANSLUCENT_GOLD -> Color(0xFF8C5A08).copy(alpha = 0.88f)
+        VinylDiscStyle.FROSTED_GLASS -> Color(0xFFD8DEE9).copy(alpha = 0.28f)
+        VinylDiscStyle.PICTURE_DISC -> Color(0xFF181A20)
+    }
+    val grooveColor = when (appearance.vinylDiscStyle) {
+        VinylDiscStyle.TRANSLUCENT_GOLD -> Color(0xFFD49B2A).copy(alpha = 0.55f)
+        VinylDiscStyle.FROSTED_GLASS -> Color.White.copy(alpha = 0.25f)
+        else -> Color(0xFF26262D).copy(alpha = 0.65f)
+    }
 
     Box(
         modifier = modifier
@@ -107,10 +124,18 @@ fun VinylTurntable(
                         spotColor = Color.Black.copy(alpha = 0.6f)
                     )
                     .clip(CircleShape)
-                    .background(Color(0xFF111114))
-                    .rotate(if (isPlaying) rotation else 0f),
+                    .background(discBaseColor)
+                    .rotate(if (effectiveSpin) rotation else 0f),
                 contentAlignment = Alignment.Center
             ) {
+                if (appearance.vinylDiscStyle == VinylDiscStyle.PICTURE_DISC && !coverUrl.isNullOrBlank()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(coverUrl),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 // Vinyl grooves & specular sheen
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     if (this.size.width <= 0f || this.size.height <= 0f) return@Canvas
@@ -123,7 +148,7 @@ fun VinylTurntable(
                     )
                     grooveRatios.forEach { ratio ->
                         drawCircle(
-                            color = Color(0xFF26262D).copy(alpha = 0.65f),
+                            color = grooveColor,
                             radius = maxRadius * ratio,
                             center = center,
                             style = Stroke(width = 1.0f)
@@ -212,13 +237,13 @@ fun VinylTurntable(
                     .size(jacketSize)
                     .shadow(
                         elevation = 16.dp,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(jacketCornerDp),
                         ambientColor = Color.Black,
                         spotColor = Color.Black.copy(alpha = 0.5f)
                     )
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(jacketCornerDp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(jacketCornerDp)),
                 contentAlignment = Alignment.Center
             ) {
                 if (!coverUrl.isNullOrBlank()) {
@@ -262,51 +287,53 @@ fun VinylTurntable(
             // ==========================================
             // 3. Tonearm Needle Assembly
             // ==========================================
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (20).dp, y = (-10).dp)
-                    .size(width = 72.dp, height = 120.dp)
-                    .rotate(tonearmAngle)
-            ) {
-                val canvasW = drawContext.size.width
-                val canvasH = drawContext.size.height
-                if (canvasW <= 0f || canvasH <= 0f) return@Canvas
-                val pivotX = (canvasW - 16.dp.toPx()).coerceAtLeast(0f)
-                val pivotY = 16.dp.toPx()
+            if (appearance.showTonearm) {
+                Canvas(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (20).dp, y = (-10).dp)
+                        .size(width = 72.dp, height = 120.dp)
+                        .rotate(tonearmAngle)
+                ) {
+                    val canvasW = drawContext.size.width
+                    val canvasH = drawContext.size.height
+                    if (canvasW <= 0f || canvasH <= 0f) return@Canvas
+                    val pivotX = (canvasW - 16.dp.toPx()).coerceAtLeast(0f)
+                    val pivotY = 16.dp.toPx()
 
-                // Tonearm Pivot base
-                drawCircle(
-                    color = Color(0xFF3A3A44),
-                    radius = 12.dp.toPx(),
-                    center = Offset(pivotX, pivotY)
-                )
-                drawCircle(
-                    color = VinylGold,
-                    radius = 5.dp.toPx(),
-                    center = Offset(pivotX, pivotY)
-                )
+                    // Tonearm Pivot base
+                    drawCircle(
+                        color = Color(0xFF3A3A44),
+                        radius = 12.dp.toPx(),
+                        center = Offset(pivotX, pivotY)
+                    )
+                    drawCircle(
+                        color = VinylGold,
+                        radius = 5.dp.toPx(),
+                        center = Offset(pivotX, pivotY)
+                    )
 
-                // Tonearm metal rod
-                val stylusX = 8.dp.toPx()
-                val stylusY = canvasH - 12.dp.toPx()
+                    // Tonearm metal rod
+                    val stylusX = 8.dp.toPx()
+                    val stylusY = canvasH - 12.dp.toPx()
 
-                drawLine(
-                    color = Color(0xFFB0B0C0),
-                    start = Offset(pivotX, pivotY),
-                    end = Offset(stylusX + 10.dp.toPx(), stylusY - 14.dp.toPx()),
-                    strokeWidth = 3.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                    drawLine(
+                        color = Color(0xFFB0B0C0),
+                        start = Offset(pivotX, pivotY),
+                        end = Offset(stylusX + 10.dp.toPx(), stylusY - 14.dp.toPx()),
+                        strokeWidth = 3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
 
-                // Needle Cartridge
-                drawLine(
-                    color = VinylGold,
-                    start = Offset(stylusX + 10.dp.toPx(), stylusY - 14.dp.toPx()),
-                    end = Offset(stylusX, stylusY),
-                    strokeWidth = 4.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                    // Needle Cartridge
+                    drawLine(
+                        color = VinylGold,
+                        start = Offset(stylusX + 10.dp.toPx(), stylusY - 14.dp.toPx()),
+                        end = Offset(stylusX, stylusY),
+                        strokeWidth = 4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
             }
         }
     }

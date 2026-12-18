@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -35,7 +36,17 @@ import com.theneotic.vinyltune.ui.theme.*
 enum class AppTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     EXPLORE("Explore", Icons.Rounded.Explore),
-    LIBRARY("Library", Icons.Rounded.LibraryMusic)
+    SEARCH("Search", Icons.Rounded.Search),
+    LIBRARY("Library", Icons.Rounded.LibraryMusic),
+    STATS("Replay", Icons.Rounded.AutoGraph)
+}
+
+private fun CustomNavTab.toAppTab(): AppTab = when (this) {
+    CustomNavTab.HOME -> AppTab.HOME
+    CustomNavTab.EXPLORE -> AppTab.EXPLORE
+    CustomNavTab.SEARCH -> AppTab.SEARCH
+    CustomNavTab.LIBRARY -> AppTab.LIBRARY
+    CustomNavTab.STATS -> AppTab.STATS
 }
 
 @Composable
@@ -48,45 +59,72 @@ fun FloatingNavigationToolbar(
     val appearance = LocalAppearance.current
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    val isLight = appearance.themeMode == ThemeMode.LIGHT
-    val barBgColors = if (isLight) {
-        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f))
-    } else if (appearance.themeMode == ThemeMode.OLED_BLACK) {
-        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), PureBlack)
-    } else {
-        listOf(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f), MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+    val tabsToShow = remember(appearance.visibleNavTabs) {
+        appearance.visibleNavTabs.map { it.toAppTab() }.ifEmpty {
+            listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.LIBRARY)
+        }
     }
 
-    val barBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isLight) 0.5f else 0.4f)
+    val isLight = appearance.themeMode == ThemeMode.LIGHT
+    val isGlass = appearance.navBarStyle == NavBarStyle.LIQUID_GLASS_PILL && appearance.liquidGlassEnabled
+    val isCompact = appearance.navBarStyle == NavBarStyle.COMPACT_EDGE
+
+    val barBgColors = when {
+        isGlass -> listOf(
+            MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.78f else 0.72f),
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.68f else 0.58f)
+        )
+        isLight -> listOf(
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f)
+        )
+        appearance.themeMode == ThemeMode.OLED_BLACK -> listOf(
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+            PureBlack
+        )
+        else -> listOf(
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f),
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        )
+    }
+
+    val containerShape = if (isCompact) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else CircleShape
+    val horizontalPad = if (isCompact) 0.dp else 20.dp
+    val verticalPad = if (isCompact) 0.dp else 12.dp
+    val barBorderColor = if (isGlass) {
+        Color.White.copy(alpha = if (isLight) 0.55f else 0.22f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = if (isLight) 0.5f else 0.4f)
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = horizontalPad, vertical = verticalPad),
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(CircleShape)
+                .clip(containerShape)
                 .background(Brush.verticalGradient(colors = barBgColors))
                 .border(
-                    width = 1.dp,
+                    width = if (isGlass) 0.8.dp else 1.dp,
                     color = barBorderColor,
-                    shape = CircleShape
+                    shape = containerShape
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppTab.values().forEach { tab ->
+            tabsToShow.forEach { tab ->
                 val isSelected = tab == currentTab
 
                 val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.12f else 1.0f,
+                    targetValue = if (isSelected && !appearance.reduceAnimation) 1.12f else 1.0f,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
+                        dampingRatio = if (isGlass) 0.72f else Spring.DampingRatioMediumBouncy,
+                        stiffness = if (isGlass) 320f else Spring.StiffnessMedium
                     ),
                     label = "tabScale"
                 )
@@ -97,7 +135,11 @@ fun FloatingNavigationToolbar(
                 )
 
                 val pillBackground by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    targetValue = when {
+                        isSelected && isGlass -> primaryColor.copy(alpha = 0.18f)
+                        isSelected -> MaterialTheme.colorScheme.primaryContainer
+                        else -> Color.Transparent
+                    },
                     label = "tabPillBg"
                 )
 
@@ -106,11 +148,18 @@ fun FloatingNavigationToolbar(
                         .weight(1f)
                         .clip(CircleShape)
                         .background(pillBackground)
+                        .then(
+                            if (isSelected && isGlass) {
+                                Modifier.border(0.6.dp, primaryColor.copy(alpha = 0.45f), CircleShape)
+                            } else Modifier
+                        )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (appearance.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
                             onTabSelected(tab)
                         }
                         .padding(vertical = 8.dp),

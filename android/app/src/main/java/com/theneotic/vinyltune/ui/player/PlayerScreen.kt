@@ -40,10 +40,16 @@ import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.canvas.CanvasArtworkRepository
 import com.theneotic.vinyltune.data.remote.lyrics.LyricsLine
+import com.theneotic.vinyltune.domain.model.NerdStats
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.aod.AodPlayerScreen
 import com.theneotic.vinyltune.ui.component.LoopingCanvasVideo
+import com.theneotic.vinyltune.ui.component.MeshGradientBackground
+import com.theneotic.vinyltune.ui.component.NerdStatsModal
+import com.theneotic.vinyltune.ui.component.ThinSlider
 import com.theneotic.vinyltune.ui.component.VinylTurntable
+import com.theneotic.vinyltune.ui.component.WavySliderExpressive
+import com.theneotic.vinyltune.ui.component.rememberArtworkColors
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -75,15 +81,19 @@ fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val appearance = LocalAppearance.current
-    val artworkRadius = appearance.artworkShape.radius
+    val artworkRadius = if (appearance.customCornerRadiusDp > 0) appearance.customCornerRadiusDp.dp else appearance.artworkShape.radius
+    val nerdStatsSnapshot by NerdStats.current.collectAsState()
 
     var showLyrics by remember { mutableStateOf(false) }
     var showDspRack by remember { mutableStateOf(false) }
+    var showNerdStatsDialog by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showAod by remember { mutableStateOf(false) }
     var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
-    var showTurntableMode by remember { mutableStateOf(true) }
+    var showTurntableMode by remember(appearance.playerDesignStyle) {
+        mutableStateOf(appearance.playerDesignStyle == PlayerDesignStyle.VINYL_TURNTABLE)
+    }
     var isMoreMenuOpen by remember { mutableStateOf(false) }
 
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
@@ -186,17 +196,34 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // 1. Dynamic Ambient Artwork Blur Backdrop
-        if (!song.coverUrl.isNullOrBlank()) {
-            Image(
-                painter = rememberAsyncImagePainter(song.coverUrl),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) Modifier.blur(24.dp) else Modifier)
-                    .alpha(0.35f)
-            )
+        // 1. Dynamic Appearance Backdrop (Mesh / Cover Blur / Wash / OLED Black)
+        when (appearance.backdropShaderStyle) {
+            BackdropShaderStyle.PURE_BLACK_STATIC -> Unit
+            BackdropShaderStyle.MESH_ORBITING_4NODE -> {
+                val meshPalette = rememberArtworkColors(imageUrl = song.coverUrl)
+                MeshGradientBackground(
+                    palette = meshPalette,
+                    trackKey = song.songId,
+                    driftMillis = appearance.meshAutoFreezeMs.toInt().coerceAtLeast(0),
+                    continuous = false,
+                    blurRadius = (64f * appearance.blurStrength.coerceIn(0.25f, 1.4f)).dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            BackdropShaderStyle.CHROMATIC_WASH_15, BackdropShaderStyle.BLURRED_COVER_GLASS -> {
+                if (!song.coverUrl.isNullOrBlank() && !appearance.reduceDynamicBlur) {
+                    val blurDp = (28f * appearance.blurStrength.coerceIn(0.2f, 1.4f)).dp
+                    Image(
+                        painter = rememberAsyncImagePainter(song.coverUrl),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) Modifier.blur(blurDp) else Modifier)
+                            .alpha(0.35f)
+                    )
+                }
+            }
         }
 
         // Spotify Canvas Looping Video
@@ -315,9 +342,15 @@ fun PlayerScreen(
                         size = 280.dp
                     )
                 } else {
+                    val coverMod = if (appearance.fullBleedArtwork) {
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                    } else {
+                        Modifier.size(285.dp)
+                    }
                     Box(
-                        modifier = Modifier
-                            .size(285.dp)
+                        modifier = coverMod
                             .clip(RoundedCornerShape(artworkRadius))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius)),
@@ -453,22 +486,31 @@ fun PlayerScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Seek Bar & Time Indicators with Central Format Pill
+            // Seek Bar & Time Indicators with Central Format Pill (Studio-configurable)
             Column(modifier = Modifier.fillMaxWidth()) {
-                Slider(
-                    value = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f),
-                    onValueChange = { frac ->
-                        val safeFrac = if (frac.isNaN()) 0f else frac.coerceIn(0f, 1f)
-                        val targetMs = (safeFrac * durationMs.coerceAtLeast(0L)).toLong()
-                        onSeekTo(targetMs)
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val safeFrac = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f)
+                if (appearance.scrubberStyle == ScrubberStyle.WAVY_TURNTABLE && appearance.wavySeekbarEnabled) {
+                    WavySliderExpressive(
+                        value = safeFrac,
+                        onValueChange = { frac ->
+                            val targetMs = (frac.coerceIn(0f, 1f) * durationMs.coerceAtLeast(0L)).toLong()
+                            onSeekTo(targetMs)
+                        },
+                        isPlaying = isPlaying,
+                        activeColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    ThinSlider(
+                        value = safeFrac,
+                        onValueChange = { frac ->
+                            val targetMs = (frac.coerceIn(0f, 1f) * durationMs.coerceAtLeast(0L)).toLong()
+                            onSeekTo(targetMs)
+                        },
+                        mixing = isAutoMixEnabled && appearance.scrubberBeatPulse,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -479,29 +521,35 @@ fun PlayerScreen(
                 ) {
                     Text(text = formattedCurrentTime, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
 
-                    // Center Audio Format Badge Pill
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .clickable { showDspRack = true }
-                            .padding(horizontal = 10.dp, vertical = 3.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "OPUS",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                                color = Color.White
-                            )
+                    if (appearance.showNerdStatsBadge) {
+                        val badgeLabel = when {
+                            nerdStatsSnapshot?.isHiRes == true -> "HI-RES LOSSLESS"
+                            nerdStatsSnapshot?.isLossless == true -> "LOSSLESS"
+                            else -> NerdStats.codecLabel(nerdStatsSnapshot?.mimeType)?.uppercase() ?: "OPUS"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.15f))
+                                .clickable { showNerdStatsDialog = true }
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Rounded.GraphicEq,
+                                    contentDescription = null,
+                                    tint = if (nerdStatsSnapshot?.isLossless == true) Color(0xFF3DDC84) else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = badgeLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
 
@@ -602,6 +650,7 @@ fun PlayerScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             // Volume Slider Row
+            if (appearance.showVolumeBar) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
@@ -644,11 +693,17 @@ fun PlayerScreen(
 
                 // Format Spec Subtitle
                 Text(
-                    text = "OPUS • 160 kbps • Audiophile 32-bit Float",
+                    text = listOfNotNull(
+                        NerdStats.codecLabel(nerdStatsSnapshot?.mimeType) ?: "OPUS",
+                        nerdStatsSnapshot?.bitrateKbps?.let { "$it kbps" },
+                        nerdStatsSnapshot?.sampleRateHz?.let { "%.1f kHz".format(it / 1000.0) },
+                        "Audiophile 32-bit Float"
+                    ).joinToString(" • "),
                     fontSize = 11.sp,
                     color = Color.White.copy(alpha = 0.5f),
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
+            }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -662,6 +717,7 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Queue Button
+                if (appearance.showQueueButton) {
                 IconButton(
                     onClick = { showQueueSheet = true },
                     modifier = Modifier
@@ -676,8 +732,10 @@ fun PlayerScreen(
                         modifier = Modifier.size(22.dp)
                     )
                 }
+                }
 
                 // Lyrics Button
+                if (appearance.showLyricsButton) {
                 IconButton(
                     onClick = { showLyrics = !showLyrics },
                     modifier = Modifier
@@ -691,6 +749,7 @@ fun PlayerScreen(
                         tint = if (showLyrics) MaterialTheme.colorScheme.primary else Color.White,
                         modifier = Modifier.size(20.dp)
                     )
+                }
                 }
 
                 // Sleep Timer Button
@@ -736,6 +795,21 @@ fun PlayerScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Stats for Nerds Telemetry Modal
+        if (showNerdStatsDialog) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showNerdStatsDialog = false }) {
+                NerdStatsModal(
+                    stats = nerdStatsSnapshot ?: NerdStats.Snapshot(
+                        mimeType = "audio/opus",
+                        bitrateKbps = 160,
+                        sampleRateHz = 48_000,
+                        channels = 2,
+                    ),
+                    onDismiss = { showNerdStatsDialog = false },
+                )
             }
         }
 

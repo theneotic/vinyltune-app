@@ -484,6 +484,24 @@ fun VinyltuneApp(
                                             }
                                         )
                                     }
+                                    AppTab.SEARCH -> {
+                                        ExploreScreen(
+                                            songs = songs,
+                                            activeAccount = activeAccount,
+                                            onSongSelected = playTrack,
+                                            onPlayQueue = playQueue
+                                        )
+                                    }
+                                    AppTab.STATS -> {
+                                        StatsScreen(
+                                            totalPlayTimeMs = totalPlayTimeMs,
+                                            totalPlays = totalPlays,
+                                            topArtists = topArtists,
+                                            topSongs = songs,
+                                            onSongSelected = playTrack,
+                                            onOpenAccountSync = { showAccountSync = true }
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -385,6 +385,7 @@ fun HomeScreen(
         }
 
         // 2. ArchiveTune Mood Chips Row
+        if (appearance.showHomeMoodsGenres) {
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -410,8 +411,10 @@ fun HomeScreen(
                 }
             }
         }
+        }
 
         // 3. QUICK PICKS Section
+        if (appearance.showHomeQuickPicks) {
         item {
             Column(modifier = Modifier.padding(top = 4.dp)) {
                 Row(
@@ -533,9 +536,10 @@ fun HomeScreen(
                 }
             }
         }
+        }
 
         // 4. SPEED DIAL (ArchiveTune 3x3 Bookmark Grid)
-        if (displaySpeedDial.isNotEmpty()) {
+        if (appearance.showHomeTopPicksCanvas && displaySpeedDial.isNotEmpty()) {
             item {
                 Column(modifier = Modifier.padding(top = 26.dp)) {
                     Row(

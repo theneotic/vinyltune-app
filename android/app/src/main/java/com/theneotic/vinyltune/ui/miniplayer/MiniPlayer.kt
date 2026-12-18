@@ -58,7 +58,9 @@ fun MiniPlayer(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val appearance = LocalAppearance.current
-    val isGlowEnabled = appearance.miniPlayerGlowEnabled
+    val isGlowEnabled = appearance.miniPlayerGlowEnabled && appearance.miniPlayerStyle != MiniPlayerStyle.MINIMAL_CLEAN
+    val miniHeight = if (appearance.miniPlayerStyle == MiniPlayerStyle.COMPACT_BAR) 56.dp else 64.dp
+    val miniCorner = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 18.dp else 32.dp
     val primaryColor = MaterialTheme.colorScheme.primary
 
     val offsetXAnimatable = remember { Animatable(0f) }
@@ -196,17 +198,17 @@ fun MiniPlayer(
                 }
         ) {
             Surface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(miniCorner),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-                tonalElevation = 6.dp,
-                shadowElevation = 4.dp,
-                border = androidx.compose.foundation.BorderStroke(
+                tonalElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 2.dp else 6.dp,
+                shadowElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 0.dp else 4.dp,
+                border = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) null else androidx.compose.foundation.BorderStroke(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(miniHeight)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onExpandPlayer()
