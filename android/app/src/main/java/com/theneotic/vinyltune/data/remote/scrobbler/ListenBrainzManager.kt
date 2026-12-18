@@ -237,7 +237,7 @@ class ListenBrainzManager(private val context: Context) {
                 .url(API_SUBMIT_URL)
                 .post(rootJson.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .addHeader("Authorization", "Token ${token.trim()}")
-                .addHeader("User-Agent", "Vinyltune/5.1.0")
+                .addHeader("User-Agent", "Vinyltune/5.1.1")
                 .build()
             val c = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
             c.newCall(req).execute().use { it.code }

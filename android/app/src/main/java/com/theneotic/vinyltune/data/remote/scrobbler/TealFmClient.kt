@@ -49,7 +49,7 @@ object TealFmClient {
                 if (durationSeconds != null && durationSeconds > 0) put("duration", durationSeconds)
                 put("playedTime", Instant.now().toString())
                 put("musicServiceBaseDomain", musicServiceDomain)
-                put("submissionClientAgent", "Vinyltune/5.1.0")
+                put("submissionClientAgent", "Vinyltune/5.1.1")
             }
             val payload = JSONObject().apply {
                 put("repo", repoDid)
