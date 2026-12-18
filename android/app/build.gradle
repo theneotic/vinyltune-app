@@ -1,7 +1,8 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
-apply plugin: 'kotlin-kapt'
+apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
 
 android {
     namespace = "com.theneotic.vinyltune"
@@ -13,6 +14,14 @@ android {
         versionCode 5000
         versionName "5.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "LASTFM_API_KEY", "\"\""
+        buildConfigField "String", "LASTFM_SECRET", "\"\""
+        buildConfigField "String", "LISTEN_TOGETHER_SERVER", "\"https://bitchord-listen-together.onrender.com\""
+        buildConfigField "String", "ADDON_AUTH_URL", "\"\""
+        buildConfigField "String", "UPDATE_APK_PREFIX", "\"Vinyltune-\""
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -51,6 +60,12 @@ android {
         compose true
         buildConfig true
     }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 
 repositories {
@@ -75,6 +90,7 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
 
     // Jetpack Compose BOM & Material 3
     def composeBom = platform('androidx.compose:compose-bom:2024.10.01')
@@ -90,19 +106,39 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
     implementation 'io.coil-kt:coil-compose:2.7.0'
+    implementation 'io.coil-kt.coil3:coil-compose:3.0.4'
+    implementation 'io.coil-kt.coil3:coil-network-okhttp:3.0.4'
+    implementation 'io.coil-kt.coil3:coil-svg:3.0.4'
+    implementation 'com.squareup.okio:okio:3.9.1'
+    implementation 'com.hierynomus:smbj:0.15.0'
+    implementation 'dev.chrisbanes.haze:haze:1.3.1'
+    implementation 'dev.chrisbanes.haze:haze-materials:1.3.1'
+    implementation 'org.jsoup:jsoup:1.18.3'
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.protobuf:protobuf-javalite:4.29.3'
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+    def ktorVersion = "3.0.3"
+    implementation "io.ktor:ktor-client-core:$ktorVersion"
+    implementation "io.ktor:ktor-client-okhttp:$ktorVersion"
+    implementation "io.ktor:ktor-client-websockets:$ktorVersion"
+    implementation "io.ktor:ktor-client-content-negotiation:$ktorVersion"
+    implementation "io.ktor:ktor-serialization-kotlinx-json:$ktorVersion"
 
     // Android Media3 (ExoPlayer)
     def media3Version = "1.5.1"
     implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+    implementation "androidx.media3:media3-datasource-okhttp:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
     implementation "androidx.media3:media3-common:$media3Version"
     implementation "androidx.media3:media3-datasource:$media3Version"
 
     // Room SQLite Database
-    def roomVersion = "2.6.1"
+    def roomVersion = "2.7.1"
     implementation "androidx.room:room-runtime:$roomVersion"
     implementation "androidx.room:room-ktx:$roomVersion"
-    kapt "androidx.room:room-compiler:$roomVersion"
+    ksp "androidx.room:room-compiler:$roomVersion"
 
     // Networking, DoH & Logging
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
@@ -114,6 +150,14 @@ dependencies {
     implementation "androidx.glance:glance:1.1.1"
     implementation "androidx.glance:glance-appwidget:1.1.1"
     implementation "androidx.glance:glance-material3:1.1.1"
+
+    // ONNX Runtime (BitChord Automix beat grid & vocal separation)
+    implementation files("libs/onnxruntime-android-1.28.0-automix.aar")
+    // Background WorkManager retries (ScrobbleRetry)
+    implementation "androidx.work:work-runtime-ktx:2.10.1"
+
+    // QuickJS Sandbox Engine (ArchiveTune .arch plugin host)
+    implementation "io.github.dokar3:quickjs-kt:1.0.0-alpha13"
 
     // High Performance Extractor & Regex Engine
     implementation "com.github.TeamNewPipe:NewPipeExtractor:v0.26.5"

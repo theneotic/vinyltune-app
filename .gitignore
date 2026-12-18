@@ -1,7 +1,9 @@
 node_modules/
 android/app/build/
+android/app/.cxx/
 android/build/
 android/.gradle/
+android/.kotlin/
 android/local.properties
 *.keystore
 *.apk
