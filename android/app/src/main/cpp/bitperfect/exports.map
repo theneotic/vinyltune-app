@@ -1,0 +1,5 @@
+{
+    global:
+        Java_com_theneotic_vinyltune_core_audio_bitperfect_*;
+    local: *;
+};
