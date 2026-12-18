@@ -92,21 +92,14 @@ jobs:
           body: |
             ## Vinyltune for Android — v${{ env.APP_VERSION }}
 
-            Major 12-module ArchiveTune parity overhaul:
+            Major audiophile DSP, custom UI/UX Studio, and multi-repo feature release:
 
             ### What's New in v${{ env.APP_VERSION }}
-            - **Slide-up Queue Sheet & Gestures**: Smooth vertical drag gestures on player (drag down to dismiss/close, drag up to reveal full queue sheet) with drag handle, lock/unlock toggle pill, red confirmation prompt for Clear Queue, Shuffle & Repeat, and infinite autoplay (∞).
-            - **Live Equalizer Wave Indicator**: 3-bar animated equalizer wave component overlaid directly on the actively playing track card.
-            - **Typed Innertube Search Engine**: Filter chips for All, Songs, Albums, Artists, and Playlists using native Innertube filters with cleanly categorized results.
-            - **Moods & Genres Playlist Browse**: Mood, Genre, and Vibe cards open dedicated playlist bottom sheets with tracks and Play All/Shuffle rather than playing a flat single track.
-            - **TTML Syllable & Word-Sync Lyrics Engine**: Ported complete TTML syllable/word-sync parser with Romanization fallback and enabled all 11 lyrics providers.
-            - **100% Offline Song Downloading & Playback**: Pre-resolves streams, writes to local disk, and checks local storage first via ResolvingDataSource for pure offline playback without internet.
-            - **Fixed Last.fm & Libre.fm Scrobbler**: Repaired MD5 `api_sig` generation, session retrieval, and scrobble payloads to eliminate "Invalid signature supplied" errors.
-            - **Spotify Account Playlists**: Added Spotify filter chip and quick card, loads user playlists with track details, and resolves virtual Spotify IDs to high-quality audio streams.
-            - **Universal Backup & Restore Suite**: Category selection checkboxes (History, Favorites, Playlists, Settings, Search), Google Drive cloud backup, automated schedules, and M3U/CSV export/import.
-            - **Overhauled Listening Stats**: Formatted listening time as `Xd Xh Xm Xs`, ranked Top Songs, and automated play event tracking every 10 seconds of active playback.
-            - **Custom Numeric Top Songs Limit**: Interactive numeric input dialog allowing users to enter any custom top songs number saved directly to settings.
-            - **Studio Hardware DSP Equalizer**: 5-band gain sliders (60Hz, 230Hz, 910Hz, 3.6kHz, 14.0kHz) with +15.0 dB readout pills, master switch, Output Gain with auto headroom, and Bass Boost / Virtualizer.
+            - **Custom In-App Appearance & UI/UX Studio**: 6 interactive Studio tabs (*Presets*, *Colors & Font*, *Player & Blur*, *Layout & Modules*, *Lyrics UI*, *AOD & Motion*) with custom HSL/Hex colors, custom `.ttf`/`.otf` font loading, 5 player designs, 4 vinyl platter finishes, 4 backdrop shaders (orbiting 4-node Mesh, wash blend, blur, OLED black), 4 scrubber styles (`ThinSlider` hairline spring & expressive wavy bar), liquid-glass pill nav bar & tab reordering, miniplayer styles, modular Home toggles, and JSON preset import/export.
+            - **Native C++/JNI Audio Engine & Bit-Perfect USB DAC**: Built `oboe 1.11.0`, `libusb-1.0.27`, native resamplers/analyzers, DST/DSD64–256 (DoP & PCM decimation), `libffmpegJNI.so`, hardware DAC Feature Unit volume (`-40dB` safety ceiling), 32-bit float DSP chain, EBU R128 loudness, PeakLimiter, and ONNX Runtime Automix (`beat_this` + `vocals_umxhq` with `signalsmith-stretch` LoopMix & BPM/Camelot matching).
+            - **Parametric AutoEQ & Opus Engine**: 10-band & arbitrary RBJ parametric EQ profiles, jaakkopasanen AutoEQ headphone catalog lookup, live FFT spectrum meter, and WebM-to-MP4 Opus remuxer.
+            - **Synchronized Lyrics, Canvas & Replay Stories**: 13-provider lyrics cascade (TTML syllable glow, QQ `QRCParser`, background vocals, solo countdown, BYOK AI translation presets, offset trim, share cards), 5-tier animated Motion Canvas + artist signatures, live `NerdStats` telemetry modal, and Year-in-Music Replay cards/stories/1080x1920 posters.
+            - **Plugins, Storage, Social & Sync**: `.arch` QuickJS sandboxed plugin host, SMB2/SMB3 & WebDAV lossless streaming with FLAC/MP4 tagging, `PoTokenWebView`, Spotify/Deezer/CSV/M3U playlist importers, Kizzy Discord Rich Presence, offline-retried Last.fm / ListenBrainz / Teal.fm scrobbling, ReturnYouTubeDislike & AI Slop filter, plus BitChord JSON & `metroserver` gzip-Protobuf Listen Together sync.
 
             ### Downloads
             - **[Vinyltune-v${{ env.APP_VERSION }}-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v${{ env.APP_VERSION }}/Vinyltune-v${{ env.APP_VERSION }}-release.apk)** (Signed APK — direct update supported)
