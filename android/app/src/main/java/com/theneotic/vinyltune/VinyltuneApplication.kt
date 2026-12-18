@@ -15,6 +15,8 @@ import com.theneotic.vinyltune.core.logcat.GlobalLogTree
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import timber.log.Timber
 
+typealias BitChordApplication = VinyltuneApplication
+
 class VinyltuneApplication : Application(), ImageLoaderFactory {
 
     lateinit var database: VinyltuneDatabase
