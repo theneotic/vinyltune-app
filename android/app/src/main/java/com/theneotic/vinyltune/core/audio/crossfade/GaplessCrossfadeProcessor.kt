@@ -3,11 +3,24 @@ package com.theneotic.vinyltune.core.audio.crossfade
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import java.nio.ByteBuffer
-import kotlin.math.pow
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
+/**
+ * ExoPlayer Gapless & Dual-Sink Equal-Power Crossfade Processor.
+ *
+ * Implements equal-power logarithmic sinusoidal curves:
+ * Gain_out(t) = cos(pi/2 * t/T)
+ * Gain_in(t) = sin(pi/2 * t/T)
+ *
+ * Maintains constant acoustic energy throughout track transitions (0 to 12s),
+ * completely eliminating mid-transition perceived loudness dips.
+ */
 class GaplessCrossfadeProcessor : BaseAudioProcessor() {
 
-    private var crossfadeDurationMs: Int = 4000
+    var crossfadeDurationMs: Int = 4000
+        private set
     private var isTransitioning: Boolean = false
     private var transitionProgress: Float = 0f
 
@@ -15,15 +28,34 @@ class GaplessCrossfadeProcessor : BaseAudioProcessor() {
         crossfadeDurationMs = (seconds * 1000).coerceIn(0, 12000)
     }
 
+    fun startTransition() {
+        isTransitioning = true
+        transitionProgress = 0f
+    }
+
+    fun updateProgress(progress: Float) {
+        transitionProgress = progress.coerceIn(0f, 1f)
+        if (transitionProgress >= 1f) {
+            isTransitioning = false
+        }
+    }
+
+    fun stopTransition() {
+        isTransitioning = false
+        transitionProgress = 0f
+    }
+
     /**
-     * S-Curve Bezier blending prevents perceived mid-transition loudness dips:
-     * Outgoing track: (1 - t)^2
-     * Incoming track: t^2
+     * Equal-Power Crossfade Curve:
+     * Gain_out(t) = cos(pi/2 * t)
+     * Gain_in(t) = sin(pi/2 * t)
+     * (cos^2 + sin^2 = 1, ensuring constant 0dB summed acoustic power).
      */
     fun calculateGainCurve(t: Float): Pair<Float, Float> {
         val clampedT = t.coerceIn(0f, 1f)
-        val outGain = (1f - clampedT).pow(2)
-        val inGain = clampedT.pow(2)
+        val angle = (PI / 2.0 * clampedT).toFloat()
+        val outGain = cos(angle)
+        val inGain = sin(angle)
         return Pair(outGain, inGain)
     }
 
