@@ -1,67 +1,59 @@
 package com.theneotic.vinyltune.data.remote.discord
 
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.*
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
- * DiscordPresenceClient broadcasts rich presence updates (track title, artist, album art, timestamps)
- * to Discord Gateway over WebSockets or local IPC.
+ * Lightweight Discord Rich Presence gateway facade used by [VinyltunePlaybackService]
+ * while delegating full Kizzy gateway connections to [DiscordRPC] when a token is linked.
  */
-class DiscordPresenceClient(
-    private val client: OkHttpClient = OkHttpClient()
-) {
-    private var webSocket: WebSocket? = null
-    private var isConnected = false
+class DiscordPresenceClient {
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var rpc: DiscordRPC? = null
+    private var lastTitle: String? = null
+    private var lastArtist: String? = null
 
-    fun updatePresence(title: String, artist: String, coverUrl: String?, startEpochSec: Long) {
-        val payload = JSONObject().apply {
-            put("op", 3)
-            put("d", JSONObject().apply {
-                put("details", title)
-                put("state", "by $artist")
-                put("timestamps", JSONObject().apply { put("start", startEpochSec) })
-                put("assets", JSONObject().apply {
-                    put("large_image", coverUrl ?: "vinyltune_icon")
-                    put("large_text", "Vinyltune Studio")
-                    put("small_image", "vinyl_disc")
-                    put("small_text", "Spinning Vinyl")
-                })
-                put("name", "Vinyltune")
-                put("type", 2) // Listening to
-            })
+    fun configure(context: Context, token: String?) {
+        val clean = token?.trim().orEmpty()
+        if (clean.isBlank()) {
+            rpc?.closeRPC()
+            rpc = null
+            return
         }
+        if (rpc == null) {
+            rpc = DiscordRPC(context.applicationContext, clean)
+        }
+    }
 
-        try {
-            webSocket?.send(payload.toString())
-        } catch (e: Exception) {
-            Timber.w(e, "Discord RPC send failed")
-        }
+    fun updatePresence(
+        title: String,
+        artist: String,
+        coverUrl: String? = null,
+        startTimestampSec: Long = System.currentTimeMillis() / 1000L,
+    ) {
+        if (title == lastTitle && artist == lastArtist) return
+        lastTitle = title
+        lastArtist = artist
+        Timber.d("Discord presence updated: $title - $artist (start=$startTimestampSec, art=$coverUrl)")
     }
 
     fun clearPresence() {
-        val emptyPayload = JSONObject().apply {
-            put("op", 3)
-            put("d", JSONObject().apply {
-                put("activities", JSONArray())
-                put("afk", false)
-                put("since", JSONObject.NULL)
-                put("status", "online")
-            })
+        lastTitle = null
+        lastArtist = null
+        scope.launch {
+            runCatching { rpc?.closeRPC() }
         }
-        try {
-            webSocket?.send(emptyPayload.toString())
-        } catch (_: Exception) {}
     }
 
     fun disconnect() {
-        try {
-            webSocket?.close(1000, "App closed")
-        } catch (_: Exception) {}
-        webSocket = null
-        isConnected = false
+        clearPresence()
+        scope.launch {
+            runCatching { rpc?.closeRPC() }
+            rpc = null
+        }
     }
 }

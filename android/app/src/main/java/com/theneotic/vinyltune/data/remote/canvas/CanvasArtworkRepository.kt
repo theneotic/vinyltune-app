@@ -10,12 +10,6 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-data class CanvasArtwork(
-    val videoUrl: String,
-    val durationMs: Long? = null,
-    val source: String = "Spotify"
-)
-
 class CanvasArtworkRepository(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -46,9 +40,14 @@ class CanvasArtworkRepository(
                         val videoUrl = json.optString("canvas_url", "").ifEmpty { json.optString("url", "") }
                         if (videoUrl.isNotBlank()) {
                             val artwork = CanvasArtwork(
-                                videoUrl = videoUrl,
-                                durationMs = json.optLong("duration_ms", 8000L),
-                                source = json.optString("source", "Canvas")
+                                url = videoUrl,
+                                title = title,
+                                artist = artist,
+                                source = if (json.optString("source", "").contains("spotify", ignoreCase = true)) {
+                                    CanvasSource.SPOTIFY
+                                } else {
+                                    CanvasSource.OTHER
+                                }
                             )
                             memoryCache[cacheKey] = artwork
                             return@withContext artwork

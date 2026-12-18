@@ -26,7 +26,19 @@ class ListenBrainzManager(private val context: Context) {
     companion object {
         const val API_SUBMIT_URL = "https://api.listenbrainz.org/1/submit-listens"
         const val API_VALIDATE_URL = "https://api.listenbrainz.org/1/validate-token"
+        const val HTTP_TRANSPORT_FAILURE = -1
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        suspend fun submitListen(
+            token: String,
+            artist: String,
+            track: String,
+            album: String? = null,
+            durationSeconds: Int? = null,
+            startMs: Long? = null,
+            endMs: Long? = null,
+            listenedAtSeconds: Long = System.currentTimeMillis() / 1000L,
+        ): Int = CompanionBridge.submitListen(token, artist, track, listenedAtSeconds, album, durationSeconds)
     }
 
     var userToken: String
@@ -193,6 +205,42 @@ class ListenBrainzManager(private val context: Context) {
         } catch (e: Exception) {
             Timber.w(e, "ListenBrainz scrobble error")
             Result.failure(e)
+        }
+    }
+
+    suspend fun submitListenStaticCompat() = Unit
+
+    object CompanionBridge {
+        suspend fun submitListen(
+            token: String,
+            artist: String,
+            track: String,
+            timestamp: Long,
+            album: String? = null,
+            duration: Int? = null,
+        ): Int = withContext(Dispatchers.IO) {
+            val metadata = JSONObject().apply {
+                put("artist_name", artist.ifBlank { "Unknown Artist" })
+                put("track_name", track.ifBlank { "Unknown Track" })
+                if (!album.isNullOrBlank()) put("release_name", album)
+                if (duration != null && duration > 0) put("additional_info", JSONObject().put("duration", duration))
+            }
+            val payloadItem = JSONObject().apply {
+                put("listened_at", timestamp)
+                put("track_metadata", metadata)
+            }
+            val rootJson = JSONObject().apply {
+                put("listen_type", "single")
+                put("payload", JSONArray().put(payloadItem))
+            }
+            val req = Request.Builder()
+                .url(API_SUBMIT_URL)
+                .post(rootJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .addHeader("Authorization", "Token ${token.trim()}")
+                .addHeader("User-Agent", "Vinyltune/5.0.0")
+                .build()
+            val c = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
+            c.newCall(req).execute().use { it.code }
         }
     }
 }
