@@ -77,6 +77,7 @@ fun LyricsSheet(
 
     var showSearchSheet by remember { mutableStateOf(false) }
     var showLyricsEditor by remember { mutableStateOf(false) }
+    var showShareModal by remember { mutableStateOf(false) }
     var showTypographyControls by remember { mutableStateOf(false) }
     var customFontSizeSp by remember { mutableFloatStateOf(23f) }
     var lineSpacingMultiplier by remember(appearance.lyricsLineSpacingDp) {
@@ -232,8 +233,22 @@ fun LyricsSheet(
                     )
                 }
 
-                // Header Utility Actions: Edit, Typography & Search Lyrics
+                // Header Utility Actions: Share, Edit, Typography & Search Lyrics
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (lyrics.isNotEmpty()) {
+                        IconButton(
+                            onClick = { showShareModal = true },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share Lyrics",
+                                tint = if (showShareModal) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
                     IconButton(
                         onClick = { showLyricsEditor = true },
                         modifier = Modifier.size(38.dp)
@@ -539,6 +554,17 @@ fun LyricsSheet(
     }
 
     // 4. Lyrics Online Search Sheet (ArchiveTune Multi-Provider style)
+    if (showShareModal && lyrics.isNotEmpty()) {
+        LyricsShareModal(
+            lyrics = lyrics,
+            activeIndex = activeIndex,
+            songTitle = songTitle,
+            artistName = artistName,
+            coverUrl = coverUrl,
+            onDismiss = { showShareModal = false },
+        )
+    }
+
     if (showLyricsEditor) {
         LyricsEditorDialog(
             initialLines = lyrics,
