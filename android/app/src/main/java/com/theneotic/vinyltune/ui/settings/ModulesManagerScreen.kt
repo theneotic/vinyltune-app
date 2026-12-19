@@ -25,8 +25,12 @@ import androidx.compose.ui.unit.sp
 import com.theneotic.vinyltune.BuildConfig
 import com.theneotic.vinyltune.core.modules.ModuleCatalogEntry
 import com.theneotic.vinyltune.core.modules.ModuleCatalogReader
+import com.theneotic.vinyltune.core.modules.ModuleException
 import com.theneotic.vinyltune.core.modules.ModuleHttpClient
 import com.theneotic.vinyltune.core.modules.ModulePackageReader
+import com.theneotic.vinyltune.core.modules.ModuleRuntime
+import com.theneotic.vinyltune.data.Http
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,9 +41,15 @@ import java.security.MessageDigest
 
 private const val DEFAULT_CATALOG_URL =
     "https://raw.githubusercontent.com/rukamori/ArchiveTuneModules/main/registry.json"
+private const val DEFAULT_MODULE_ORIGIN = "https://vinyltune.local/"
 private const val MODULES_PREFS = "vinyltune_modules_prefs"
 private const val KEY_INSTALLED = "installed_modules_json"
 private const val KEY_CATALOG_URL = "catalog_url"
+
+private fun formatModuleError(error: Throwable): String =
+    (error as? ModuleException)?.let { ex ->
+        listOfNotNull(ex.failure.name, ex.stage?.name, ex.diagnosticCode).joinToString(" / ")
+    } ?: error.message ?: error::class.java.simpleName
 
 data class InstalledModuleRecord(
     val id: String,
@@ -112,8 +122,9 @@ fun ModulesManagerScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val http = remember { ModuleHttpClient() }
+    val http = remember { ModuleHttpClient(Http.client) }
     val catalogReader = remember { ModuleCatalogReader(http) }
+    val runtime = remember(context) { ModuleRuntime(context.applicationContext, http) }
 
     var catalogUrl by remember {
         mutableStateOf(
@@ -134,31 +145,53 @@ fun ModulesManagerScreen(
         InstalledModulesStore.save(context, updated)
     }
 
-    suspend fun installBytes(bytes: ByteArray, fallbackName: String, expectedSha256: String = "") {
+    suspend fun installBytes(
+        bytes: ByteArray,
+        fallbackName: String,
+        expectedSha256: String = "",
+        origin: String = DEFAULT_MODULE_ORIGIN,
+    ) {
         val digest = sha256Hex(bytes)
         if (expectedSha256.isNotBlank() && !digest.equals(expectedSha256, ignoreCase = true)) {
             throw IllegalStateException("SHA-256 checksum mismatch")
         }
-        val manifestJson = ModulePackageReader.read(bytes, BuildConfig.VERSION_NAME)
-        val parsed = JSONObject(manifestJson)
-        val modObj = parsed.optJSONObject("module") ?: parsed
-        val id = modObj.optString("id").ifBlank { fallbackName }
+        val source = withContext(Dispatchers.IO) {
+            if (ModulePackageReader.isPackage(bytes)) {
+                ModulePackageReader.read(bytes, BuildConfig.VERSION_NAME)
+            } else {
+                bytes.toString(Charsets.UTF_8)
+            }
+        }
+        val manifest = try {
+            runtime.inspect(source, origin)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            statusMessage = "Installed '$fallbackName' with limited metadata (inspection failed: ${formatModuleError(error)})"
+            null
+        }
+        val id = manifest?.id?.ifBlank { fallbackName } ?: fallbackName
         val fileDir = File(context.filesDir, "vinyl_modules").apply { mkdirs() }
         val fileName = "${id.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.vinyl"
-        File(fileDir, fileName).writeBytes(bytes)
+        withContext(Dispatchers.IO) {
+            File(fileDir, fileName).writeBytes(bytes)
+        }
         val rec = InstalledModuleRecord(
             id = id,
-            name = modObj.optString("displayName").ifBlank { modObj.optString("name").ifBlank { id } },
-            version = modObj.optString("version").ifBlank { "1.0.0" },
-            author = modObj.optString("author").ifBlank { "Community" },
-            description = modObj.optString("description"),
-            labels = modObj.optJSONArray("labels")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
-            capabilities = modObj.optJSONArray("capabilities")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+            name = manifest?.let { it.displayName.ifBlank { it.name }.ifBlank { id } } ?: fallbackName,
+            version = manifest?.version?.ifBlank { "1.0.0" } ?: "1.0.0",
+            author = manifest?.author?.ifBlank { "Community" } ?: "Community",
+            description = manifest?.description.orEmpty(),
+            labels = manifest?.labels.orEmpty(),
+            capabilities = manifest?.capabilities.orEmpty(),
             enabled = true,
             sha256 = digest,
             fileName = fileName,
         )
         saveInstalled(installed.filterNot { it.id == rec.id } + rec)
+        if (manifest != null) {
+            statusMessage = "Installed ${rec.name} v${rec.version}"
+        }
     }
 
     val filePicker = rememberLauncherForActivityResult(
@@ -174,8 +207,9 @@ fun ModulesManagerScreen(
                 installBytes(bytes, "local_module")
             }.onSuccess {
                 Toast.makeText(context, "Module installed", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                statusMessage = "Install failed: ${it.message}"
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                statusMessage = "Install failed: ${formatModuleError(error)}"
             }
         }
     }
@@ -326,12 +360,18 @@ fun ModulesManagerScreen(
                                     installingId = entry.id
                                     scope.launch {
                                         runCatching {
-                                            val (bytes, _) = withContext(Dispatchers.IO) { http.source(url) }
-                                            installBytes(bytes, entry.name, entry.sha256)
+                                            val (bytes, resolvedUrl) = withContext(Dispatchers.IO) { http.source(url) }
+                                            installBytes(
+                                                bytes = bytes,
+                                                fallbackName = entry.name,
+                                                expectedSha256 = entry.sha256,
+                                                origin = resolvedUrl.ifBlank { DEFAULT_MODULE_ORIGIN },
+                                            )
                                         }.onSuccess {
                                             Toast.makeText(context, "${entry.name} installed", Toast.LENGTH_SHORT).show()
-                                        }.onFailure {
-                                            statusMessage = "Install failed (${entry.name}): ${it.message}"
+                                        }.onFailure { error ->
+                                            if (error is CancellationException) throw error
+                                            statusMessage = "Install failed (${entry.name}): ${formatModuleError(error)}"
                                         }
                                         installingId = null
                                     }

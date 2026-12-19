@@ -20,15 +20,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.util.UnstableApi
+import com.theneotic.vinyltune.core.audio.EqCurve
+import com.theneotic.vinyltune.core.audio.EqLayout
+import com.theneotic.vinyltune.core.audio.equalizer.AutoEqCatalog
+import com.theneotic.vinyltune.core.audio.equalizer.AutoEqEntry
+import com.theneotic.vinyltune.core.audio.equalizer.AutoEqModel
+import com.theneotic.vinyltune.core.audio.equalizer.EqualizerProfile
 import com.theneotic.vinyltune.core.audio.equalizer.HardwareEqualizerManager
+import com.theneotic.vinyltune.core.audio.equalizer.ParametricEqualizer
+import com.theneotic.vinyltune.core.audio.equalizer.searchAutoEqModels
+import com.theneotic.vinyltune.core.audio.manualCurve
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
+import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.theme.BaseDesignLanguage
 import com.theneotic.vinyltune.ui.theme.LocalAppearance
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun setProcessorTuning(
+    enabled: Boolean,
+    curve: EqCurve,
+) {
+    VinyltunePlaybackService.instance?.getEqualizerProcessor()?.setTuning(enabled, curve, 0f)
+}
+
+private fun buildAutoEqCurve(profile: EqualizerProfile): EqCurve {
+    val evaluator = ParametricEqualizer(sampleRate = 48_000, channelCount = 1).apply {
+        update(profile)
+    }
+    val bandsDb = EqLayout.MANUAL_BANDS_HZ.map { hz ->
+        (evaluator.responseDb(hz.toDouble()) - profile.preamp)
+            .toFloat()
+            .coerceIn(-EqLayout.MANUAL_RANGE_DB, EqLayout.MANUAL_RANGE_DB)
+    }
+    return manualCurve(bandsDb)
+}
 
 enum class EqControlMode {
     BASIC,
@@ -83,6 +120,115 @@ fun DspRackDialog(
     var autoHeadroom by remember { mutableStateOf(true) }
 
     val outputSpecs = remember { audioOutputResolver.detectActiveAudioOutput() }
+    val scope = rememberCoroutineScope()
+
+    var autoEqQuery by remember { mutableStateOf("") }
+    var autoEqCatalog by remember { mutableStateOf<List<AutoEqModel>>(emptyList()) }
+    var isLoadingAutoEq by remember { mutableStateOf(false) }
+    var autoEqError by remember { mutableStateOf<String?>(null) }
+    var applyingAutoEqPath by remember { mutableStateOf<String?>(null) }
+    var appliedAutoEqName by remember { mutableStateOf<String?>(null) }
+    var appliedAutoEqPath by remember { mutableStateOf<String?>(null) }
+    var appliedAutoEqPreampMb by remember { mutableIntStateOf(0) }
+    var appliedAutoEqTargetLabel by remember { mutableStateOf<String?>(null) }
+    var expandedAutoEqModel by remember { mutableStateOf<String?>(null) }
+    var appliedAutoEqCurve by remember { mutableStateOf<EqCurve?>(null) }
+
+    val autoEqMatches = remember(autoEqCatalog, autoEqQuery) {
+        if (autoEqCatalog.isEmpty()) emptyList()
+        else searchAutoEqModels(autoEqCatalog, autoEqQuery).take(8)
+    }
+
+    suspend fun loadAutoEqCatalog() {
+        if (autoEqCatalog.isNotEmpty() || isLoadingAutoEq) return
+        isLoadingAutoEq = true
+        autoEqError = null
+        try {
+            autoEqCatalog = withContext(Dispatchers.IO) { AutoEqCatalog.models() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            autoEqError = error.message ?: "Failed to load AutoEQ catalog"
+        } finally {
+            isLoadingAutoEq = false
+        }
+    }
+
+    LaunchedEffect(autoEqQuery.isNotBlank()) {
+        if (autoEqQuery.isNotBlank() && autoEqCatalog.isEmpty() && !isLoadingAutoEq) {
+            delay(200)
+            loadAutoEqCatalog()
+        }
+    }
+
+    fun clearAutoEqState() {
+        appliedAutoEqName = null
+        appliedAutoEqPath = null
+        appliedAutoEqPreampMb = 0
+        appliedAutoEqTargetLabel = null
+        appliedAutoEqCurve = null
+        setProcessorTuning(false, EqCurve.FLAT)
+    }
+
+    fun applyAutoEqEntry(entry: AutoEqEntry) {
+        if (applyingAutoEqPath != null) return
+        applyingAutoEqPath = entry.path
+        autoEqError = null
+        scope.launch {
+            try {
+                val profile = withContext(Dispatchers.IO) { AutoEqCatalog.load(entry) }
+                val evaluator = withContext(Dispatchers.Default) {
+                    ParametricEqualizer(sampleRate = 48_000, channelCount = 1).apply {
+                        update(profile)
+                    }
+                }
+                val preampMb = (profile.preamp * 100.0).roundToInt()
+                val hwRange = equalizerManager?.getBandLevelRange() ?: shortArrayOf(-1500, 1500)
+                val minMb = hwRange.getOrElse(0) { -1500 }.toInt()
+                val maxMb = hwRange.getOrElse(1) { 1500 }.toInt()
+
+                val mappedLevels = bandFreqs.map { freq ->
+                    val db = evaluator.responseDb(freq.toDouble().coerceIn(20.0, 20_000.0))
+                    (db * 100.0).roundToInt().coerceIn(minMb, maxMb)
+                }
+                mappedLevels.forEachIndexed { index, mb ->
+                    bandLevels[index] = mb
+                    equalizerManager?.setBandLevel(index.toShort(), mb.toShort())
+                }
+                toneBass = bandLevels[0]?.toFloat() ?: 0f
+                toneMid = bandLevels[2]?.toFloat() ?: 0f
+                toneTreble = bandLevels[4]?.toFloat() ?: 0f
+                outputGainMb = preampMb.coerceIn(-1500, 1500)
+
+                val hardwareActive = equalizerManager != null && run {
+                    if (eqEnabled) equalizerManager.setEnabled(true)
+                    equalizerManager.isEnabled()
+                }
+                if (hardwareActive) {
+                    if (autoHeadroom) equalizerManager?.setTargetGain(0)
+                    appliedAutoEqCurve = null
+                    setProcessorTuning(false, EqCurve.FLAT)
+                    appliedAutoEqTargetLabel = "Hardware 5-band"
+                } else {
+                    val curve = withContext(Dispatchers.Default) { buildAutoEqCurve(profile) }
+                    appliedAutoEqCurve = curve
+                    setProcessorTuning(eqEnabled, curve)
+                    appliedAutoEqTargetLabel = "DSP 7-band"
+                }
+
+                selectedPreset = "AutoEQ"
+                appliedAutoEqName = entry.name
+                appliedAutoEqPath = entry.path
+                appliedAutoEqPreampMb = preampMb
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                autoEqError = "Failed to apply ${entry.name}: ${error.message ?: error::class.java.simpleName}"
+            } finally {
+                applyingAutoEqPath = null
+            }
+        }
+    }
 
     fun formatDecibels(milliBels: Int): String {
         val db = milliBels / 100f
@@ -194,6 +340,9 @@ fun DspRackDialog(
                                     onCheckedChange = {
                                         eqEnabled = it
                                         equalizerManager?.setEnabled(it)
+                                        appliedAutoEqCurve?.let { curve ->
+                                            setProcessorTuning(it, curve)
+                                        }
                                     },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = MaterialTheme.colorScheme.primary,
@@ -265,6 +414,8 @@ fun DspRackDialog(
                                 TextButton(
                                     onClick = {
                                         selectedPreset = "Flat"
+                                        clearAutoEqState()
+                                        outputGainMb = 0
                                         for (i in 0 until 5) {
                                             bandLevels[i] = 0
                                             equalizerManager?.setBandLevel(i.toShort(), 0)
@@ -289,6 +440,7 @@ fun DspRackDialog(
                                             .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                             .clickable(enabled = eqEnabled) {
                                                 selectedPreset = preset
+                                                clearAutoEqState()
                                                 equalizerManager?.applyPreset(preset)
                                                 for (i in 0 until 5) {
                                                     bandLevels[i] = equalizerManager?.getBandLevel(i.toShort())?.toInt() ?: 0
@@ -307,6 +459,311 @@ fun DspRackDialog(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3b. AutoEQ Headphones Section
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Headphones,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "AutoEQ Headphones",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (autoEqCatalog.isNotEmpty()) {
+                                                    "${autoEqCatalog.size} models · jaakkopasanen/AutoEq"
+                                                } else {
+                                                    "Live curve database · jaakkopasanen/AutoEq"
+                                                },
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (autoEqCatalog.isEmpty() && !isLoadingAutoEq) {
+                                        TextButton(
+                                            onClick = { scope.launch { loadAutoEqCatalog() } },
+                                            enabled = eqEnabled
+                                        ) {
+                                            Text("Load", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    } else if (appliedAutoEqName != null) {
+                                        TextButton(
+                                            onClick = {
+                                                selectedPreset = "Flat"
+                                                clearAutoEqState()
+                                                outputGainMb = 0
+                                                for (i in 0 until 5) {
+                                                    bandLevels[i] = 0
+                                                    equalizerManager?.setBandLevel(i.toShort(), 0)
+                                                }
+                                                toneBass = 0f
+                                                toneMid = 0f
+                                                toneTreble = 0f
+                                                equalizerManager?.setFlatPreset()
+                                            }
+                                        ) {
+                                            Text("Clear", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+
+                                if (appliedAutoEqName != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "Applied: $appliedAutoEqName (${formatDecibels(appliedAutoEqPreampMb)} preamp)" +
+                                                    (appliedAutoEqTargetLabel?.let { " · $it" } ?: ""),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = autoEqQuery,
+                                    onValueChange = { autoEqQuery = it },
+                                    placeholder = {
+                                        Text("Search headphones (e.g. HD 600, XM5, AirPods)", fontSize = 12.sp)
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    },
+                                    trailingIcon = {
+                                        when {
+                                            isLoadingAutoEq -> CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            autoEqQuery.isNotEmpty() -> IconButton(
+                                                onClick = { autoEqQuery = "" }
+                                            ) {
+                                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    enabled = eqEnabled,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                if (!autoEqError.isNullOrBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = autoEqError!!,
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                autoEqError = null
+                                                scope.launch { loadAutoEqCatalog() }
+                                            }
+                                        ) {
+                                            Text("Retry", fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+
+                                if (autoEqCatalog.isNotEmpty() && autoEqMatches.isEmpty() && autoEqQuery.isNotBlank()) {
+                                    Text(
+                                        text = "No matching headphone models found.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                if (autoEqMatches.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        autoEqMatches.forEach { model ->
+                                            val single = model.entries.size == 1
+                                            val isExpanded = expandedAutoEqModel == model.name
+                                            val primary = model.entries.first()
+                                            val isModelApplied = model.entries.any { it.path == appliedAutoEqPath }
+                                            val isModelApplying = model.entries.any { it.path == applyingAutoEqPath }
+
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isModelApplied) {
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable(enabled = eqEnabled && applyingAutoEqPath == null) {
+                                                        if (single) {
+                                                            applyAutoEqEntry(primary)
+                                                        } else {
+                                                            expandedAutoEqModel = if (isExpanded) null else model.name
+                                                        }
+                                                    }
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = model.name,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                text = if (single) {
+                                                                    listOfNotNull(primary.source, primary.rig, primary.form)
+                                                                        .filter(String::isNotBlank)
+                                                                        .joinToString(" · ")
+                                                                } else {
+                                                                    "${model.entries.size} measurement profiles"
+                                                                },
+                                                                fontSize = 11.sp,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                        when {
+                                                            isModelApplying -> CircularProgressIndicator(
+                                                                modifier = Modifier.size(16.dp),
+                                                                strokeWidth = 2.dp
+                                                            )
+                                                            single && isModelApplied -> Icon(
+                                                                Icons.Rounded.CheckCircle,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            !single -> Icon(
+                                                                if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+
+                                                    if (!single && isExpanded) {
+                                                        Spacer(modifier = Modifier.height(6.dp))
+                                                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                                                        Spacer(modifier = Modifier.height(6.dp))
+                                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            model.entries.forEach { entry ->
+                                                                val entryApplied = entry.path == appliedAutoEqPath
+                                                                val entryApplying = entry.path == applyingAutoEqPath
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .clip(RoundedCornerShape(8.dp))
+                                                                        .background(
+                                                                            if (entryApplied) {
+                                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                                                            } else {
+                                                                                Color.Transparent
+                                                                            }
+                                                                        )
+                                                                        .clickable(enabled = eqEnabled && applyingAutoEqPath == null) {
+                                                                            applyAutoEqEntry(entry)
+                                                                        }
+                                                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    Column(modifier = Modifier.weight(1f)) {
+                                                                        Text(
+                                                                            text = entry.name,
+                                                                            fontSize = 12.sp,
+                                                                            fontWeight = if (entryApplied) FontWeight.Bold else FontWeight.Medium,
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                        Text(
+                                                                            text = listOfNotNull(entry.source, entry.rig, entry.form)
+                                                                                .filter(String::isNotBlank)
+                                                                                .joinToString(" · "),
+                                                                            fontSize = 10.sp,
+                                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                    }
+                                                                    when {
+                                                                        entryApplying -> CircularProgressIndicator(
+                                                                            modifier = Modifier.size(14.dp),
+                                                                            strokeWidth = 2.dp
+                                                                        )
+                                                                        entryApplied -> Icon(
+                                                                            Icons.Rounded.CheckCircle,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                            modifier = Modifier.size(16.dp)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
