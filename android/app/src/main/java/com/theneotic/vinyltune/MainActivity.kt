@@ -9,6 +9,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -19,6 +21,8 @@ import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.download.VinyltuneDownloadManager
 import com.theneotic.vinyltune.core.recognition.AcousticMusicRecognitionEngine
 import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
+import com.theneotic.vinyltune.service.AodDreamService
+import com.theneotic.vinyltune.service.FloatingMusicRecognitionService
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.VinyltuneApp
 import timber.log.Timber
@@ -30,6 +34,9 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PERMISSION_REQ_CODE = 4401
+        private const val ACTION_START_RECOGNITION = "ACTION_START_RECOGNITION"
+        private const val ACTION_OPEN_AOD = "ACTION_OPEN_AOD"
+        private const val RUNTIME_PREFS = "vinyltune_runtime_prefs"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +69,63 @@ class MainActivity : AppCompatActivity() {
 
         requestAppPermissions()
         requestContinuousAudioFocus()
+        handleLaunchIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        intent ?: return
+
+        val shouldStartRecognition =
+            intent.getBooleanExtra(ACTION_START_RECOGNITION, false) ||
+                intent.action == ACTION_START_RECOGNITION
+        if (shouldStartRecognition) {
+            intent.removeExtra(ACTION_START_RECOGNITION)
+            if (Settings.canDrawOverlays(this)) {
+                val started = FloatingMusicRecognitionService.start(this, autoStartListening = true)
+                if (!started) {
+                    Toast.makeText(this, "Unable to start music recognition", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                Toast.makeText(
+                    this,
+                    "Enable Display over other apps to use floating recognition",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        val shouldOpenAod =
+            intent.getBooleanExtra(ACTION_OPEN_AOD, false) ||
+                intent.action == ACTION_OPEN_AOD
+        if (shouldOpenAod) {
+            intent.removeExtra(ACTION_OPEN_AOD)
+            val aodEnabled = getSharedPreferences(RUNTIME_PREFS, Context.MODE_PRIVATE)
+                .getBoolean("aod_enabled", true)
+            if (!aodEnabled) {
+                Toast.makeText(this, "Enable Turntable AOD in Appearance Studio", Toast.LENGTH_SHORT).show()
+            } else {
+                val started = runCatching {
+                    startService(Intent(this, AodDreamService::class.java)) != null
+                }.getOrDefault(false)
+                if (!started) {
+                    val openedSettings = runCatching {
+                        startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+                    }.isSuccess
+                    val message = if (openedSettings) {
+                        "Select VinylTune Turntable AOD as your screen saver"
+                    } else {
+                        "Open Turntable AOD from the full-screen player"
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun requestContinuousAudioFocus() {

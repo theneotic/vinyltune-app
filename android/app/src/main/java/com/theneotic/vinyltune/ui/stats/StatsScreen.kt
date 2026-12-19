@@ -1,5 +1,8 @@
 package com.theneotic.vinyltune.ui.stats
 
+import android.content.Intent
+import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,10 +31,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import coil3.compose.rememberAsyncImagePainter
 import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
 import com.theneotic.vinyltune.core.database.entity.SongEntity
+import com.theneotic.vinyltune.data.model.Song
+import com.theneotic.vinyltune.data.stats.RankedEntry
+import com.theneotic.vinyltune.data.stats.RankedSong
+import com.theneotic.vinyltune.data.stats.ReplayPeriod
+import com.theneotic.vinyltune.data.stats.ReplaySummary
 import com.theneotic.vinyltune.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 enum class StatPeriod(val title: String, val days: Int) {
     WEEK_1("1 Week", 7),
@@ -56,9 +70,12 @@ fun StatsScreen(
     val appearance = LocalAppearance.current
     val cardRadius = appearance.customCornerRadiusDp.dp
     val artRadius = appearance.artworkShape.radius.coerceAtMost(24.dp)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedPeriod by remember { mutableStateOf(StatPeriod.ALL_TIME) }
     var isExpanded by remember { mutableStateOf(false) }
     var showWrappedDialog by remember { mutableStateOf(false) }
+    var isSharingReplay by remember { mutableStateOf(false) }
 
     // Period filtering calculation
     val filteredSongs = remember(topSongs, selectedPeriod) {
@@ -133,6 +150,109 @@ fun StatsScreen(
     val displayedSongs = if (isExpanded) filteredSongs else filteredSongs.take(10)
     val topOneSong = filteredSongs.firstOrNull()
     val topOneArtist = effectiveTopArtists.firstOrNull()
+
+    fun shareReplayCard() {
+        if (isSharingReplay) return
+        isSharingReplay = true
+        val replayPeriod = when (selectedPeriod) {
+            StatPeriod.WEEK_1 -> ReplayPeriod.THIS_WEEK
+            StatPeriod.MONTH_1, StatPeriod.MONTH_3, StatPeriod.MONTH_6 -> ReplayPeriod.THIS_MONTH
+            StatPeriod.YEAR_1 -> ReplayPeriod.THIS_YEAR
+            StatPeriod.ALL_TIME -> ReplayPeriod.ALL_TIME
+        }
+        val rankedSongs = filteredSongs.take(5).map { s ->
+            RankedSong(
+                song = Song(
+                    videoId = s.songId,
+                    title = s.title,
+                    artist = s.artistName,
+                    thumbnailUrl = s.coverUrl,
+                    artistId = s.artistId,
+                    albumId = s.albumId,
+                    albumName = s.albumTitle
+                ),
+                ms = s.totalPlayTimeMs,
+                plays = s.playCount
+            )
+        }
+        val rankedArtists = effectiveTopArtists.take(5).map { a ->
+            RankedEntry(
+                title = a.artistName,
+                subtitle = null,
+                artworkUrl = filteredSongs.firstOrNull {
+                    it.artistName.equals(a.artistName, ignoreCase = true) && !it.coverUrl.isNullOrBlank()
+                }?.coverUrl,
+                browseId = null,
+                ms = a.totalTime,
+                plays = a.totalPlays
+            )
+        }
+        val rankedAlbums = filteredSongs
+            .filter { !it.albumTitle.isNullOrBlank() }
+            .groupBy { it.albumTitle!! }
+            .map { (album, albumSongs) ->
+                RankedEntry(
+                    title = album,
+                    subtitle = albumSongs.firstOrNull()?.artistName,
+                    artworkUrl = albumSongs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,
+                    browseId = albumSongs.firstOrNull()?.albumId,
+                    ms = albumSongs.sumOf { it.totalPlayTimeMs },
+                    plays = albumSongs.sumOf { it.playCount }
+                )
+            }
+            .sortedByDescending { it.ms }
+            .take(5)
+
+        val summary = ReplaySummary(
+            period = replayPeriod,
+            label = selectedPeriod.title,
+            totalMs = periodPlayTimeMs,
+            totalPlays = periodPlays,
+            songs = rankedSongs,
+            artists = rankedArtists,
+            albums = rankedAlbums,
+            genres = emptyList(),
+            hourOfDay = List(24) { 0L },
+            busiestDay = null,
+            busiestDayMs = 0L,
+            distinctSongs = filteredSongs.size,
+            distinctArtists = uniqueArtistsCount,
+            distinctAlbums = uniqueAlbumsCount,
+            since = null
+        )
+
+        scope.launch {
+            runCatching {
+                val bitmap = renderReplayPoster(
+                    context = context,
+                    summary = summary,
+                    holder = "",
+                    memberSince = null
+                )
+                val uri = try {
+                    withContext(Dispatchers.IO) {
+                        val dir = File(context.cacheDir, "shared_replay").apply { mkdirs() }
+                        val file = File(dir, "vinyltune_replay.png")
+                        FileOutputStream(file).use { out ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        }
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share Replay Card"))
+            }.onFailure {
+                Toast.makeText(context, "Unable to share replay card", Toast.LENGTH_SHORT).show()
+            }
+            isSharingReplay = false
+        }
+    }
 
     // Chart palette colors for artist breakdown
     val chartPalette = listOf(
@@ -550,40 +670,75 @@ fun StatsScreen(
                     .fillMaxWidth()
                     .clickable { showWrappedDialog = true }
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "✨ VINYLTUNE WRAPPED",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Your Musical Year on the Turntable",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Tap to view your personalized recap & story slides",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "✨ VINYLTUNE WRAPPED",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Your Musical Year on the Turntable",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Tap to view your personalized recap & story slides",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowForward,
+                            contentDescription = "View Wrapped",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowForward,
-                        contentDescription = "View Wrapped",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
+
+                    OutlinedButton(
+                        onClick = { shareReplayCard() },
+                        enabled = !isSharingReplay,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isSharingReplay) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isSharingReplay) "Rendering Card..." else "Share Replay Card",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -745,8 +900,8 @@ fun StatsScreen(
 
     if (showWrappedDialog) {
         YearInMusicDialog(
-            totalPlayTimeMs = totalPlayTimeMs,
-            totalPlays = totalPlays,
+            totalPlayTimeMs = periodPlayTimeMs,
+            totalPlays = periodPlays,
             topArtists = effectiveTopArtists,
             topSongs = filteredSongs,
             onDismiss = { showWrappedDialog = false }
