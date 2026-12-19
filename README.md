@@ -1,88 +1,197 @@
-# Vinyltune — High-Fidelity Turntable Music Player for Android
+<div align="center">
 
-[![Platform](https://img.shields.io/badge/Platform-Android_8.0%2B_(arm64--v8a)-3DDC84?logo=android&logoColor=white)](https://github.com/theneotic/vinyltune-app)
-[![Kotlin](https://img.shields.io/badge/Language-Kotlin_2.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Compose](https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Release](https://img.shields.io/badge/Release-v5.3.0-orange)](https://github.com/theneotic/vinyltune-app/releases/tag/v5.3.0)
-[![APK Size](https://img.shields.io/badge/APK_Size-20.64_MB-brightgreen)](https://github.com/theneotic/vinyltune-app/releases/tag/v5.3.0)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<br/>
 
-> **Pure-Native Kotlin/Compose · 94/94 Live UI Customization Fields · Media3 Float DSP & USB DAC · Multi-Provider MLX/TTML Lyrics · Self-Hostable Rust Listen Together**
+<img src="android/app/src/main/res/drawable/app_logo.png" width="150" height="150" alt="Vinyltune Logo" style="border-radius: 26%" />
 
-**Vinyltune** is a pure-native, slim (`arm64-v8a`, **20.64 MB** R8-minified) Android music player combining authentic turntable aesthetics with an audiophile audio pipeline and deep live UI customization.
+<h1>Vinyltune</h1>
 
----
+<p>
+  <strong>Artisanal Turntable Aesthetics · Pure-Native Audiophile Engine · 100% Customizable UI</strong>
+  <br />
+  <em>A slim, pure-native Kotlin &amp; Jetpack Compose music player unifying the best of Vinyltune, BitChord, ArchiveTune, and Metrolist into one fast <strong>20.6 MB</strong> Android app.</em>
+</p>
 
-## Download Latest Release
+<br/>
 
-**[Download Vinyltune v5.3.0 (Signed Release APK — 20.64 MB)](https://github.com/theneotic/vinyltune-app/releases/download/v5.3.0/Vinyltune-v5.3.0-release.apk)** · [Release Notes](https://github.com/theneotic/vinyltune-app/releases/tag/v5.3.0)
+<p>
+  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.0"><img src="https://img.shields.io/badge/Release-v5.4.0-D4AF37?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117" alt="Latest release" /></a>
+  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.0"><img src="https://img.shields.io/badge/APK_Size-~20.6_MB-2ea043?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="APK size" /></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=0d1117" alt="Kotlin 2.0" /></a>
+  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white&labelColor=0d1117" alt="Jetpack Compose" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-58a6ff?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
+</p>
 
-| Property | Value |
-| :--- | :--- |
-| **Latest Version** | `v5.3.0` (`versionCode 5300`) |
-| **File Size** | `21,644,236` bytes (**`20.64 MB`** — down 82% from `114.02 MB` in `v5.1.1`) |
-| **SHA-256** | `42feae5f00a80912fc8622f4a4d1d68ad5d6135dbddec8270cf9b4a95d292cde` |
-| **ABI** | `arm64-v8a` (phone-only slim build with R8 `minifyEnabled` + `shrinkResources`) |
-| **Android Support** | Android 8.0 (API 26+) · Tested through Android 16 (API 36) |
+<p>
+  <a href="#-download"><b>Download</b></a> ·
+  <a href="#-features"><b>Features</b></a> ·
+  <a href="#-appearance-studio"><b>Appearance Studio</b></a> ·
+  <a href="#-icon-pack-showcase"><b>Icons</b></a> ·
+  <a href="#-ecosystem"><b>Ecosystem</b></a> ·
+  <a href="#-local-development"><b>Build</b></a> ·
+  <a href="#-credits--disclaimer"><b>Credits</b></a>
+</p>
 
----
-
-## Highlights & Features
-
-### Live Appearance Studio (`94 / 94` Fields Wired)
-- **Base Design Languages**: Material 3 Expressive, Frosted Glass (Kyant0 `backdrop/` AGSL shaders with API < 33 fallback), and Flat / Minimal.
-- **Themes & Typography**: OLED Pure Black, Studio Dark, Daylight Paper, System / Monet Dynamic, **Scheduled Day/Night** (with matching status-bar icon polarity), custom Hex/HSL accent, custom `.ttf`/`.otf` font loading, UI scale, corner radius, and `ContinuousCornerShape`.
-- **15 Player Layouts**: Vinyl Turntable (4 disc finishes, tonearm toggle, RPM pill), Classic Cover, Full-Bleed Sleeve, Motion Canvas, Compact Mini-Card, Lyrics Split Stage, Queue First, Audiophile Signal Chain, Minimalist Text, Waveform Stage, Landscape Split, ArchiveTune V11 Editorial, ArchiveTune V9 Morph, BitChord Glass Deck, and Metrolist Expressive.
-- **10 Backdrop Styles**: Orbiting 4-Node Mesh (auto-freeze + saturation boost), Bottom-15% Wash Blend, Frosted Cover Blur, Pure Black OLED, Solid Dynamic, Animated Album Canvas, Custom Static Image, Ambient Particle Glow, Dual-Stop Atmospheric Gradient, and 6-Node Slow Glow Orbit.
-- **6 Scrubber Styles**: Hairline Spring Capsule (`ThinSlider`), Expressive Wavy Bar, **Squiggly Wave**, **Metro Train Rail**, Minimal Precision Line, and Glowing Waveform Bar.
-- **9 MiniPlayer Styles & 5 Navigation Modes**: Floating Turntable, Compact Bar, Minimal Chrome, Expandable Drawer, Edge-Peek, Full-Width Waveform, BitChord Frosted Pill, ArchiveTune Circular Ring, Metrolist Expressive Pill; Liquid Glass Pill, Floating Pill Dock, **Apple Music Split (+ detached Search)**, Connected Dock Morph, and Compact Docked Bar.
-- **Feature Toggles & Moderation**: Every major subsystem has a live toggle; `ContentModerationStore` provides cycle-safe artist aliases, artist blocking, and AI-slop filtering. `LocalAppearance` is wired across Home, Explore, Library (Grid/List/Compact + pinch-to-zoom), Queue, DSP Rack, Stats/Replay, Downloads, Music Recognition, Player, and Lyrics.
-
-### Audio Engine, InnerTubeX & Performance
-- **Pure-Native Media3 Playback**: `OkHttpDataSource` backed by a shared HTTP/2 connection pool (`Http.client`, `ConnectionPool(20, 5m)`), custom `DefaultRenderersFactory.buildAudioSink` DSP chain (`SpatialAudioProcessor → EqualizerProcessor → TransitionFilterProcessor → EBU R128 Loudness`), `BluetoothAudioTracker`, `BluetoothA2dpMonitor`, `PauseOnMuteController`, and `DirectAudioProbe`.
-- **Native C++/JNI Targets**: Built with 16KB page-size alignment (`-Wl,-z,max-page-size=16384`) for Android 15/16 (`bitchord_analysis`, `bitchord_loopmix`, `bitchord_dsd`, `bitchord_dst`, `bitchord_exclusive`, `bitchord_usb` + static `libusb`).
-- **InnerTubeX (`core-main`)**: Multi-client resolution (`WEB_REMIX → IOS → TVHTML5_SIMPLY_EMBEDDED_PLAYER`) alongside NewPipeExtractor fallback, with `NetworkGatekeeper` unblocked by default.
-- **4-Way Parallel Downloads**: HTTP Range parallel downloads (`>= 1 MiB`) with `64 KiB` buffered I/O and throttled SQLite updates.
-- **Safe ONNX Guard**: Unused bundled `.onnx` models and `libonnxruntime*.so` are stripped from the slim APK; `VocalTracker` guards against `UnsatisfiedLinkError` and falls back to native autocorrelation DSP.
-
-### Synchronized Lyrics & Editor
-- **Multi-Provider Cascade**: BetterLyrics, Binimum, Unison, LRCLIB, lrc.red, YouLyPlus, SimpMusic, KuGou (**HTTPS**), Genius, Megalobiz, Limusic, YouTube, Embedded tags, and installed `.vinyl`/`.arch` module lyrics providers (`ModuleLyricsProvider`).
-- **Formats & Built-In Editor**: Supports LRC, Enhanced LRC, TTML, QRC, and **MLX** (`MlxFormat`), plus an in-sheet **Lyrics Editor** (`LyricsEditorDialog`: 50-step undo/redo, live tap-to-timestamp, `±0.5s` global shift, add/edit/delete lines) and `LyricsShareCard` (configurable logo).
-- **Provider Gating**: `SyncedLyricsManager` respects `enabled_lyrics_providers` toggles from Appearance Studio.
-
-### Modules, Casting, Party Mode, Recognition, Widgets & Backups
-- **`.vinyl` / `.arch` QuickJS Modules**: `ModuleMediaResolver` & `ModuleLyricsProvider` wire installed modules into `OnlineMusicRepository` and `SyncedLyricsManager`. *(Known caveat in `v5.3.0`: `ModulesManagerScreen.installBytes()` currently passes JS source to `JSONObject(...)` instead of inspecting the manifest — scheduled for `v5.3.1`.)*
-- **Multi-Protocol LAN Cast Discovery**: `MdnsCastDiscovery` (`NsdManager` for Google Cast, FCast, and DLNA/Sonos) paired with `CastDialog` from the Player's Cast pill.
-- **Listen Together**: `PartyRuntimeBridge` wires `ListenTogetherServerConfig` (self-hostable Rust server URL & protocol mode), `MetroListenTogetherCompat` (gzip protobuf), and `ListenTogether.state` into `VinyltunePlayerHost.party`.
-- **Ambient, Recognition & Widgets**: `AodDreamService` + `AodModeTileService`, `FloatingMusicRecognitionService` draggable overlay bubble (with `SYSTEM_ALERT_WINDOW` guard), and upgraded `TurntableGlanceWidget` & `CapsuleGlanceWidget` with live metadata, theme sync, and `ActionCallback` controls.
-- **Backups, Search & Diagnostics**: Room `exportSchema = true` with safe `v2+` migration policy (baseline `2.json`), `ScheduledBackupWorker` (daily/weekly/monthly rotating ZIP backups), instant **Settings Search Bar** indexing all 17 subpages, and `formatFullStackTrace()` printing complete untruncated exception chains (`16,000`-char logcat tail).
+</div>
 
 ---
 
-## Ecosystem Repositories
+> [!IMPORTANT]
+> **Vinyltune** is not affiliated with, endorsed by, or connected to YouTube, Google, Spotify, Tidal, or Apple in any way. It is distributed exclusively through **GitHub Releases** — use it at your own discretion.
 
-| Repository | Description | CI Status |
+> [!NOTE]
+> Starting with **`v5.2.0`**, Vinyltune dropped the Capacitor/WebView wrapper, duplicate Coil 2, extra ABIs, unused bundled `.onnx` models, and unused `libffmpegJNI.so` binaries — shrinking the signed `arm64-v8a` release APK from **`114.02 MB` down to `~20.6 MB` (-82%)**.
+
+---
+
+<div align="center">
+  <h2><a id="-download"></a>Download</h2>
+</div>
+
+| Release | Link | Size | ABI | Android |
+| :--- | :--- | :---: | :---: | :---: |
+| **`v5.4.0` (Latest)** | [Vinyltune-v5.4.0-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.4.0/Vinyltune-v5.4.0-release.apk) | `~20.6 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
+| **`v5.3.0` (Previous Stable)** | [Vinyltune-v5.3.0-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.3.0/Vinyltune-v5.3.0-release.apk) | `20.64 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
+
+<div align="center">
+  <a href="https://github.com/theneotic/vinyltune-app/releases/latest">
+    <img src="https://img.shields.io/badge/Download_Latest_APK-GitHub_Releases-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+  </a>
+</div>
+
+---
+
+<div align="center">
+  <h1><a id="-features"></a>Features</h1>
+</div>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+
+### Playback & Audiophile Audio
+- **Authentic Turntable Engine** — Spinning grooved vinyl platter (33⅓ / 45 RPM), tonearm toggle, RPM pill, and 4 disc finishes (*Wax, Amber Gold, Frosted Acrylic, Picture Disc*).
+- **Pure-Native Media3 Pipeline** — `OkHttpDataSource` backed by a shared HTTP/2 connection pool (`ConnectionPool(20, 5m)`), gapless playback, and custom `AudioProcessor` DSP chain (`Spatial → Equalizer → TransitionFilter → EBU R128 Loudness`).
+- **Live AutoEQ Headphones** — Searchable `AutoEqCatalog` directly inside `DspRackDialog`, applying measured headphone curves via `ParametricEqualizer` to Hardware 5-band or Float32 7-band DSP without double-EQ.
+- **Bit-Perfect USB DAC & Native C++/JNI** — Android 15/16 **16 KB page-size aligned** native targets (`bitchord_analysis`, `loopmix`, `dsd`, `dst`, `exclusive`, `usb` + static `libusb`), `BluetoothAudioTracker`, `BluetoothA2dpMonitor`, `PauseOnMuteController`, and `DirectAudioProbe`.
+- **InnerTubeX (`core-main`) + NewPipe Fallback** — Multi-client resolution (`WEB_REMIX → IOS → TVHTML5_SIMPLY_EMBEDDED_PLAYER`) with `NetworkGatekeeper` unblocked by default.
+- **4-Way Parallel Downloads** — HTTP Range parallel downloader (`>= 1 MiB`) with `64 KiB` buffered I/O, throttled Room updates, and offline FLAC/MP4 tagging.
+- **Safe ONNX Guard** — `VocalTracker` catches `UnsatisfiedLinkError` when optional `.onnx` binaries are omitted, gracefully falling back to native autocorrelation DSP.
+
+### Lyrics, AI & Share Cards
+- **14+ Provider Cascade** — BetterLyrics, Binimum, Unison, LRCLIB, lrc.red, YouLyPlus, SimpMusic, KuGou (**HTTPS**), Genius, Megalobiz, Limusic, YouTube, Embedded tags, and installed **`.vinyl`/`.arch` module lyrics providers** (`ModuleLyricsProvider`).
+- **Rich Formats** — LRC, Enhanced LRC, TTML (word/syllable sweep), QQ `QRCParser`, and Metrolist **MLX** (`MlxFormat`: `[meta]`, `[agents]`, `[songparts]`, `[romanlyrics]`, `[translatedlyrics]`, `[bg:...]`).
+- **Built-In Lyrics Editor** — `LyricsEditorDialog` with 50-step undo/redo, live tap-to-timestamp, `±0.5s` global shift, add/edit/delete lines.
+- **Shareable Lyrics Cards** — `LyricsShareModal`: pick 1–6 lyric lines, toggle **Compact Strip** vs **Story (9:16)**, toggle VinylTune logo, live `renderLyricsShareCard` preview & Android `FileProvider` share sheet.
+- **Provider Gating & Translation** — Honor `enabled_lyrics_providers` toggles plus translation/romanization controls.
+
+    </td>
+    <td width="50%" valign="top">
+
+### Customization & Experience
+- **94 / 94 Live Appearance Fields** — Zero dead toggles; every screen reads `LocalAppearance` (`Home`, `Explore`, `Library`, `Queue`, `DSP Rack`, `Stats/Replay`, `Downloads`, `Recognition`, `Player`, `Lyrics`).
+- **Kyant0 Frosted Glass & AGSL Shaders** — 31-file `backdrop/` shader pipeline with `ContinuousCornerShape` and graceful API < 33 fallback.
+- **Motion Canvas & Artist Signatures** — Multi-source animated album artwork (Apple Music, Tidal, Community, Spotify `sp_dc`) with battery/cellular heuristics.
+- **Library Flexibility & Moderation** — Grid/List/Compact modes with pinch-to-zoom (`LibraryGridPinch`), `ContentModerationStore` (cycle-safe artist aliases, artist blocking, AI-slop filter), and SponsorBlock.
+- **Instant Searchable Settings** — `SettingsSearchBar` indexes all 17 settings subpages & keywords live.
+- **Replay & Year-in-Music Posters** — Period-synced `YearInMusicDialog` + **Share Replay Card** (`renderReplayPoster` 1080×1920 PNG export) directly from `StatsScreen`.
+
+### Modules, Casting, Social & System
+- **`.vinyl` / `.arch` QuickJS Plugin Host** — `ModulesManagerScreen` inspects real `ModuleManifest` metadata via `ModuleRuntime.inspect` (fixed in `v5.4.0`), and `ModuleMediaResolver` / `ModuleLyricsProvider` route streams & lyrics live.
+- **Multi-Protocol LAN Casting** — `MdnsCastDiscovery` (`NsdManager` for Google Cast, FCast, DLNA/Sonos) paired with live `CastDialog` from the Player's Cast pill.
+- **Listen Together (Party Mode)** — `PartyRuntimeBridge` links `ListenTogetherServerConfig` (self-hostable Rust `vinyltune-server` URL & protobuf/JSON wire selector) and `MetroListenTogetherCompat` into `VinyltunePlayerHost.party`.
+- **Ambient AOD, Recognition Bubble & Widgets** — `AodDreamService` + `AodModeTileService`, draggable `FloatingMusicRecognitionService` overlay bubble, `MainActivity` Quick Settings tile deep-links (`ACTION_START_RECOGNITION` / `ACTION_OPEN_AOD`), and live `TurntableGlanceWidget` / `CapsuleGlanceWidget` (`ActionCallback` + theme sync).
+- **Scrobbling, Discord & Local Shares** — Last.fm / ListenBrainz / Teal.fm with `ScrobbleRetry` startup install, Kizzy Discord Rich Presence, SMB2/SMB3 NAS & WebDAV streaming.
+- **Safe Backups & Full Crash Diagnostics** — Room `exportSchema = true` (`2.json` baseline, no destructive `v2+` wipe), `ScheduledBackupWorker` (rotating daily/weekly/monthly ZIPs), and `formatFullStackTrace()` printing **every frame, cause & suppressed exception** with zero truncation.
+
+    </td>
+  </tr>
+</table>
+
+---
+
+<div align="center">
+  <h2><a id="-appearance-studio"></a>Appearance Studio — Live UI Matrix</h2>
+  <p><em>Switch design languages, layouts, shaders, scrubbers, miniplayers, and navigation styles live — zero restarts.</em></p>
+</div>
+
+| Customization Axis | Count | Available Options |
+| :--- | :---: | :--- |
+| **Base Design Language** | **3** | Material 3 Expressive · Frosted Glass (Haze / AGSL) · Flat / Minimal |
+| **Theme Modes** | **5** | OLED Pure Black · Studio Dark · Daylight Paper · System / Monet Dynamic · **Scheduled Day/Night** |
+| **Player Layouts** | **15** | Vinyl Turntable · Classic Cover · Full-Bleed Sleeve · Motion Canvas · Compact Mini-Card · Lyrics Split Stage · Queue First · Audiophile Signal Chain · Minimalist Text · Waveform Stage · Landscape Split · **AT V11 Editorial** · **AT V9 Morph** · **BC Glass Deck** · **ML Expressive** |
+| **Backdrop Shaders** | **10** | Orbiting 4-Node Mesh · Bottom-15% Wash · Frosted Cover Blur · Pure Black OLED · Solid Dynamic · Animated Album Canvas · Custom Static Image · Ambient Particle Glow · **Dual-Stop Gradient** · **6-Node Glow Orbit** |
+| **Scrubbers / Sliders** | **6** | Hairline Spring Capsule (`ThinSlider`) · Expressive Wavy Bar · **Squiggly Wave** · **Metro Train Rail** · Minimal Precision Line · Glowing Waveform Bar |
+| **MiniPlayer Styles** | **9** | Floating Vinyl · Compact Bar · Minimal Chrome · Expandable Drawer · Edge-Peek · Full-Width Waveform · **BC Frosted Pill** · **AT Circular Ring** · **ML Expressive Pill** |
+| **Navigation Bar Modes** | **5** | Liquid Glass Lens · Floating Pill Dock · **Apple Music Split (+Search)** · **Connected Dock Morph** · Compact Docked Bar |
+| **One-Tap Presets** | **4** | *VinylTune Default* · *BitChord Look* · *Metrolist Look* · *ArchiveTune Look* (+ JSON Import/Export) |
+
+---
+
+<div align="center">
+  <h2><a id="-icon-pack-showcase"></a>Artisan Icon Pack Showcase</h2>
+  <p><em>Switch your launcher icon dynamically in-app via Android <code>activity-alias</code> — zero duplicates bundled.</em></p>
+  <p>
+    <img src="android/app/src/main/res/drawable/ic_pack_aqua_element.png" width="76" alt="Aqua Element" />
+    <img src="android/app/src/main/res/drawable/ic_pack_blush_ribbon.png" width="76" alt="Blush Ribbon" />
+    <img src="android/app/src/main/res/drawable/ic_pack_celestial_eclipse.png" width="76" alt="Celestial Eclipse" />
+    <img src="android/app/src/main/res/drawable/ic_pack_celestial_smoke.png" width="76" alt="Celestial Smoke" />
+    <img src="android/app/src/main/res/drawable/ic_pack_cosmic_crescent.png" width="76" alt="Cosmic Crescent" />
+    <br/>
+    <img src="android/app/src/main/res/drawable/ic_pack_elegant_pastel.png" width="76" alt="Elegant Pastel" />
+    <img src="android/app/src/main/res/drawable/ic_pack_glossy_pastel.png" width="76" alt="Glossy Pastel" />
+    <img src="android/app/src/main/res/drawable/ic_pack_lavender_blossom.png" width="76" alt="Lavender Blossom" />
+    <img src="android/app/src/main/res/drawable/ic_pack_neon_pixel.png" width="76" alt="Neon Pixel" />
+    <img src="android/app/src/main/res/drawable/ic_pack_sakura_monogram.png" width="76" alt="Sakura Monogram" />
+  </p>
+</div>
+
+---
+
+<div align="center">
+  <h2><a id="-ecosystem"></a>Ecosystem Architecture</h2>
+</div>
+
+```mermaid
+flowchart LR
+    APP["vinyltune-app\nPure-Native Android Client\n(~20.6 MB · arm64-v8a)"]
+    SRV["vinyltune-server\nRust 2024 · WebSocket\nmetroproto · redb · gzip"]
+    LYR["vinyltune-lyrics\n9-Module Pure-JVM Library\nKotlin 2.0.21 · Ktor 3.0.3"]
+    MOD[".vinyl / .arch Modules\nQuickJS Sandboxed Sources"]
+
+    APP <-->|"Listen Together (wss://)"| SRV
+    APP -->|"TTML / LRC / QRC Providers"| LYR
+    APP <-->|"Streams & Lyrics"| MOD
+```
+
+| Repository | Stack | Role |
 | :--- | :--- | :--- |
-| **[vinyltune-app](https://github.com/theneotic/vinyltune-app)** | Pure-native Android phone client (`v5.3.0`, `20.64 MB`) | Green |
-| **[vinyltune-server](https://github.com/theneotic/vinyltune-server)** | Standalone Rust 2024 WebSocket Listen Together server (`metroproto`, `redb`, gzip protobuf) | Green |
-| **[vinyltune-lyrics](https://github.com/theneotic/vinyltune-lyrics)** | Standalone 9-module pure-JVM lyrics library (Kotlin `2.0.21`, Ktor `3.0.3`) | Green |
+| **[vinyltune-app](https://github.com/theneotic/vinyltune-app)** | Kotlin 2.0 · Jetpack Compose · Media3 · C++/JNI | Slim phone-only Android player |
+| **[vinyltune-server](https://github.com/theneotic/vinyltune-server)** | Rust 2024 · Tokio · Prost · `redb` · Docker | Self-hostable Listen Together sync server |
+| **[vinyltune-lyrics](https://github.com/theneotic/vinyltune-lyrics)** | Kotlin 2.0.21 · Ktor 3.0.3 · Pure JVM 17 | 9 standalone lyrics provider modules |
 
 ---
 
-## Recent Releases
+## Release History
 
-- **`v5.3.0`** — `ModuleMediaResolver` / `ModuleLyricsProvider`, `CastDialog` (`MdnsCastDiscovery`), live Glance widgets (`ActionCallback` + theme sync), `FloatingMusicRecognitionService`, `PartyRuntimeBridge`, plus all `v5.2.1` fixes (`20.64 MB`).
-- **`v5.2.1`** — Fixed `Theme.AppCompat` startup crash (`postSplashScreenTheme` + `installSplashScreen()` + `setTheme`) and added full untruncated crash stack traces (`20.58 MB`).
-- **`v5.2.0`** — Pure-native `arm64-v8a` slim migration (`114.02 MB → 20.58 MB`), R8 full mode, `94 / 94` appearance fields, 15 Player / 10 Backdrop / 6 Scrubber / 9 MiniPlayer / 5 Nav styles, HTTP/2 pool, 4-way parallel downloads, DSP chain, `core-main`, MLX + Limusic + LyricsEditor, `AodDreamService`, `ScheduledBackupWorker`, Room `2.json`, and Android 16 fixes.
+<details open>
+<summary><b>Recent Releases (v5.2.0 – v5.4.0)</b></summary>
+
+- **`v5.4.0`** — Fixed `ModulesManagerScreen` installer (`ModuleRuntime.inspect` / `ModuleManifest`), added live searchable **AutoEQ Headphones** in `DspRackDialog` (`AutoEqCatalog` + `ParametricEqualizer`), **`LyricsShareModal`** (1–6 lines, Compact Strip / Story 9:16, logo toggle, `FileProvider` share sheet), **Share Replay Poster** inside `StatsScreen` Wrapped card & period-synced `YearInMusicDialog`, and `MainActivity` Quick Settings tile deep-links (`ACTION_START_RECOGNITION` / `ACTION_OPEN_AOD`).
+- **`v5.3.0`** — Added `ModuleMediaResolver` & `ModuleLyricsProvider`, `CastDialog` (`MdnsCastDiscovery`), live Glance widgets (`ActionCallback` + theme sync), `FloatingMusicRecognitionService`, `PartyRuntimeBridge`, and all `v5.2.1` fixes (`20.64 MB`).
+- **`v5.2.1`** — Fixed `Theme.AppCompat` startup crash (`postSplashScreenTheme` + `installSplashScreen()` + `setTheme`) and replaced elided traces with full untruncated `formatFullStackTrace()` (`20.58 MB`).
+- **`v5.2.0`** — Pure-native `arm64-v8a` slim migration (`114.02 MB → 20.58 MB`), R8 full mode, `94 / 94` live Appearance Studio fields, 15 Player / 10 Backdrop / 6 Scrubber / 9 MiniPlayer / 5 Nav styles, HTTP/2 pool, 4-way parallel Range downloads, DSP chain, `core-main`, MLX + Limusic + `LyricsEditorDialog`, `AodDreamService`, `ScheduledBackupWorker`, Room `2.json` migration safety, and Android 16 fixes.
+
+</details>
 
 ---
 
-## Local Development
+## <a id="-local-development"></a>Local Development
 
 ### Prerequisites
-- JDK 17
-- Android SDK (Build Tools 35.0.0+, Compile SDK 35/36)
-- Android NDK + CMake 3.22.1 (for native `arm64-v8a` audio libraries)
+- **JDK 17**
+- **Android SDK** (Build Tools `35.0.0+`, Compile SDK `35`/`36`)
+- **Android NDK + CMake `3.22.1`** (for native `arm64-v8a` audio libraries)
 
 ### Verify Compilation (No APK)
 ```bash
@@ -90,7 +199,7 @@ cd android
 ./gradlew :app:compileDebugKotlin
 ```
 
-### Build Release APK
+### Build Signed Release APK
 ```bash
 cd android
 ./gradlew assembleRelease
@@ -98,6 +207,15 @@ cd android
 
 ---
 
-## License
+## <a id="-credits--disclaimer"></a>Credits & Disclaimer
 
-MIT © [theneotic](https://github.com/theneotic)
+Vinyltune builds upon ideas, protocols, and open-source engineering from the Android music community:
+- **[BitChord](https://github.com/kushagrasinghx/BitChord)** — USB/DSD/DSP pipeline, frosted-glass backdrop, `LyricsShareCard`, Replay poster, Listen Together JSON
+- **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** — `core-main` InnerTubeX, `.arch` QuickJS module spec, AOD & expressive layouts
+- **[Metrolist](https://github.com/MetrolistGroup/Metrolist)** — MLX format, `AutoEqCatalog`, `Squiggly`/`Metro` sliders, `metroserver` protobuf design
+- **Lyrics Sources** — LRCLIB, BetterLyrics, BiniLyrics, Unison, YouLyPlus, SimpMusic, KuGou, lrc.red, Megalobiz, Limusic, Genius
+
+<div align="center">
+  <br/>
+  <sub>MIT © <a href="https://github.com/theneotic">theneotic</a></sub>
+</div>
