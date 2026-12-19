@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.download.VinyltuneDownloadManager
 import com.theneotic.vinyltune.core.recognition.AcousticMusicRecognitionEngine
@@ -32,6 +33,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        setTheme(R.style.AppTheme_NoActionBar)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 

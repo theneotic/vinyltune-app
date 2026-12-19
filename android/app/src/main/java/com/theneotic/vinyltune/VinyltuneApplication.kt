@@ -64,7 +64,7 @@ class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                val stackTrace = android.util.Log.getStackTraceString(throwable)
+                val stackTrace = formatFullStackTrace(throwable)
                 GlobalLog.append(android.util.Log.ERROR, "CrashDump", "FATAL EXCEPTION on thread ${thread.name}: $stackTrace")
                 Timber.e(throwable, "Fatal uncaught crash intercepted on ${thread.name}")
 
@@ -77,13 +77,14 @@ class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
                     appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
                     appendLine("Android: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                     appendLine("Time: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault()).format(java.util.Date())}")
+                    @Suppress("DEPRECATION")
                     appendLine("Thread: ${thread.name} (id: ${thread.id})")
-                    appendLine("Exception: ${throwable.javaClass.name}: ${throwable.message}")
-                    appendLine("\n--- STACK TRACE ---")
+                    appendLine("Root Exception: ${throwable.javaClass.name}: ${throwable.message}")
+                    appendLine("\n--- FULL UNTRUNCATED STACK TRACE (ALL CAUSES & FRAMES) ---")
                     appendLine(stackTrace)
                     if (recentLogs.isNotBlank()) {
                         appendLine("\n--- RECENT LOGCAT ACTIVITY ---")
-                        appendLine(recentLogs.takeLast(4000))
+                        appendLine(recentLogs.takeLast(16000))
                     }
                     appendLine("==========================================")
                 }
@@ -211,6 +212,33 @@ class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
                 listOf(playbackChannel, downloadsChannel, recognitionChannel)
             )
         }
+    }
+
+    /**
+     * Formats every stack frame of [throwable], every nested cause, and every
+     * suppressed exception with zero "... N more" frame elision.
+     */
+    private fun formatFullStackTrace(throwable: Throwable): String {
+        val sb = StringBuilder()
+        val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+        fun dump(t: Throwable, label: String, indent: String) {
+            if (!visited.add(t)) {
+                sb.appendLine("${indent}${label}[CIRCULAR REFERENCE: ${t.javaClass.name}: ${t.message}]")
+                return
+            }
+            sb.appendLine("${indent}${label}${t.javaClass.name}: ${t.message}")
+            for (frame in t.stackTrace) {
+                sb.appendLine("${indent}    at ${frame.className}.${frame.methodName}(${frame.fileName ?: "Unknown"}:${frame.lineNumber})")
+            }
+            t.suppressed?.forEachIndexed { idx, sup ->
+                dump(sup, "Suppressed #${idx + 1}: ", "$indent    ")
+            }
+            t.cause?.let { cause ->
+                dump(cause, "Caused by: ", indent)
+            }
+        }
+        dump(throwable, "", "")
+        return sb.toString()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
