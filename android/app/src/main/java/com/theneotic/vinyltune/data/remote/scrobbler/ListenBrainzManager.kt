@@ -18,7 +18,7 @@ class ListenBrainzManager(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("vinyltune_listenbrainz_prefs", Context.MODE_PRIVATE)
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
@@ -237,9 +237,9 @@ class ListenBrainzManager(private val context: Context) {
                 .url(API_SUBMIT_URL)
                 .post(rootJson.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .addHeader("Authorization", "Token ${token.trim()}")
-                .addHeader("User-Agent", "Vinyltune/5.1.1")
+                .addHeader("User-Agent", "Vinyltune/5.2.0")
                 .build()
-            val c = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
+            val c = com.theneotic.vinyltune.data.Http.client.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
             c.newCall(req).execute().use { it.code }
         }
     }

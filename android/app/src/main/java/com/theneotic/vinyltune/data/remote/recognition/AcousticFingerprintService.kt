@@ -26,7 +26,7 @@ data class IdentifiedTrack(
 )
 
 class AcousticFingerprintService(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .build()

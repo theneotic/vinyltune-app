@@ -26,7 +26,7 @@ data class AppReleaseInfo(
 )
 
 class UpdateChecker(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

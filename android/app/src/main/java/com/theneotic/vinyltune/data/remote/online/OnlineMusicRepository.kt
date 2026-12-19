@@ -31,7 +31,7 @@ data class HomeDiscoveryData(
 )
 
 private class NativeStreamDownloader(proxy: Proxy? = null) : Downloader() {
-    private val client = OkHttpClient.Builder()
+    private val client = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .proxy(proxy ?: Proxy.NO_PROXY)
         .retryOnConnectionFailure(true)
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -81,7 +81,7 @@ private class NativeStreamDownloader(proxy: Proxy? = null) : Downloader() {
 
 class OnlineMusicRepository(private val context: Context) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
@@ -212,6 +212,33 @@ class OnlineMusicRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "StreamResolver", "NewPipe extraction notice for $videoId: ${e.message}")
+        }
+
+        // Strategy 1.5: InnerTubeX core-main multi-client player resolution (WEB_REMIX -> IOS -> TV)
+        try {
+            val innerTubeClients = listOf(
+                com.theneotic.vinyltune.data.innertube.core.models.YouTubeClient.WEB_REMIX,
+                com.theneotic.vinyltune.data.innertube.core.models.YouTubeClient.IOS,
+                com.theneotic.vinyltune.data.innertube.core.models.YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            )
+            for (client in innerTubeClients) {
+                val playerResult = com.theneotic.vinyltune.data.innertube.core.YouTube.player(
+                    videoId = videoId,
+                    client = client,
+                    setLogin = !cookies.isNullOrBlank()
+                ).getOrNull()
+                val bestFormat = playerResult?.streamingData?.adaptiveFormats
+                    ?.filter { it.mimeType.startsWith("audio/") && !it.url.isNullOrBlank() }
+                    ?.maxByOrNull { it.bitrate ?: 0 }
+                val coreUrl = bestFormat?.url
+                if (!coreUrl.isNullOrBlank()) {
+                    streamCache[videoId] = Pair(coreUrl, System.currentTimeMillis())
+                    GlobalLog.append(android.util.Log.INFO, "StreamResolver", "Resolved via InnerTubeX (${client.clientName}) for $videoId (${bestFormat.mimeType})")
+                    return@withContext coreUrl
+                }
+            }
+        } catch (e: Exception) {
+            GlobalLog.append(android.util.Log.WARN, "StreamResolver", "InnerTubeX core resolution notice for $videoId: ${e.message}")
         }
 
         // Strategy 2: MWEB Client with Native JavaScript Signature Deobfuscator

@@ -22,7 +22,7 @@ data class VideoVoteStats(
  */
 object ReturnYouTubeDislike {
     private val cache = ConcurrentHashMap<String, VideoVoteStats>()
-    private val client = OkHttpClient.Builder()
+    private val client = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .build()

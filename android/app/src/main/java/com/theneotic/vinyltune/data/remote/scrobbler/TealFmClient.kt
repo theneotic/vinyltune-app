@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  */
 object TealFmClient {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
-    private val client = OkHttpClient.Builder()
+    private val client = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -49,7 +49,7 @@ object TealFmClient {
                 if (durationSeconds != null && durationSeconds > 0) put("duration", durationSeconds)
                 put("playedTime", Instant.now().toString())
                 put("musicServiceBaseDomain", musicServiceDomain)
-                put("submissionClientAgent", "Vinyltune/5.1.1")
+                put("submissionClientAgent", "Vinyltune/5.2.0")
             }
             val payload = JSONObject().apply {
                 put("repo", repoDid)

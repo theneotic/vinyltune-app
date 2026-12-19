@@ -17,7 +17,7 @@ data class SponsorSegment(
 )
 
 class SponsorBlockRepository(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .build()

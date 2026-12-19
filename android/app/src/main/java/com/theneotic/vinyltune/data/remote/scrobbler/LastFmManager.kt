@@ -19,7 +19,7 @@ class LastFmManager(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("vinyltune_lastfm_prefs", Context.MODE_PRIVATE)
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
@@ -160,7 +160,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(targetEndpoint)
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
+                .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -216,7 +216,7 @@ class LastFmManager(private val context: Context) {
                 val request = Request.Builder()
                     .url(ENDPOINT_LASTFM)
                     .post(formBuilder.build())
-                    .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
+                    .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                     .build()
 
                 val response = client.newCall(request).execute()
@@ -274,7 +274,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
+                .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -338,7 +338,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
+                .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
             val response = client.newCall(request).execute()
@@ -388,7 +388,7 @@ class LastFmManager(private val context: Context) {
             val request = Request.Builder()
                 .url(getActiveEndpoint())
                 .post(formBuilder.build())
-                .addHeader("User-Agent", "ArchiveTune (https://github.com/rukamori/ArchiveTune)")
+                .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
             val response = client.newCall(request).execute()
