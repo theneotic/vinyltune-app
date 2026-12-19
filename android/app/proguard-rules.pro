@@ -47,11 +47,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class kotlin.enums.** { *; }
--if @kotlinx.serialization.Serializable enum class **
--keepclassmembers class <1> {
-    static <1>$Companion Companion;
-    kotlinx.serialization.KSerializer serializer(...);
-}
+-keep @kotlinx.serialization.Serializable enum * { *; }
 -keep,includedescriptorclasses class com.theneotic.vinyltune.**$$serializer { *; }
 -keep,includedescriptorclasses class com.my.kizzy.**$$serializer { *; }
 -dontwarn kotlinx.serialization.**
