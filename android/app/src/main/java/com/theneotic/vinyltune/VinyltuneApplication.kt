@@ -5,19 +5,27 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
+import okio.Path.Companion.toOkioPath
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.logcat.GlobalLog
 import com.theneotic.vinyltune.core.logcat.GlobalLogTree
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 typealias BitChordApplication = VinyltuneApplication
 
-class VinyltuneApplication : Application(), ImageLoaderFactory {
+class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
 
     lateinit var database: VinyltuneDatabase
         private set
@@ -29,6 +37,17 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
         const val PLAYBACK_CHANNEL_ID = VinyltunePlaybackService.CHANNEL_ID
         const val DOWNLOADS_CHANNEL_ID = "vinyltune_downloads_channel"
         const val RECOGNITION_CHANNEL_ID = "vinyltune_recognition_channel"
+
+        private val _singletonsReady = MutableStateFlow(false)
+        /** Emits true once deferred background singletons have finished initializing. */
+        val singletonsReady: StateFlow<Boolean> = _singletonsReady.asStateFlow()
+
+        /** Suspends until deferred background singletons have completed startup initialization. */
+        suspend fun awaitSingletonsReady() {
+            if (!_singletonsReady.value) {
+                _singletonsReady.first { it }
+            }
+        }
     }
 
     override fun onCreate() {
@@ -99,6 +118,7 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun initCoreSingletons() {
+        // Critical synchronous startup (must be ready before first Compose frame)
         runCatching { com.theneotic.vinyltune.data.settings.AppSettings.init(this) }
             .onFailure { Timber.w(it, "AppSettings init failed") }
 
@@ -111,26 +131,49 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
         runCatching { com.theneotic.vinyltune.core.audio.LastPlayed.init(this) }
             .onFailure { Timber.w(it, "LastPlayed init failed") }
 
-        runCatching { com.theneotic.vinyltune.data.OfflinePlaylists.init(this, "Liked Songs") }
-            .onFailure { Timber.w(it, "OfflinePlaylists init failed") }
-
-        runCatching { com.theneotic.vinyltune.data.remote.canvas.CanvasCache.init(this) }
-            .onFailure { Timber.w(it, "CanvasCache init failed") }
-
         runCatching { com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.init(this) }
             .onFailure { Timber.w(it, "SpotifyToken init failed") }
-
-        runCatching { com.theneotic.vinyltune.data.remote.together.ListenTogether.init(this) }
-            .onFailure { Timber.w(it, "ListenTogether init failed") }
 
         runCatching { com.theneotic.vinyltune.data.remote.together.PartyPersonalQueueStash.init(this) }
             .onFailure { Timber.w(it, "PartyPersonalQueueStash init failed") }
 
-        runCatching { com.theneotic.vinyltune.data.stats.ArtistFacts.init(this) }
-            .onFailure { Timber.w(it, "ArtistFacts init failed") }
+        runCatching { com.theneotic.vinyltune.core.audio.bitperfect.UsbDirectDevices.init(this) }
+            .onFailure { Timber.w(it, "UsbDirectDevices init failed") }
 
-        runCatching { com.theneotic.vinyltune.data.stats.ListeningStats.init(this) }
-            .onFailure { Timber.w(it, "ListeningStats init failed") }
+        runCatching { com.theneotic.vinyltune.data.remote.canvas.CanvasCache.init(this) }
+            .onFailure { Timber.w(it, "CanvasCache init failed") }
+
+        runCatching { com.theneotic.vinyltune.data.remote.scrobbler.ScrobbleRetry.install(this) }
+            .onFailure { Timber.w(it, "ScrobbleRetry install failed") }
+
+        runCatching { com.theneotic.vinyltune.data.innertube.core.NetworkGatekeeperControl.allowConnections() }
+
+        // Defer disk-heavy singleton initialization off main thread for faster cold launch
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        ).launch {
+            try {
+                runCatching { com.theneotic.vinyltune.data.OfflinePlaylists.init(this@VinyltuneApplication, "Liked Songs") }
+                    .onFailure { Timber.w(it, "OfflinePlaylists init failed") }
+
+                runCatching { com.theneotic.vinyltune.data.remote.together.ListenTogether.init(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "ListenTogether init failed") }
+
+                runCatching { com.theneotic.vinyltune.data.stats.ArtistFacts.init(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "ArtistFacts init failed") }
+
+                runCatching { com.theneotic.vinyltune.data.stats.ListeningStats.init(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "ListeningStats init failed") }
+
+                runCatching { com.theneotic.vinyltune.data.stats.PeerListening.init(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "PeerListening init failed") }
+
+                runCatching { com.theneotic.vinyltune.data.local.moderation.ContentModerationStore.load(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "ContentModerationStore load failed") }
+            } finally {
+                _singletonsReady.value = true
+            }
+        }
     }
 
     private fun createNotificationChannels() {
@@ -170,21 +213,20 @@ class VinyltuneApplication : Application(), ImageLoaderFactory {
         }
     }
 
-    override fun newImageLoader(): ImageLoader {
-        return ImageLoader.Builder(this)
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
             .memoryCache {
-                MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.25)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    .directory(cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizeBytes(250L * 1024L * 1024L)
                     .build()
             }
             .crossfade(150)
-            .respectCacheHeaders(false)
             .build()
     }
 }

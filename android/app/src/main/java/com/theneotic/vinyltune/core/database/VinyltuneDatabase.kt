@@ -24,7 +24,7 @@ import com.theneotic.vinyltune.core.database.entity.*
         DailyStatEntity::class
     ],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class VinyltuneDatabase : RoomDatabase() {
 
@@ -63,7 +63,11 @@ abstract class VinyltuneDatabase : RoomDatabase() {
                     "vinyltune.db"
                 )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .fallbackToDestructiveMigration()
+                // Only allow destructive rebuild from legacy v1 installs or downgrades.
+                // All schema bumps from v2+ MUST register explicit Migration(n, n+1) objects
+                // so user playlists, likes, history, and downloads are never wiped.
+                .fallbackToDestructiveMigrationFrom(1)
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
