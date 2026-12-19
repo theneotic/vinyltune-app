@@ -31,8 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.theneotic.vinyltune.core.database.entity.MusicRecognitionEntity
 import com.theneotic.vinyltune.core.recognition.AcousticMusicRecognitionEngine
 import com.theneotic.vinyltune.ui.theme.*
@@ -45,6 +46,7 @@ fun MusicRecognitionScreen(
     onAddToPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val appearance = LocalAppearance.current
     val haptic = LocalHapticFeedback.current
     val state by recognitionEngine.state.collectAsState()
 
@@ -88,7 +90,7 @@ fun MusicRecognitionScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Identify Any Music Playing Around You",
+            text = if (appearance.enableMusicRecognition) "Identify Any Music Playing Around You" else "Acoustic Recognition is turned off in Appearance Studio › Features",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
@@ -130,7 +132,7 @@ fun MusicRecognitionScreen(
                         )
                     )
                     .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    .clickable {
+                    .clickable(enabled = appearance.enableMusicRecognition) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (state is AcousticMusicRecognitionEngine.RecognitionState.Listening) {
                             recognitionEngine.stopListening()

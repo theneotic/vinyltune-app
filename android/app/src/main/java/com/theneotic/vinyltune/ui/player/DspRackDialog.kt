@@ -26,6 +26,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.theneotic.vinyltune.core.audio.equalizer.HardwareEqualizerManager
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
+import com.theneotic.vinyltune.ui.theme.BaseDesignLanguage
+import com.theneotic.vinyltune.ui.theme.LocalAppearance
 import kotlin.math.roundToInt
 
 enum class EqControlMode {
@@ -41,9 +43,13 @@ fun DspRackDialog(
     bitrate: Int?,
     onDismiss: () -> Unit
 ) {
+    val appearance = LocalAppearance.current
+    val dialogRadius = appearance.customCornerRadiusDp.coerceIn(10, 32).dp
     val presets = listOf("Vinyl Warmth", "Bass Booster", "Vocal Clarity", "Jazz Club", "Acoustic", "Flat")
     var selectedPreset by remember { mutableStateOf("Vinyl Warmth") }
-    var eqEnabled by remember { mutableStateOf(equalizerManager?.isEnabled() ?: true) }
+    var eqEnabled by remember(appearance.enableEqualizer) {
+        mutableStateOf(appearance.enableEqualizer && (equalizerManager?.isEnabled() ?: true))
+    }
     var controlMode by remember { mutableStateOf(EqControlMode.ADVANCED) }
 
     // 5 Standard Audio Bands
@@ -91,8 +97,12 @@ fun DspRackDialog(
             modifier = Modifier
                 .fillMaxWidth(0.96f)
                 .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(24.dp)),
-            color = MaterialTheme.colorScheme.surface
+                .clip(RoundedCornerShape(dialogRadius)),
+            color = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         ) {
             Column(
                 modifier = Modifier
@@ -167,7 +177,8 @@ fun DspRackDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (eqEnabled) "Equalizer Active" else "Equalizer Disabled",
+                                        text = if (!appearance.enableEqualizer) "Equalizer Turned Off in Features"
+                                        else if (eqEnabled) "Equalizer Active" else "Equalizer Disabled",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface

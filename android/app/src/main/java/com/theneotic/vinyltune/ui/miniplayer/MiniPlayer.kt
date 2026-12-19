@@ -32,19 +32,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun MiniPlayer(
     currentSong: SongEntity?,
     isPlaying: Boolean,
-    progressFraction: Float, // 0.0f to 1.0f
+    progressFraction: Float,
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
@@ -58,9 +60,34 @@ fun MiniPlayer(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val appearance = LocalAppearance.current
-    val isGlowEnabled = appearance.miniPlayerGlowEnabled && appearance.miniPlayerStyle != MiniPlayerStyle.MINIMAL_CLEAN
-    val miniHeight = if (appearance.miniPlayerStyle == MiniPlayerStyle.COMPACT_BAR) 56.dp else 64.dp
-    val miniCorner = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 18.dp else 32.dp
+    val isGlowEnabled = appearance.miniPlayerGlowEnabled &&
+        appearance.miniPlayerStyle != MiniPlayerStyle.MINIMAL_CLEAN &&
+        appearance.baseDesignLanguage != BaseDesignLanguage.FLAT_MINIMAL
+    val miniHeight = when (appearance.miniPlayerStyle) {
+        MiniPlayerStyle.COMPACT_BAR -> 54.dp
+        MiniPlayerStyle.EDGE_PEEK -> 52.dp
+        MiniPlayerStyle.EXPANDABLE_DRAWER -> 70.dp
+        MiniPlayerStyle.FULL_WIDTH_WAVEFORM -> 68.dp
+        MiniPlayerStyle.BC_GLASS_PILL -> 58.dp
+        MiniPlayerStyle.AT_CIRCULAR_WAVY -> 62.dp
+        MiniPlayerStyle.ML_EXPRESSIVE_COOKIE -> 66.dp
+        else -> 64.dp
+    }
+    val miniCorner = when (appearance.miniPlayerStyle) {
+        MiniPlayerStyle.MINIMAL_CLEAN -> 16.dp
+        MiniPlayerStyle.EXPANDABLE_DRAWER -> 24.dp
+        MiniPlayerStyle.FULL_WIDTH_WAVEFORM -> 14.dp
+        MiniPlayerStyle.BC_GLASS_PILL -> 30.dp
+        MiniPlayerStyle.AT_CIRCULAR_WAVY -> 20.dp
+        MiniPlayerStyle.ML_EXPRESSIVE_COOKIE -> 26.dp
+        else -> 32.dp
+    }
+    val outerHorizontalPad = when (appearance.miniPlayerStyle) {
+        MiniPlayerStyle.FULL_WIDTH_WAVEFORM -> 4.dp
+        MiniPlayerStyle.BC_GLASS_PILL -> 18.dp
+        else -> 14.dp
+    }
+    val edgeBiasPad = if (appearance.miniPlayerStyle == MiniPlayerStyle.EDGE_PEEK) 52.dp else 0.dp
     val primaryColor = MaterialTheme.colorScheme.primary
 
     val offsetXAnimatable = remember { Animatable(0f) }
@@ -68,7 +95,6 @@ fun MiniPlayer(
     var totalDragX by remember { mutableFloatStateOf(0f) }
     var totalDragY by remember { mutableFloatStateOf(0f) }
 
-    // Vinyl spinning rotation
     val infiniteTransition = rememberInfiniteTransition(label = "vinylSpin")
     val spinningRotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -92,10 +118,9 @@ fun MiniPlayer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(start = outerHorizontalPad + edgeBiasPad, end = outerHorizontalPad, top = 4.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Ambient Radial Glow Backdrop behind MiniPlayer Card
         if (isGlowEnabled) {
             Box(
                 modifier = Modifier
@@ -122,7 +147,6 @@ fun MiniPlayer(
             )
         }
 
-        // Swipeable & Drag-to-Dismiss MiniPlayer Surface
         Box(
             modifier = Modifier
                 .offset {
@@ -148,12 +172,10 @@ fun MiniPlayer(
                             totalDragX += dragAmount.x
                             totalDragY += dragAmount.y
                             if (totalDragY > 15f && abs(totalDragY) > abs(totalDragX) * 0.8f) {
-                                // Dragging downwards to dismiss
                                 scope.launch {
                                     offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
                                 }
                             } else if (appearance.swipeToSkipEnabled && abs(totalDragX) > abs(totalDragY)) {
-                                // Dragging horizontally to skip
                                 scope.launch {
                                     offsetXAnimatable.snapTo(offsetXAnimatable.value + dragAmount.x * 0.7f)
                                 }
@@ -161,7 +183,6 @@ fun MiniPlayer(
                         },
                         onDragEnd = {
                             if (offsetYAnimatable.value > 55f) {
-                                // Dismiss miniplayer downwards
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 scope.launch {
                                     offsetYAnimatable.animateTo(
@@ -183,28 +204,31 @@ fun MiniPlayer(
                                     onSkipNext()
                                 }
                                 scope.launch {
-                                    offsetXAnimatable.animateTo(
-                                        0f,
-                                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                                    )
-                                    offsetYAnimatable.animateTo(
-                                        0f,
-                                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                                    )
+                                    offsetXAnimatable.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                                    offsetYAnimatable.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
                                 }
                             }
                         }
                     )
                 }
         ) {
+            val isGlassMini = appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS ||
+                appearance.miniPlayerStyle == MiniPlayerStyle.BC_GLASS_PILL
             Surface(
-                shape = RoundedCornerShape(miniCorner),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-                tonalElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 2.dp else 6.dp,
-                shadowElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) 0.dp else 4.dp,
+                shape = if (isGlassMini) com.theneotic.vinyltune.ui.component.ContinuousCornerShape(50) else RoundedCornerShape(miniCorner),
+                color = when {
+                    appearance.miniPlayerStyle == MiniPlayerStyle.ML_EXPRESSIVE_COOKIE ->
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                    isGlassMini ->
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+                    else ->
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
+                },
+                tonalElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN || appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) 0.dp else 6.dp,
+                shadowElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN || appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) 0.dp else 4.dp,
                 border = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) null else androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+                    width = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) 0.8.dp else 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) 0.28f else 0.16f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -214,140 +238,154 @@ fun MiniPlayer(
                         onExpandPlayer()
                     }
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Circular Vinyl Disc with Circular Progress Ring
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            progress = { if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f) },
-                            color = primaryColor,
-                            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(48.dp)
-                        )
-
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (appearance.miniPlayerStyle == MiniPlayerStyle.EXPANDABLE_DRAWER) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .align(Alignment.CenterHorizontally)
+                                .padding(top = 5.dp)
+                                .width(34.dp)
+                                .height(3.5.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape)
-                                .rotate(if (isPlaying) spinningRotation else 0f),
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(44.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (!currentSong.coverUrl.isNullOrBlank()) {
-                                Image(
-                                    painter = rememberAsyncImagePainter(
-                                        ImageRequest.Builder(LocalContext.current)
-                                            .data(currentSong.coverUrl)
-                                            .crossfade(true)
-                                            .build()
-                                    ),
-                                    contentDescription = "MiniPlayer Artwork",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
+                            CircularProgressIndicator(
+                                progress = { if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f) },
+                                color = primaryColor,
+                                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                                strokeWidth = if (appearance.miniPlayerStyle == MiniPlayerStyle.AT_CIRCULAR_WAVY) 3.5.dp else 2.5.dp,
+                                modifier = Modifier.size(if (appearance.miniPlayerStyle == MiniPlayerStyle.AT_CIRCULAR_WAVY) 46.dp else 44.dp)
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape)
+                                    .rotate(if (isPlaying && !appearance.reduceAnimation && appearance.miniPlayerStyle == MiniPlayerStyle.FLOATING_TURNTABLE) spinningRotation else 0f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!currentSong.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(
+                                            ImageRequest.Builder(LocalContext.current)
+                                                .data(currentSong.coverUrl)
+                                                .crossfade(true)
+                                                .build()
+                                        ),
+                                        contentDescription = "MiniPlayer Artwork",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = primaryColor, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentSong.title,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = currentSong.artistName,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (appearance.miniPlayerStyle != MiniPlayerStyle.EDGE_PEEK) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSkipPrevious()
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.SkipPrevious, "Previous", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onPlayPause()
+                            },
+                            modifier = Modifier.size(40.dp).scale(playPauseScale)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryColor),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.MusicNote,
-                                    contentDescription = null,
-                                    tint = primaryColor,
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play/Pause",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // Title & Artist Name
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = currentSong.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(1.dp))
-                        Text(
-                            text = currentSong.artistName,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    // Skip Previous Button (|<<)
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSkipPrevious()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = "Previous",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    // Play/Pause Circle Button
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onPlayPause()
-                        },
-                        modifier = Modifier
-                            .size(42.dp)
-                            .scale(playPauseScale)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(primaryColor),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = "Play/Pause",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                        if (appearance.miniPlayerStyle != MiniPlayerStyle.EDGE_PEEK) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSkipNext()
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.SkipNext, "Next", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
 
-                    // Skip Next Button (>>|)
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSkipNext()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Next",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
+                    if (appearance.miniPlayerStyle == MiniPlayerStyle.FULL_WIDTH_WAVEFORM) {
+                        val safeProg = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .padding(horizontal = 10.dp, vertical = 1.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            repeat(36) { idx ->
+                                val frac = idx / 36f
+                                val h = 2f + 6f * abs(sin(idx * 0.8 + if (isPlaying) safeProg * 12.0 else 0.0)).toFloat()
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(h.dp)
+                                        .clip(CircleShape)
+                                        .background(if (frac <= safeProg) primaryColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                                )
+                            }
+                        }
                     }
                 }
             }

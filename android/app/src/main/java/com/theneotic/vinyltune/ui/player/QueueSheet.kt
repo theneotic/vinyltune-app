@@ -27,10 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.component.PlayingIndicator
+import com.theneotic.vinyltune.ui.theme.BaseDesignLanguage
+import com.theneotic.vinyltune.ui.theme.LocalAppearance
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +54,14 @@ fun QueueSheet(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val appearance = LocalAppearance.current
+    val cardRadius = appearance.customCornerRadiusDp.dp
+    val artRadius = appearance.artworkShape.radius.coerceAtMost(24.dp)
+    val sheetBg = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
 
     var isLocked by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
@@ -72,7 +82,7 @@ fun QueueSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = sheetBg,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
@@ -101,7 +111,7 @@ fun QueueSheet(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(62.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(artRadius))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                     )
 
@@ -146,8 +156,10 @@ fun QueueSheet(
             // 2. Action Pill Bar: Lock, 3-dots, Clear Queue, Track Count & Duration
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                shape = RoundedCornerShape(cardRadius),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                    alpha = if (appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) 0.35f else 0.6f
+                )
             ) {
                 Row(
                     modifier = Modifier
@@ -249,27 +261,29 @@ fun QueueSheet(
                     )
                 }
 
-                // Infinite Autoplay (∞) Toggle
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleAutoMix()
-                    },
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isAutoMixEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isAutoMixEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    if (isLoadingInfiniteRadio) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                // Infinite Autoplay (∞) Toggle — gated by Automix feature flag
+                if (appearance.enableAutomix) {
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleAutoMix()
+                        },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isAutoMixEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (isAutoMixEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         )
-                    } else {
-                        Icon(Icons.Rounded.AllInclusive, contentDescription = "Infinite Autoplay", modifier = Modifier.size(20.dp))
+                    ) {
+                        if (isLoadingInfiniteRadio) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(Icons.Rounded.AllInclusive, contentDescription = "Infinite Autoplay", modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }

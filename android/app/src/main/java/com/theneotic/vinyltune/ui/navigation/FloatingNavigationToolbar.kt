@@ -59,15 +59,18 @@ fun FloatingNavigationToolbar(
     val appearance = LocalAppearance.current
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    val tabsToShow = remember(appearance.visibleNavTabs) {
-        appearance.visibleNavTabs.map { it.toAppTab() }.ifEmpty {
-            listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.LIBRARY)
-        }
+    val tabsToShow = remember(appearance.visibleNavTabs, appearance.enableStatsDashboard) {
+        appearance.visibleNavTabs
+            .map { it.toAppTab() }
+            .filter { appearance.enableStatsDashboard || it != AppTab.STATS }
+            .ifEmpty { listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.LIBRARY) }
     }
 
     val isLight = appearance.themeMode == ThemeMode.LIGHT
     val isGlass = appearance.navBarStyle == NavBarStyle.LIQUID_GLASS_PILL && appearance.liquidGlassEnabled
     val isCompact = appearance.navBarStyle == NavBarStyle.COMPACT_EDGE
+    val isSplit = appearance.navBarStyle == NavBarStyle.AT_APPLE_MUSIC_SPLIT
+    val isConnected = appearance.navBarStyle == NavBarStyle.AT_CONNECTED_MORPH
 
     val barBgColors = when {
         isGlass -> listOf(
@@ -88,24 +91,32 @@ fun FloatingNavigationToolbar(
         )
     }
 
-    val containerShape = if (isCompact) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else CircleShape
-    val horizontalPad = if (isCompact) 0.dp else 20.dp
-    val verticalPad = if (isCompact) 0.dp else 12.dp
+    val containerShape = when {
+        isCompact -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        isConnected -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
+        else -> CircleShape
+    }
+    val horizontalPad = if (isCompact) 0.dp else if (isConnected) 14.dp else 20.dp
+    val verticalPad = if (isCompact) 0.dp else if (isConnected) 4.dp else 12.dp
     val barBorderColor = if (isGlass) {
         Color.White.copy(alpha = if (isLight) 0.55f else 0.22f)
     } else {
         MaterialTheme.colorScheme.outline.copy(alpha = if (isLight) 0.5f else 0.4f)
     }
 
-    Box(
+    val mainTabs = if (isSplit) tabsToShow.filter { it != AppTab.SEARCH } else tabsToShow
+    val showSplitSearch = isSplit && tabsToShow.contains(AppTab.SEARCH)
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPad, vertical = verticalPad),
-        contentAlignment = Alignment.Center
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (showSplitSearch) 10.dp else 0.dp)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .clip(containerShape)
                 .background(Brush.verticalGradient(colors = barBgColors))
                 .border(
@@ -117,7 +128,7 @@ fun FloatingNavigationToolbar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabsToShow.forEach { tab ->
+            mainTabs.forEach { tab ->
                 val isSelected = tab == currentTab
 
                 val iconScale by animateFloatAsState(
@@ -185,6 +196,34 @@ fun FloatingNavigationToolbar(
                         )
                     }
                 }
+            }
+        }
+
+        if (showSplitSearch) {
+            val searchSelected = currentTab == AppTab.SEARCH
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (searchSelected) primaryColor.copy(alpha = 0.22f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+                    )
+                    .border(0.8.dp, barBorderColor, CircleShape)
+                    .clickable {
+                        if (appearance.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        onTabSelected(AppTab.SEARCH)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search",
+                    tint = if (searchSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
     }

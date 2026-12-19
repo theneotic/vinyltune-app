@@ -30,8 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.theneotic.vinyltune.R
 import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
@@ -172,7 +173,16 @@ fun HomeScreen(
     }
 
     // ArchiveTune mood chips
-    val moodChips = remember { listOf("Podcasts", "Romance", "Relax", "Feel good", "Workout", "Focus") }
+    val moodChips = remember(appearance.showHomePodcasts) {
+        if (appearance.showHomePodcasts) listOf("Podcasts", "Romance", "Relax", "Feel good", "Workout", "Focus")
+        else listOf("Romance", "Relax", "Feel good", "Workout", "Focus")
+    }
+    val densitySpacing = when (appearance.homeGridDensity) {
+        HomeGridDensity.LIST -> 8.dp
+        HomeGridDensity.GRID_2COL -> 12.dp
+        HomeGridDensity.GRID_3COL -> 8.dp
+        HomeGridDensity.LARGE_CAROUSEL -> 16.dp
+    }
     var selectedMood by remember { mutableStateOf<String?>(null) }
 
     val greeting = remember {
@@ -728,8 +738,8 @@ fun HomeScreen(
             }
         }
 
-        // 6. KEEP LISTENING Section
-        if (displayKeepListening.isNotEmpty()) {
+        // 6. KEEP LISTENING Section — gated by showHomeRecentPlays
+        if (appearance.showHomeRecentPlays && displayKeepListening.isNotEmpty()) {
             item {
                 Column(modifier = Modifier.padding(top = 24.dp)) {
                     Text(
@@ -898,6 +908,36 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Listening Insights summary card — gated by showHomeInsightsCard
+        if (appearance.showHomeInsightsCard && songs.isNotEmpty()) {
+            item {
+                val totalPlays = songs.sumOf { it.playCount }
+                val totalMins = (songs.sumOf { it.totalPlayTimeMs } / 60_000L)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    shape = RoundedCornerShape(appearance.customCornerRadiusDp.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("LISTENING INSIGHTS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("$totalPlays plays • ${totalMins}m spun", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Section order: ${appearance.homeSectionOrder.take(3).joinToString(" › ") { it.label }}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Spacer(modifier = Modifier.width(densitySpacing))
+                        Icon(Icons.Rounded.AutoGraph, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                     }
                 }
             }

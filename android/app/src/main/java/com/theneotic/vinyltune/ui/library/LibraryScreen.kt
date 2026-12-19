@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,8 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*
@@ -44,11 +47,19 @@ fun LibraryScreen(
     onScanLocalFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val appearance = LocalAppearance.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val db = remember { com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context) }
     var activePlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    val pinchState = remember(appearance.libraryGridColumns) { LibraryGridPinch(appearance.libraryGridColumns) }
+    var gridColumns by remember(appearance.libraryGridColumns) {
+        mutableIntStateOf(appearance.libraryGridColumns.coerceIn(LibraryGridColumnsRange))
+    }
+    var activeViewMode by remember(appearance.libraryDefaultView) { mutableStateOf(appearance.libraryDefaultView) }
+    val cardRadius = appearance.customCornerRadiusDp.dp
+    val artRadius = appearance.artworkShape.radius.coerceAtMost(24.dp)
 
     val prefs = remember { context.getSharedPreferences("vinyltune_content_prefs", android.content.Context.MODE_PRIVATE) }
     val topSize = remember { prefs.getString("top_size", "50")?.toIntOrNull() ?: 50 }
@@ -65,7 +76,13 @@ fun LibraryScreen(
         return
     }
     var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Playlists", "Spotify", "Liked Songs", "Offline", "Artists")
+    val filters = remember(appearance.enableSpotifyIntegration) {
+        if (appearance.enableSpotifyIntegration) {
+            listOf("All", "Playlists", "Spotify", "Liked Songs", "Offline", "Artists")
+        } else {
+            listOf("All", "Playlists", "Liked Songs", "Offline", "Artists")
+        }
+    }
     val spotifyAuth = remember { com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager(context) }
     var spotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
     var spotifyPlaylists by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -100,8 +117,8 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadSpotifyPlaylists()
+    LaunchedEffect(appearance.enableSpotifyIntegration) {
+        if (appearance.enableSpotifyIntegration) loadSpotifyPlaylists()
     }
     val deduplicator = remember { com.theneotic.vinyltune.data.local.playlist.PlaylistDeduplicator(db) }
     val togetherHost = remember { com.theneotic.vinyltune.data.remote.together.MusicTogetherHost() }
@@ -131,15 +148,42 @@ fun LibraryScreen(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Music Together Live Session Button
+                // Cycle Grid / List / Compact view mode
                 IconButton(
-                    onClick = { showTogetherDialog = true },
+                    onClick = {
+                        activeViewMode = when (activeViewMode) {
+                            LibraryDefaultView.LIST -> LibraryDefaultView.GRID
+                            LibraryDefaultView.GRID -> LibraryDefaultView.COMPACT_ROWS
+                            LibraryDefaultView.COMPACT_ROWS -> LibraryDefaultView.LIST
+                        }
+                    },
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Icon(Icons.Rounded.Group, contentDescription = "Music Together", tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        imageVector = when (activeViewMode) {
+                            LibraryDefaultView.GRID -> Icons.Rounded.GridView
+                            LibraryDefaultView.COMPACT_ROWS -> Icons.Rounded.ViewHeadline
+                            LibraryDefaultView.LIST -> Icons.Rounded.ViewList
+                        },
+                        contentDescription = "Switch View",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                // Music Together Live Session Button — gated by Listen Together flag
+                if (appearance.enableListenTogether) {
+                    IconButton(
+                        onClick = { showTogetherDialog = true },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Icon(Icons.Rounded.Group, contentDescription = "Music Together", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
 
                 // Scan Local Files Button
@@ -193,8 +237,17 @@ fun LibraryScreen(
         }
 
         LazyColumn(
+            modifier = if (appearance.libraryGridPinchEnabled && activeViewMode == LibraryDefaultView.GRID) {
+                Modifier.pointerInput(pinchState) {
+                    detectTransformGestures { _, _, zoom, _ ->
+                        if (zoom != 1f) {
+                            gridColumns = pinchState.zoomBy(zoom)
+                        }
+                    }
+                }
+            } else Modifier,
             contentPadding = PaddingValues(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (activeViewMode == LibraryDefaultView.COMPACT_ROWS) 6.dp else 12.dp)
         ) {
             // Liked Songs Quick Card
             if (selectedFilter == "All" || selectedFilter == "Liked Songs") {
@@ -264,8 +317,8 @@ fun LibraryScreen(
                 }
             }
 
-            // Spotify Connected Playlists Quick Card
-            if (selectedFilter == "All" || selectedFilter == "Playlists" || selectedFilter == "Spotify") {
+            // Spotify Connected Playlists Quick Card — gated by Spotify flag
+            if (appearance.enableSpotifyIntegration && (selectedFilter == "All" || selectedFilter == "Playlists" || selectedFilter == "Spotify")) {
                 item {
                     Row(
                         modifier = Modifier
@@ -574,21 +627,65 @@ fun LibraryScreen(
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
                     }
+                } else if (activeViewMode == LibraryDefaultView.GRID) {
+                    items(playlists.chunked(gridColumns.coerceIn(2, 5))) { rowPlaylists ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowPlaylists.forEach { pl ->
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(cardRadius))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { activePlaylist = pl }
+                                        .padding(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(artRadius))
+                                            .background(MaterialTheme.colorScheme.surface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (!pl.coverUrl.isNullOrBlank()) {
+                                            Image(
+                                                painter = rememberAsyncImagePainter(pl.coverUrl),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(pl.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            repeat((gridColumns.coerceIn(2, 5) - rowPlaylists.size).coerceAtLeast(0)) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 } else {
                     items(playlists) { pl ->
+                        val compact = activeViewMode == LibraryDefaultView.COMPACT_ROWS
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(if (compact) 8.dp else cardRadius))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { activePlaylist = pl }
-                                .padding(12.dp),
+                                .padding(if (compact) 8.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .size(if (compact) 36.dp else 48.dp)
+                                    .clip(RoundedCornerShape(if (compact) 6.dp else artRadius))
                                     .background(MaterialTheme.colorScheme.surface),
                                 contentAlignment = Alignment.Center
                             ) {

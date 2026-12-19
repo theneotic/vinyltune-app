@@ -60,6 +60,7 @@ enum class SettingsSubPage {
     CONTENT,
     BEHAVIOR,
     INTEGRATIONS,
+    MODULES,
     AI_FILTER,
     NETWORK,
     STORAGE,
@@ -221,6 +222,7 @@ fun SettingsScreen(
                     SettingsSubPage.CONTENT -> "Content"
                     SettingsSubPage.BEHAVIOR -> "Behavior"
                     SettingsSubPage.INTEGRATIONS -> "Integrations"
+                    SettingsSubPage.MODULES -> "Modules (.vinyl / .arch)"
                     SettingsSubPage.AI_FILTER -> "AI & Social Filter"
                     SettingsSubPage.NETWORK -> "Internet & Privacy"
                     SettingsSubPage.STORAGE -> "Storage"
@@ -232,6 +234,13 @@ fun SettingsScreen(
                 fontSize = if (currentSubPage == SettingsSubPage.MAIN) 28.sp else 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        // Instant Search Bar on main Settings hub (Metrolist parity)
+        if (currentSubPage == SettingsSubPage.MAIN) {
+            SettingsSearchBar(
+                onOpenSubPage = { currentSubPage = it }
             )
         }
 
@@ -292,6 +301,9 @@ fun SettingsScreen(
                 }
                 SettingsSubPage.VINYL_CANVAS -> {
                     VinylCanvasSubPage()
+                }
+                SettingsSubPage.MODULES -> {
+                    ModulesManagerScreen()
                 }
                 SettingsSubPage.LYRICS -> {
                     LyricsSubPage()
@@ -468,6 +480,13 @@ private fun MainSettingsListView(
                         title = "Vinyltune Canvas",
                         subtitle = "Turntable view, disc animation & album jacket canvas",
                         onClick = { onNavigate(SettingsSubPage.VINYL_CANVAS) }
+                    )
+                    SettingsNavDivider()
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Extension,
+                        title = "Modules (.vinyl / .arch)",
+                        subtitle = "QuickJS audio/lyrics plugins, catalog & SHA-256 checks",
+                        onClick = { onNavigate(SettingsSubPage.MODULES) }
                     )
                     SettingsNavDivider()
                     SettingsNavRow(

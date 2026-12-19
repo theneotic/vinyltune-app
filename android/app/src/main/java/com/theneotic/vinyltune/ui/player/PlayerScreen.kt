@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.canvas.CanvasArtworkRepository
@@ -45,7 +45,9 @@ import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.aod.AodPlayerScreen
 import com.theneotic.vinyltune.ui.component.LoopingCanvasVideo
 import com.theneotic.vinyltune.ui.component.MeshGradientBackground
+import com.theneotic.vinyltune.ui.component.MetroSlider
 import com.theneotic.vinyltune.ui.component.NerdStatsModal
+import com.theneotic.vinyltune.ui.component.SquigglySlider
 import com.theneotic.vinyltune.ui.component.ThinSlider
 import com.theneotic.vinyltune.ui.component.VinylTurntable
 import com.theneotic.vinyltune.ui.component.WavySliderExpressive
@@ -91,6 +93,9 @@ fun PlayerScreen(
     var showAod by remember { mutableStateOf(false) }
     var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var showLyricsOffset by remember { mutableStateOf(false) }
+    var showTagEditor by remember { mutableStateOf(false) }
+    val offsetHazeState = remember { dev.chrisbanes.haze.HazeState() }
     var showTurntableMode by remember(appearance.playerDesignStyle) {
         mutableStateOf(appearance.playerDesignStyle == PlayerDesignStyle.VINYL_TURNTABLE)
     }
@@ -191,16 +196,64 @@ fun PlayerScreen(
         label = "playScale"
     )
 
+    fun dispatchSwipeAction(action: SwipeAction) {
+        when (action) {
+            SwipeAction.NONE -> Unit
+            SwipeAction.SKIP_NEXT -> onSkipNext()
+            SwipeAction.SKIP_PREV -> onSkipPrevious()
+            SwipeAction.LIKE -> onToggleFavorite()
+            SwipeAction.LYRICS -> if (appearance.showLyricsButton) showLyrics = true
+            SwipeAction.QUEUE -> if (appearance.showQueueButton) showQueueSheet = true
+            SwipeAction.CLOSE -> onDismiss()
+            SwipeAction.VOLUME_UP -> {
+                val target = (currentVolume + 1).coerceIn(streamMinVolume, streamMaxVolume)
+                currentVolume = target
+                runCatching { audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
+            }
+            SwipeAction.VOLUME_DOWN -> {
+                val target = (currentVolume - 1).coerceIn(streamMinVolume, streamMaxVolume)
+                currentVolume = target
+                runCatching { audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // 1. Dynamic Appearance Backdrop (Mesh / Cover Blur / Wash / OLED Black)
+        // 1. Dynamic Appearance Backdrop (All 8 selectable styles from §3.2)
+        val rawMeshPalette = rememberArtworkColors(imageUrl = song.coverUrl)
+        val meshPalette = remember(rawMeshPalette, appearance.meshSaturationBoost) {
+            val boost = appearance.meshSaturationBoost.coerceIn(0.4f, 1.8f)
+            com.theneotic.vinyltune.ui.component.MeshPalette(
+                rawMeshPalette.colors.map { c ->
+                    val hsv = FloatArray(3)
+                    android.graphics.Color.colorToHSV(
+                        android.graphics.Color.argb(
+                            (c.alpha * 255).toInt(),
+                            (c.red * 255).toInt(),
+                            (c.green * 255).toInt(),
+                            (c.blue * 255).toInt()
+                        ), hsv
+                    )
+                    hsv[1] = (hsv[1] * boost).coerceIn(0f, 1f)
+                    androidx.compose.ui.graphics.Color(android.graphics.Color.HSVToColor((c.alpha * 255).toInt(), hsv))
+                }
+            )
+        }
         when (appearance.backdropShaderStyle) {
             BackdropShaderStyle.PURE_BLACK_STATIC -> Unit
+            BackdropShaderStyle.SOLID_DYNAMIC -> {
+                val tint = meshPalette.colors.firstOrNull() ?: MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(tint.copy(alpha = 0.28f))
+                )
+            }
             BackdropShaderStyle.MESH_ORBITING_4NODE -> {
-                val meshPalette = rememberArtworkColors(imageUrl = song.coverUrl)
                 MeshGradientBackground(
                     palette = meshPalette,
                     trackKey = song.songId,
@@ -211,7 +264,9 @@ fun PlayerScreen(
                 )
             }
             BackdropShaderStyle.CHROMATIC_WASH_15, BackdropShaderStyle.BLURRED_COVER_GLASS -> {
-                if (!song.coverUrl.isNullOrBlank() && !appearance.reduceDynamicBlur) {
+                if (!song.coverUrl.isNullOrBlank() && !appearance.reduceDynamicBlur &&
+                    appearance.baseDesignLanguage != BaseDesignLanguage.FLAT_MINIMAL
+                ) {
                     val blurDp = (28f * appearance.blurStrength.coerceIn(0.2f, 1.4f)).dp
                     Image(
                         painter = rememberAsyncImagePainter(song.coverUrl),
@@ -220,19 +275,84 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) Modifier.blur(blurDp) else Modifier)
-                            .alpha(0.35f)
+                            .alpha(if (appearance.backdropShaderStyle == BackdropShaderStyle.CHROMATIC_WASH_15) 0.42f else 0.34f)
                     )
                 }
             }
+            BackdropShaderStyle.MOTION_CANVAS_BACKDROP -> {
+                if (!canvasVideoUrl.isNullOrBlank() && appearance.animatedCanvasEnabled) {
+                    LoopingCanvasVideo(
+                        videoUrl = canvasVideoUrl!!,
+                        modifier = Modifier.fillMaxSize().alpha(0.55f)
+                    )
+                } else {
+                    MeshGradientBackground(
+                        palette = meshPalette,
+                        trackKey = song.songId,
+                        driftMillis = appearance.meshAutoFreezeMs.toInt().coerceAtLeast(0),
+                        continuous = false,
+                        blurRadius = (56f * appearance.blurStrength.coerceIn(0.25f, 1.4f)).dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            BackdropShaderStyle.STATIC_USER_IMAGE -> {
+                val imgUri = appearance.customBackdropImageUri ?: song.coverUrl
+                if (!imgUri.isNullOrBlank()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(imgUri),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().alpha(0.45f)
+                    )
+                }
+            }
+            BackdropShaderStyle.GRADIENT_DUAL_STOP -> {
+                val top = meshPalette.colors.firstOrNull() ?: MaterialTheme.colorScheme.primary
+                val bottom = if (appearance.themeMode == ThemeMode.LIGHT) MaterialTheme.colorScheme.background else Color.Black
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(colors = listOf(top.copy(alpha = 0.55f), bottom)))
+                )
+            }
+            BackdropShaderStyle.GLOW_ORBIT_6NODE -> {
+                MeshGradientBackground(
+                    palette = meshPalette,
+                    trackKey = song.songId,
+                    driftMillis = 20_000,
+                    continuous = !appearance.reduceAnimation,
+                    blurRadius = (72f * appearance.blurStrength.coerceIn(0.3f, 1.5f)).dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            BackdropShaderStyle.PARTICLE_AMBIENT -> {
+                val accent = meshPalette.colors.firstOrNull() ?: MaterialTheme.colorScheme.primary
+                val secondary = meshPalette.colors.getOrNull(1) ?: MaterialTheme.colorScheme.secondary
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(accent.copy(alpha = 0.32f), secondary.copy(alpha = 0.14f), Color.Black),
+                                radius = 950f
+                            )
+                        )
+                )
+            }
         }
 
-        // Spotify Canvas Looping Video
-        if (!canvasVideoUrl.isNullOrBlank()) {
+        // Animated Album Canvas overlay (independent toggle per §3.2)
+        if (appearance.animatedCanvasEnabled &&
+            !canvasVideoUrl.isNullOrBlank() &&
+            appearance.backdropShaderStyle != BackdropShaderStyle.MOTION_CANVAS_BACKDROP &&
+            appearance.backdropShaderStyle != BackdropShaderStyle.PURE_BLACK_STATIC
+        ) {
             LoopingCanvasVideo(
                 videoUrl = canvasVideoUrl!!,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.35f)
+                    .alpha(0.32f)
             )
         }
 
@@ -257,23 +377,40 @@ fun PlayerScreen(
                 .padding(horizontal = 24.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .pointerInput(Unit) {
+                .pointerInput(
+                    appearance.swipeLeftAction,
+                    appearance.swipeRightAction,
+                    appearance.swipeUpAction,
+                    appearance.swipeDownAction
+                ) {
+                    var dragX = 0f
                     var dragY = 0f
                     detectDragGestures(
-                        onDragStart = { dragY = 0f },
+                        onDragStart = { dragX = 0f; dragY = 0f },
                         onDragEnd = {
-                            if (dragY > 110f) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onDismiss()
-                            } else if (dragY < -90f) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                showQueueSheet = true
+                            if (kotlin.math.abs(dragY) >= kotlin.math.abs(dragX)) {
+                                if (dragY > 110f) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dispatchSwipeAction(appearance.swipeDownAction)
+                                } else if (dragY < -90f) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dispatchSwipeAction(appearance.swipeUpAction)
+                                }
+                            } else if (appearance.swipeToSkipEnabled) {
+                                if (dragX < -100f) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dispatchSwipeAction(appearance.swipeLeftAction)
+                                } else if (dragX > 100f) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dispatchSwipeAction(appearance.swipeRightAction)
+                                }
                             }
-                            dragY = 0f
+                            dragX = 0f; dragY = 0f
                         },
-                        onDragCancel = { dragY = 0f },
+                        onDragCancel = { dragX = 0f; dragY = 0f },
                         onDrag = { change, dragAmount ->
                             change.consume()
+                            dragX += dragAmount.x
                             dragY += dragAmount.y
                         }
                     )
@@ -328,48 +465,256 @@ fun PlayerScreen(
                 }
             }
 
-            // Upper Center: Album Artwork Card / Vinyl Turntable / Lyrics
+            // Upper Center: All 11 selectable Now-Playing Stage Layouts (§3.2)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                if (showTurntableMode) {
-                    VinylTurntable(
+                val activeStage = if (showTurntableMode) PlayerDesignStyle.VINYL_TURNTABLE else appearance.playerDesignStyle
+                when (activeStage) {
+                    PlayerDesignStyle.VINYL_TURNTABLE -> VinylTurntable(
                         coverUrl = song.coverUrl,
                         isPlaying = isPlaying,
                         size = 280.dp
                     )
-                } else {
-                    val coverMod = if (appearance.fullBleedArtwork) {
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                    } else {
-                        Modifier.size(285.dp)
+                    PlayerDesignStyle.LYRICS_FOCUS -> {
+                        val activeLine = lyrics.lastOrNull { it.startTimeMs <= currentPositionMs }?.text
+                            ?: "Tap Lyrics for full synchronized view"
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showLyrics = true }
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            Text(
+                                text = activeLine,
+                                fontSize = (24f * appearance.lyricsFontScale).sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                lineHeight = (32f * appearance.lyricsFontScale).sp,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = "Tap for full word-synced lyrics",
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.55f)
+                            )
+                        }
                     }
-                    Box(
-                        modifier = coverMod
-                            .clip(RoundedCornerShape(artworkRadius))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (!song.coverUrl.isNullOrBlank()) {
-                            Image(
-                                painter = rememberAsyncImagePainter(song.coverUrl),
-                                contentDescription = song.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                    PlayerDesignStyle.QUEUE_FIRST -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(artworkRadius))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(artworkRadius))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Up Next", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            queue.take(5).forEach { qSong ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onSelectTrack(qSong) }
+                                        .padding(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = qSong.title,
+                                        fontSize = 13.sp,
+                                        color = if (qSong.songId == song.songId) MaterialTheme.colorScheme.primary else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = qSong.artistName,
+                                        fontSize = 11.sp,
+                                        color = Color.White.copy(alpha = 0.6f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
+                            }
+                            if (queue.isEmpty()) {
+                                Text("Queue is empty", fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f))
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.AUDIOPHILE_SIGNAL -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(164.dp)
+                                    .clip(RoundedCornerShape(artworkRadius))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(artworkRadius)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                                    .clickable { showNerdStatsDialog = true }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("SIGNAL CHAIN", fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = "${NerdStats.codecLabel(nerdStatsSnapshot?.mimeType)?.uppercase() ?: "OPUS"} · ${nerdStatsSnapshot?.sampleRateHz?.div(1000.0) ?: 48.0} kHz · ${nerdStatsSnapshot?.bitDepth ?: 16}-bit",
+                                    fontSize = 13.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (nerdStatsSnapshot?.isLossless == true) "Bit-exact lossless path active" else "Float DSP chain · Tap for full Nerd Stats",
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.MINIMALIST_TEXT -> {
+                        Column(
+                            horizontalAlignment = Alignment.Start,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = song.albumTitle ?: "SINGLE",
+                                fontSize = 11.sp,
+                                letterSpacing = 2.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
                             )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(80.dp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = song.title,
+                                fontSize = 36.sp,
+                                lineHeight = 40.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = song.artistName,
+                                fontSize = 18.sp,
+                                color = Color.White.copy(alpha = 0.72f)
+                            )
+                        }
+                    }
+                    PlayerDesignStyle.WAVEFORM_STAGE -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(180.dp)
+                                    .clip(RoundedCornerShape(artworkRadius))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val bars = 28
+                                val safeP = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f)
+                                repeat(bars) { idx ->
+                                    val barPos = idx.toFloat() / bars
+                                    val h = 10f + 38f * kotlin.math.abs(kotlin.math.sin((idx * 0.65) + if (isPlaying) safeP * 14.0 else 0.0)).toFloat()
+                                    Box(
+                                        modifier = Modifier
+                                            .width(4.dp)
+                                            .height(h.dp)
+                                            .clip(CircleShape)
+                                            .background(if (barPos <= safeP) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.25f))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        val coverMod = when (activeStage) {
+                            PlayerDesignStyle.COMPACT_MINI_CARD -> Modifier.size(210.dp)
+                            PlayerDesignStyle.LANDSCAPE_SPLIT -> Modifier.size(230.dp)
+                            PlayerDesignStyle.AT_V11_EDITORIAL -> Modifier.fillMaxWidth(0.92f).aspectRatio(1f)
+                            PlayerDesignStyle.AT_V9_MORPH_DECK -> Modifier.fillMaxWidth(0.90f).aspectRatio(1f)
+                            PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> Modifier.fillMaxWidth(0.88f).aspectRatio(1f)
+                            PlayerDesignStyle.APPLE_SLEEVE,
+                            PlayerDesignStyle.MOTION_CANVAS,
+                            PlayerDesignStyle.BC_DEFAULT_MESH -> Modifier.fillMaxWidth().aspectRatio(1f)
+                            else -> if (appearance.fullBleedArtwork) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(285.dp)
+                        }
+                        val stageShape = when (activeStage) {
+                            PlayerDesignStyle.BC_DEFAULT_MESH,
+                            PlayerDesignStyle.AT_V11_EDITORIAL -> com.theneotic.vinyltune.ui.component.ContinuousCornerShape(10)
+                            PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> RoundedCornerShape(32.dp)
+                            else -> RoundedCornerShape(artworkRadius)
+                        }
+                        Box(
+                            modifier = coverMod
+                                .clip(stageShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), stageShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (activeStage == PlayerDesignStyle.MOTION_CANVAS && !canvasVideoUrl.isNullOrBlank() && appearance.animatedCanvasEnabled) {
+                                LoopingCanvasVideo(videoUrl = canvasVideoUrl!!, modifier = Modifier.fillMaxSize())
+                            } else if (!song.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(song.coverUrl),
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(80.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -426,28 +771,48 @@ fun PlayerScreen(
                             onDismissRequest = { isMoreMenuOpen = false },
                             modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("AOD Ambient Display", color = MaterialTheme.colorScheme.onSurface) },
-                                leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    isMoreMenuOpen = false
-                                    showAod = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Equalizer & DSP Rack", color = MaterialTheme.colorScheme.onSurface) },
-                                leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    isMoreMenuOpen = false
-                                    showDspRack = true
-                                }
-                            )
+                            if (appearance.aodEnabled) {
+                                DropdownMenuItem(
+                                    text = { Text("AOD Ambient Display", color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        isMoreMenuOpen = false
+                                        showAod = true
+                                    }
+                                )
+                            }
+                            if (appearance.enableEqualizer) {
+                                DropdownMenuItem(
+                                    text = { Text("Equalizer & DSP Rack", color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        isMoreMenuOpen = false
+                                        showDspRack = true
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Playback Speed / RPM", color = MaterialTheme.colorScheme.onSurface) },
                                 leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     isMoreMenuOpen = false
                                     showSpeedMenu = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Lyrics Timing Offset", color = MaterialTheme.colorScheme.onSurface) },
+                                leadingIcon = { Icon(Icons.Rounded.Timer, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    showLyricsOffset = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Edit Track Tags", color = MaterialTheme.colorScheme.onSurface) },
+                                leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    showTagEditor = true
                                 }
                             )
                             DropdownMenuItem(
@@ -489,24 +854,43 @@ fun PlayerScreen(
             // Seek Bar & Time Indicators with Central Format Pill (Studio-configurable)
             Column(modifier = Modifier.fillMaxWidth()) {
                 val safeFrac = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f)
-                if (appearance.scrubberStyle == ScrubberStyle.WAVY_TURNTABLE && appearance.wavySeekbarEnabled) {
-                    WavySliderExpressive(
+                val seekToFrac: (Float) -> Unit = { frac ->
+                    val targetMs = (frac.coerceIn(0f, 1f) * durationMs.coerceAtLeast(0L)).toLong()
+                    onSeekTo(targetMs)
+                }
+                when (appearance.scrubberStyle) {
+                    ScrubberStyle.WAVY_TURNTABLE -> WavySliderExpressive(
                         value = safeFrac,
-                        onValueChange = { frac ->
-                            val targetMs = (frac.coerceIn(0f, 1f) * durationMs.coerceAtLeast(0L)).toLong()
-                            onSeekTo(targetMs)
-                        },
+                        onValueChange = seekToFrac,
                         isPlaying = isPlaying,
                         activeColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth()
                     )
-                } else {
-                    ThinSlider(
+                    ScrubberStyle.SQUIGGLY_WAVE -> SquigglySlider(
                         value = safeFrac,
-                        onValueChange = { frac ->
-                            val targetMs = (frac.coerceIn(0f, 1f) * durationMs.coerceAtLeast(0L)).toLong()
-                            onSeekTo(targetMs)
-                        },
+                        onValueChange = seekToFrac,
+                        color = MaterialTheme.colorScheme.primary,
+                        isPlaying = isPlaying,
+                        animate = !appearance.reduceAnimation,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ScrubberStyle.METRO_RAIL -> MetroSlider(
+                        value = safeFrac,
+                        onValueChange = seekToFrac,
+                        color = MaterialTheme.colorScheme.primary,
+                        isPlaying = isPlaying,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ScrubberStyle.MINIMAL_FLAT -> ThinSlider(
+                        value = safeFrac,
+                        onValueChange = seekToFrac,
+                        mixing = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ScrubberStyle.HAIRLINE_SPRING_THIN,
+                    ScrubberStyle.GLOWING_WAVEFORM -> ThinSlider(
+                        value = safeFrac,
+                        onValueChange = seekToFrac,
                         mixing = isAutoMixEnabled && appearance.scrubberBeatPulse,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -549,8 +933,24 @@ fun PlayerScreen(
                                     letterSpacing = 1.sp,
                                     color = Color.White
                                 )
+                                if (appearance.showRpmIndicator && showTurntableMode) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "• $speedLabel",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
+                    } else if (appearance.showRpmIndicator && showTurntableMode) {
+                        Text(
+                            text = speedLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
                     Text(text = formattedDuration, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
@@ -771,7 +1171,9 @@ fun PlayerScreen(
                     )
                 }
 
-                // Output Selector Pill: [ Speaker ]
+                // Output / Cast Selector Pill — respects showCastButton + cast protocol flags + transportSlots
+                val anyCastEnabled = appearance.enableGoogleCast || appearance.enableFCast || appearance.enableDlna
+                if (appearance.showCastButton || appearance.transportSlots.contains(TransportSlot.CAST) || anyCastEnabled) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
@@ -788,12 +1190,13 @@ fun PlayerScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Speaker",
+                            text = if (anyCastEnabled && appearance.showCastButton) "Cast / Out" else "Speaker",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
                         )
                     }
+                }
                 }
             }
         }
@@ -914,6 +1317,29 @@ fun PlayerScreen(
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(20.dp)
+            )
+        }
+
+        if (showLyricsOffset) {
+            LyricsOffsetSheet(
+                hazeState = offsetHazeState,
+                onDismiss = { showLyricsOffset = false }
+            )
+        }
+
+        if (showTagEditor) {
+            com.theneotic.vinyltune.ui.component.TagEditorSheet(
+                song = song,
+                onDismiss = { showTagEditor = false },
+                onSaveSongTags = { updated ->
+                    showTagEditor = false
+                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+                                .songDao().upsertSong(updated)
+                        }
+                    }
+                }
             )
         }
     }

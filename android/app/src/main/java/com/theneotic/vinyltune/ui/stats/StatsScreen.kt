@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*
@@ -53,6 +53,9 @@ fun StatsScreen(
     onShuffleTopSongs: ((List<SongEntity>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val appearance = LocalAppearance.current
+    val cardRadius = appearance.customCornerRadiusDp.dp
+    val artRadius = appearance.artworkShape.radius.coerceAtMost(24.dp)
     var selectedPeriod by remember { mutableStateOf(StatPeriod.ALL_TIME) }
     var isExpanded by remember { mutableStateOf(false) }
     var showWrappedDialog by remember { mutableStateOf(false) }
@@ -169,11 +172,18 @@ fun StatsScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = onOpenAccountSync,
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = MaterialTheme.colorScheme.primary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showWrappedDialog = true }) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Replay", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    IconButton(
+                        onClick = onOpenAccountSync,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(Icons.Rounded.CloudSync, contentDescription = "Sync", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

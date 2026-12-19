@@ -23,8 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.theneotic.vinyltune.core.database.entity.DownloadEntity
 import com.theneotic.vinyltune.core.download.VinyltuneDownloadManager
 import com.theneotic.vinyltune.ui.theme.*
@@ -37,6 +38,8 @@ fun DownloadsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val appearance = LocalAppearance.current
+    val cardRadius = appearance.customCornerRadiusDp.dp
     val totalDownloadedBytes = remember(downloads) {
         downloads.sumOf { it.downloadedBytes }
     }
@@ -83,11 +86,17 @@ fun DownloadsScreen(
 
         // Storage Usage Gauge Card
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(cardRadius),
+            colors = CardDefaults.cardColors(
+                containerColor = if (appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) {
+                    MaterialTheme.colorScheme.surface
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(cardRadius))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.ui.theme.*

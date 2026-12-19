@@ -331,6 +331,42 @@ fun VinyltuneApp(
         }
     }
 
+    // Redirect away from Replay/Stats if disabled in Appearance Studio › Features
+    LaunchedEffect(appearance.enableStatsDashboard, currentTab) {
+        if (!appearance.enableStatsDashboard && currentTab == AppTab.STATS) {
+            currentTab = AppTab.HOME
+        }
+    }
+
+    // Sync runtime feature & widget theme flags to shared prefs so services/widgets/AOD stay aligned
+    LaunchedEffect(appearance) {
+        runCatching {
+            val prefs = context.getSharedPreferences("vinyltune_runtime_prefs", android.content.Context.MODE_PRIVATE)
+            prefs.edit()
+                .putBoolean("aod_enabled", appearance.aodEnabled)
+                .putBoolean("aod_auto_start_screen_off", appearance.aodAutoStartScreenOff)
+                .putBoolean("ios_held_context_menus", appearance.iosHeldContextMenus)
+                .putBoolean("sync_glance_widget_theme", appearance.syncGlanceWidgetTheme)
+                .putBoolean("enable_automix", appearance.enableAutomix)
+                .putBoolean("enable_crossfade", appearance.enableCrossfade)
+                .putBoolean("enable_equalizer", appearance.enableEqualizer)
+                .putBoolean("enable_discord_rpc", appearance.enableDiscordRpc)
+                .putBoolean("enable_google_cast", appearance.enableGoogleCast)
+                .putBoolean("enable_fcast", appearance.enableFCast)
+                .putBoolean("enable_dlna", appearance.enableDlna)
+                .putBoolean("enable_ai_translation", appearance.enableAiTranslation)
+                .putBoolean("enable_listen_together", appearance.enableListenTogether)
+                .putBoolean("enable_spotify", appearance.enableSpotifyIntegration)
+                .putBoolean("enable_music_recognition", appearance.enableMusicRecognition)
+                .putBoolean("lyrics_auto_translate", appearance.lyricsAutoTranslate)
+                .putBoolean("lyrics_auto_romanize", appearance.lyricsAutoRomanize)
+                .putString("enabled_lyrics_providers", appearance.enabledLyricsProviders.joinToString(","))
+                .putString("widget_theme_mode", appearance.themeMode.name)
+                .putString("widget_accent", appearance.accentPalette.name)
+                .apply()
+        }
+    }
+
     val progressFraction = if (durationMs > 0) {
         (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f

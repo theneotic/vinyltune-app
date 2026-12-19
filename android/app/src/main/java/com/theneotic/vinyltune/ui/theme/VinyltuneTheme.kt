@@ -136,8 +136,19 @@ fun VinyltuneTheme(
     )
 
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val isScheduledDark = remember(appearance.themeMode, appearance.scheduledDarkMode, appearance.darkStartHour, appearance.darkEndHour) {
+        if (!appearance.scheduledDarkMode && appearance.themeMode != ThemeMode.SCHEDULED) {
+            false
+        } else {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val start = appearance.darkStartHour
+            val end = appearance.darkEndHour
+            if (start <= end) hour in start until end else (hour >= start || hour < end)
+        }
+    }
     val colorScheme = when (appearance.themeMode) {
-        ThemeMode.LIGHT -> lightColors
+        ThemeMode.LIGHT -> if (appearance.scheduledDarkMode && isScheduledDark) darkColors else lightColors
+        ThemeMode.SCHEDULED -> if (isScheduledDark) darkColors else lightColors
         ThemeMode.SYSTEM_DYNAMIC -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (isSystemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -170,7 +181,8 @@ fun VinyltuneTheme(
                 it.statusBarColor = colorScheme.background.toArgb()
                 @Suppress("DEPRECATION")
                 it.navigationBarColor = colorScheme.background.toArgb()
-                val isLightMode = appearance.themeMode == ThemeMode.LIGHT ||
+                val isLightMode = (appearance.themeMode == ThemeMode.LIGHT && !(appearance.scheduledDarkMode && isScheduledDark)) ||
+                    (appearance.themeMode == ThemeMode.SCHEDULED && !isScheduledDark) ||
                     (appearance.themeMode == ThemeMode.SYSTEM_DYNAMIC && !isSystemDark)
                 WindowCompat.getInsetsController(it, view).apply {
                     isAppearanceLightStatusBars = isLightMode

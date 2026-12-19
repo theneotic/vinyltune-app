@@ -46,6 +46,7 @@ private enum class StudioSection(val label: String) {
     PLAYER("Player & Blur"),
     LAYOUT("Layout & Modules"),
     LYRICS("Lyrics UI"),
+    FEATURES("Features & Providers"),
     AOD("AOD & Motion")
 }
 
@@ -219,6 +220,28 @@ fun AppearanceStudioScreen(
                         }
 
                         StudioSection.COLORS -> {
+                            StudioGroupCard("Base Design Language") {
+                                FlowChipGroup(
+                                    items = BaseDesignLanguage.entries,
+                                    selected = appearance.baseDesignLanguage,
+                                    labelOf = { it.displayName },
+                                    onSelect = { lang ->
+                                        onAppearanceChanged(
+                                            appearance.copy(
+                                                baseDesignLanguage = lang,
+                                                liquidGlassEnabled = lang == BaseDesignLanguage.FROSTED_GLASS,
+                                                reduceDynamicBlur = lang == BaseDesignLanguage.FLAT_MINIMAL
+                                            )
+                                        )
+                                    }
+                                )
+                                Text(
+                                    appearance.baseDesignLanguage.subtitle,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
                             StudioGroupCard("Surface Theme Mode") {
                                 FlowChipGroup(
                                     items = ThemeMode.entries,
@@ -226,6 +249,20 @@ fun AppearanceStudioScreen(
                                     labelOf = { it.displayName },
                                     onSelect = { onAppearanceChanged(appearance.copy(themeMode = it)) }
                                 )
+                                if (appearance.themeMode == ThemeMode.SCHEDULED) {
+                                    StudioSliderRow(
+                                        label = "Dark Mode Starts (${appearance.darkStartHour}:00)",
+                                        value = appearance.darkStartHour.toFloat(),
+                                        range = 0f..23f,
+                                        onValueChange = { onAppearanceChanged(appearance.copy(darkStartHour = it.roundToInt())) }
+                                    )
+                                    StudioSliderRow(
+                                        label = "Dark Mode Ends (${appearance.darkEndHour}:00)",
+                                        value = appearance.darkEndHour.toFloat(),
+                                        range = 0f..23f,
+                                        onValueChange = { onAppearanceChanged(appearance.copy(darkEndHour = it.roundToInt())) }
+                                    )
+                                }
                             }
 
                             StudioGroupCard("Accent Color & Custom Picker") {
@@ -427,7 +464,7 @@ fun AppearanceStudioScreen(
                                         onAppearanceChanged(
                                             appearance.copy(
                                                 scrubberStyle = it,
-                                                wavySeekbarEnabled = it == ScrubberStyle.WAVY_TURNTABLE || it == ScrubberStyle.GLOWING_WAVEFORM
+                                                wavySeekbarEnabled = it == ScrubberStyle.WAVY_TURNTABLE || it == ScrubberStyle.SQUIGGLY_WAVE || it == ScrubberStyle.GLOWING_WAVEFORM
                                             )
                                         )
                                     }
@@ -517,6 +554,39 @@ fun AppearanceStudioScreen(
                                 StudioSwitchRow("Pinch-to-Zoom Library Grid", "Pinch gesture resizes grid columns", appearance.libraryGridPinchEnabled) {
                                     onAppearanceChanged(appearance.copy(libraryGridPinchEnabled = it))
                                 }
+                                Text("Library Default View", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(
+                                    items = LibraryDefaultView.entries,
+                                    selected = appearance.libraryDefaultView,
+                                    labelOf = { it.displayName },
+                                    onSelect = { onAppearanceChanged(appearance.copy(libraryDefaultView = it)) }
+                                )
+                                Text("Home Grid Density", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(
+                                    items = HomeGridDensity.entries,
+                                    selected = appearance.homeGridDensity,
+                                    labelOf = { it.displayName },
+                                    onSelect = { onAppearanceChanged(appearance.copy(homeGridDensity = it)) }
+                                )
+                            }
+
+                            StudioGroupCard("Player Swipe Gestures") {
+                                Text("Swipe Left", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(SwipeAction.entries, appearance.swipeLeftAction, { it.displayName }) {
+                                    onAppearanceChanged(appearance.copy(swipeLeftAction = it))
+                                }
+                                Text("Swipe Right", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(SwipeAction.entries, appearance.swipeRightAction, { it.displayName }) {
+                                    onAppearanceChanged(appearance.copy(swipeRightAction = it))
+                                }
+                                Text("Swipe Up", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(SwipeAction.entries, appearance.swipeUpAction, { it.displayName }) {
+                                    onAppearanceChanged(appearance.copy(swipeUpAction = it))
+                                }
+                                Text("Swipe Down", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(SwipeAction.entries, appearance.swipeDownAction, { it.displayName }) {
+                                    onAppearanceChanged(appearance.copy(swipeDownAction = it))
+                                }
                             }
 
                             StudioGroupCard("Home Screen Sections (What Should Be Shown)") {
@@ -599,6 +669,103 @@ fun AppearanceStudioScreen(
                                 }
                                 StudioSwitchRow("Auto-Romanize CJK / Cyrillic Script", "Show Pinyin, Romaji & Hangul automatically", appearance.lyricsAutoRomanize) {
                                     onAppearanceChanged(appearance.copy(lyricsAutoRomanize = it))
+                                }
+                                Text("Lyrics Overlay Position", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                FlowChipGroup(LyricsOverlayPosition.entries, appearance.lyricsOverlayPosition, { it.displayName }) {
+                                    onAppearanceChanged(appearance.copy(lyricsOverlayPosition = it))
+                                }
+                            }
+                        }
+
+                        StudioSection.FEATURES -> {
+                            StudioGroupCard("Feature Toggles (Pick What You Want)") {
+                                StudioSwitchRow("Automix DJ Transitions (Beta)", "Beat-matching & tempo stretch crossfade", appearance.enableAutomix) {
+                                    onAppearanceChanged(appearance.copy(enableAutomix = it))
+                                }
+                                StudioSwitchRow("Gapless Crossfade (0–12s)", null, appearance.enableCrossfade) {
+                                    onAppearanceChanged(appearance.copy(enableCrossfade = it))
+                                }
+                                StudioSwitchRow("Equalizer & Spatial DSP", null, appearance.enableEqualizer) {
+                                    onAppearanceChanged(appearance.copy(enableEqualizer = it))
+                                }
+                                StudioSwitchRow("Spotify Account & Importer", null, appearance.enableSpotifyIntegration) {
+                                    onAppearanceChanged(appearance.copy(enableSpotifyIntegration = it))
+                                }
+                                StudioSwitchRow("Discord Rich Presence", null, appearance.enableDiscordRpc) {
+                                    onAppearanceChanged(appearance.copy(enableDiscordRpc = it))
+                                }
+                                StudioSwitchRow("Listen Together (Metroserver)", null, appearance.enableListenTogether) {
+                                    onAppearanceChanged(appearance.copy(enableListenTogether = it))
+                                }
+                                StudioSwitchRow("Google Cast", null, appearance.enableGoogleCast) {
+                                    onAppearanceChanged(appearance.copy(enableGoogleCast = it))
+                                }
+                                StudioSwitchRow("FCast Receiver", null, appearance.enableFCast) {
+                                    onAppearanceChanged(appearance.copy(enableFCast = it))
+                                }
+                                StudioSwitchRow("DLNA / Sonos Renderers", null, appearance.enableDlna) {
+                                    onAppearanceChanged(appearance.copy(enableDlna = it))
+                                }
+                                StudioSwitchRow("AI Lyrics Translation", null, appearance.enableAiTranslation) {
+                                    onAppearanceChanged(appearance.copy(enableAiTranslation = it))
+                                }
+                                StudioSwitchRow("Music Recognition (Shazam)", null, appearance.enableMusicRecognition) {
+                                    onAppearanceChanged(appearance.copy(enableMusicRecognition = it))
+                                }
+                                StudioSwitchRow("Stats & Replay Dashboard", null, appearance.enableStatsDashboard) {
+                                    onAppearanceChanged(appearance.copy(enableStatsDashboard = it))
+                                }
+                            }
+
+                            StudioGroupCard("Lyrics Providers Priority (11 Sources)") {
+                                DEFAULT_LYRICS_PROVIDER_ORDER.forEach { provider ->
+                                    val enabled = provider in appearance.enabledLyricsProviders
+                                    val idx = appearance.enabledLyricsProviders.indexOf(provider)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = enabled,
+                                            onCheckedChange = { check ->
+                                                val list = appearance.enabledLyricsProviders.toMutableList()
+                                                if (check && provider !in list) list.add(provider)
+                                                else if (!check && list.size > 1) list.remove(provider)
+                                                onAppearanceChanged(appearance.copy(enabledLyricsProviders = list))
+                                            }
+                                        )
+                                        Text(
+                                            provider.replace("_", " "),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (enabled) {
+                                            IconButton(
+                                                onClick = {
+                                                    if (idx > 0) {
+                                                        val list = appearance.enabledLyricsProviders.toMutableList()
+                                                        list[idx] = list[idx - 1].also { list[idx - 1] = list[idx] }
+                                                        onAppearanceChanged(appearance.copy(enabledLyricsProviders = list))
+                                                    }
+                                                },
+                                                enabled = idx > 0
+                                            ) {
+                                                Icon(Icons.Rounded.KeyboardArrowUp, "Move up")
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    if (idx in 0 until appearance.enabledLyricsProviders.size - 1) {
+                                                        val list = appearance.enabledLyricsProviders.toMutableList()
+                                                        list[idx] = list[idx + 1].also { list[idx + 1] = list[idx] }
+                                                        onAppearanceChanged(appearance.copy(enabledLyricsProviders = list))
+                                                    }
+                                                },
+                                                enabled = idx in 0 until appearance.enabledLyricsProviders.size - 1
+                                            ) {
+                                                Icon(Icons.Rounded.KeyboardArrowDown, "Move down")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -717,6 +884,12 @@ private fun LiveAppearancePreviewCard(
         BackdropShaderStyle.MESH_ORBITING_4NODE -> accent.copy(alpha = 0.28f)
         BackdropShaderStyle.CHROMATIC_WASH_15 -> accent.copy(alpha = 0.18f)
         BackdropShaderStyle.BLURRED_COVER_GLASS -> accent.copy(alpha = 0.22f)
+        BackdropShaderStyle.SOLID_DYNAMIC -> accent.copy(alpha = 0.32f)
+        BackdropShaderStyle.MOTION_CANVAS_BACKDROP -> accent.copy(alpha = 0.26f)
+        BackdropShaderStyle.STATIC_USER_IMAGE -> accent.copy(alpha = 0.15f)
+        BackdropShaderStyle.PARTICLE_AMBIENT -> accent.copy(alpha = 0.24f)
+        BackdropShaderStyle.GRADIENT_DUAL_STOP -> accent.copy(alpha = 0.30f)
+        BackdropShaderStyle.GLOW_ORBIT_6NODE -> accent.copy(alpha = 0.34f)
     }
     val baseSurface = if (appearance.themeMode == ThemeMode.LIGHT) Color(0xFFF5F5F7) else Color(0xFF0A0B0E)
     val contentOnPreview = if (appearance.themeMode == ThemeMode.LIGHT) Color.Black else Color.White
@@ -746,10 +919,20 @@ private fun LiveAppearancePreviewCard(
                 Icon(
                     imageVector = when (appearance.playerDesignStyle) {
                         PlayerDesignStyle.VINYL_TURNTABLE -> Icons.Rounded.Album
+                        PlayerDesignStyle.CLASSIC_COVER -> Icons.Rounded.LibraryMusic
                         PlayerDesignStyle.MOTION_CANVAS -> Icons.Rounded.MotionPhotosAuto
+                        PlayerDesignStyle.COMPACT_MINI_CARD -> Icons.Rounded.ViewCompact
                         PlayerDesignStyle.AUDIOPHILE_SIGNAL -> Icons.Rounded.GraphicEq
                         PlayerDesignStyle.LYRICS_FOCUS -> Icons.Rounded.Lyrics
+                        PlayerDesignStyle.QUEUE_FIRST -> Icons.Rounded.QueueMusic
+                        PlayerDesignStyle.MINIMALIST_TEXT -> Icons.Rounded.TextFields
+                        PlayerDesignStyle.WAVEFORM_STAGE -> Icons.Rounded.Equalizer
+                        PlayerDesignStyle.LANDSCAPE_SPLIT -> Icons.Rounded.Splitscreen
                         PlayerDesignStyle.APPLE_SLEEVE -> Icons.Rounded.MusicNote
+        PlayerDesignStyle.AT_V11_EDITORIAL -> Icons.Rounded.AutoAwesomeMosaic
+        PlayerDesignStyle.AT_V9_MORPH_DECK -> Icons.Rounded.RoundedCorner
+        PlayerDesignStyle.BC_DEFAULT_MESH -> Icons.Rounded.BlurOn
+        PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> Icons.Rounded.DashboardCustomize
                     },
                     contentDescription = null,
                     tint = accent,

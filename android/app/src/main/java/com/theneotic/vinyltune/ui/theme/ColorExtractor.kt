@@ -8,8 +8,10 @@ import android.media.MediaMetadataRetriever
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.palette.graphics.Palette
-import coil.ImageLoader
-import coil.request.ImageRequest
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -30,14 +32,14 @@ object ColorExtractor {
 
         if (!url.isNullOrBlank()) {
             try {
-                val loader = (context.applicationContext as? coil.ImageLoaderFactory)?.newImageLoader() ?: ImageLoader(context)
+                val loader = SingletonImageLoader.get(context)
                 val request = ImageRequest.Builder(context)
                     .data(url)
                     .allowHardware(false)
                     .size(128)
                     .build()
                 val result = loader.execute(request)
-                bitmap = (result.drawable as? BitmapDrawable)?.bitmap
+                bitmap = result.image?.toBitmap()
             } catch (_: Exception) {}
         }
 
