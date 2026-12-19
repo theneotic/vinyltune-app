@@ -242,6 +242,30 @@ class SyncedLyricsManager(private val context: Context) {
             } catch (ignored: Exception) {}
         }
 
+        // 0. Installed .vinyl / .arch Module lyrics providers (highest priority when enabled)
+        if (isProviderEnabled("MODULE")) {
+            runCatching {
+                com.theneotic.vinyltune.data.remote.lyrics.providers.ModuleLyricsProvider.fetch(
+                    context = context,
+                    title = cleanTitle,
+                    artist = cleanArtist,
+                    durationSec = durationSec,
+                )
+            }.getOrNull()?.let { mod ->
+                val arr = JSONArray()
+                parseLrcLines(mod.syncedLyrics.orEmpty()).forEach { ln ->
+                    arr.put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+                }
+                return@withContext JSONObject()
+                    .put("hasSynced", arr.length() > 0)
+                    .put("plain", mod.plainLyrics.orEmpty())
+                    .put("lines", arr)
+                    .put("trackName", mod.trackName)
+                    .put("artistName", mod.artistName)
+                    .put("provider", mod.providerName)
+            }
+        }
+
         // 1. Preferred Multi-Provider Query (ArchiveTune Registry)
         try {
             val providerMatch = LyricsProviderRegistry.fetchFirstAvailableLyrics(

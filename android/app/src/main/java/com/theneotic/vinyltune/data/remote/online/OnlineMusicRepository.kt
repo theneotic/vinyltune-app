@@ -164,6 +164,10 @@ class OnlineMusicRepository(private val context: Context) {
                 val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
                 val song = db.songDao().getSongById(videoId)
                 if (song != null) {
+                    com.theneotic.vinyltune.core.modules.ModuleMediaResolver.resolveStreamUrl(context, song.title, song.artistName, 0)?.let {
+                        streamCache[videoId] = Pair(it, System.currentTimeMillis())
+                        return@withContext it
+                    }
                     val searchResults = searchOnlineTyped("${song.title} ${song.artistName}", FILTER_SONG)
                     val targetSong = searchResults.filterIsInstance<SearchItemResult.Song>().firstOrNull()
                     if (targetSong != null) {
