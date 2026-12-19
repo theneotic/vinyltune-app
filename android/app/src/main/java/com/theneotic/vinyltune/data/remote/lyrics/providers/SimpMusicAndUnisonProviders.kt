@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class SimpMusicLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -102,7 +102,7 @@ class SimpMusicLyricsProvider(
 }
 
 class UnisonLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -123,7 +123,7 @@ class UnisonLyricsProvider(
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune")
+                .header("User-Agent", "VinylTune")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -154,7 +154,7 @@ class UnisonLyricsProvider(
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune")
+                .header("User-Agent", "VinylTune")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -201,7 +201,7 @@ class UnisonLyricsProvider(
 }
 
 class MegalobizLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .followRedirects(true)

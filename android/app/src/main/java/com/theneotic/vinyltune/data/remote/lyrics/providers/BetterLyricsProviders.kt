@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class BetterLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -33,7 +33,7 @@ class BetterLyricsProvider(
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune/1.0 (Android)")
+                .header("User-Agent", "VinylTune/5.2.0 (Android)")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -56,7 +56,7 @@ class BetterLyricsProvider(
         try {
             val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
             val url = "https://lyrics-api.boidu.dev/getLyrics?s=$encQuery"
-            val request = Request.Builder().url(url).header("User-Agent", "ArchiveTune/1.0").build()
+            val request = Request.Builder().url(url).header("User-Agent", "VinylTune/5.2.0").build()
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext results
@@ -112,7 +112,7 @@ internal fun extractPreviewAndLines(lrcText: String): Pair<String, Int> {
 }
 
 class BetterLyricsPortatoProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -135,7 +135,7 @@ class BetterLyricsPortatoProvider(
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune/1.0 (Android)")
+                .header("User-Agent", "VinylTune/5.2.0 (Android)")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -165,7 +165,7 @@ class BetterLyricsPortatoProvider(
             val url = "https://lyrics-api.boidu.dev/qq/getLyrics?s=$encQuery"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune/1.0 (Android)")
+                .header("User-Agent", "VinylTune/5.2.0 (Android)")
                 .build()
 
             client.newCall(request).execute().use { response ->

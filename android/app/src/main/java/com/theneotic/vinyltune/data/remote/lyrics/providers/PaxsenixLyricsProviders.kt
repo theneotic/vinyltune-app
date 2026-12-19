@@ -12,7 +12,7 @@ abstract class BasePaxsenixProvider(
     private val endpointPath: String,
     override val name: String,
     override val displayName: String,
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -33,7 +33,7 @@ abstract class BasePaxsenixProvider(
 
             val reqBuilder = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ArchiveTune/1.0")
+                .header("User-Agent", "VinylTune/5.2.0")
                 .header("Accept", "application/json, text/plain, */*")
 
             if (apiKey.isNotBlank()) {

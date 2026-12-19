@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class YouLyPlusLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -39,7 +39,7 @@ class YouLyPlusLyricsProvider(
                 val url = "${base}v2/lyrics/get?title=$encTitle&artist=$encArtist"
                 val request = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "ArchiveTune")
+                    .header("User-Agent", "VinylTune")
                     .header("Accept", "application/json")
                     .build()
 

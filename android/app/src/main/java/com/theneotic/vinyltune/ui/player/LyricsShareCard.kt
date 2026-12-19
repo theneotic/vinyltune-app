@@ -54,6 +54,7 @@ internal suspend fun renderLyricsShareCard(
     card: LyricsShareRequest,
     /** Pad out to the full 1080×1920 frame, the passage centred in the room. */
     story: Boolean = false,
+    showLogo: Boolean = com.theneotic.vinyltune.ui.theme.ThemeRepository.loadAppearance(context).lyricsCardShowLogo,
 ): Bitmap = withContext(Dispatchers.Default) {
     val type = Fonts(context)
     val cover = card.artworkUrl?.let { loadBitmap(context, it) }
@@ -87,16 +88,18 @@ internal suspend fun renderLyricsShareCard(
     // The mark alone, at the top right — the same one the Replay carries, so
     // two of these cards still read as one family. Nothing else goes above
     // the passage: the picture is the verse, not a caption for it.
-    val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
-        textAlign = Paint.Align.RIGHT
+    if (showLogo) {
+        val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText(BRAND, CARD_W - CARD_MARGIN, HEADER_BASELINE, brand)
+        drawLogo(
+            canvas,
+            context,
+            CARD_W - CARD_MARGIN - brand.measureText(BRAND) - LOGO_GAP,
+            HEADER_BASELINE,
+        )
     }
-    canvas.drawText(BRAND, CARD_W - CARD_MARGIN, HEADER_BASELINE, brand)
-    drawLogo(
-        canvas,
-        context,
-        CARD_W - CARD_MARGIN - brand.measureText(BRAND) - LOGO_GAP,
-        HEADER_BASELINE,
-    )
 
     // ── The passage ─────────────────────────────────────────────────────────
     // Every row that exists is drawn: the frame below is measured from
@@ -267,7 +270,7 @@ private const val CARD_MARGIN = 72f
 private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2
 
 private const val LOGO_GAP = 20f
-private const val BRAND = "BitChord"
+private const val BRAND = "VinylTune"
 
 /** Baseline of the mark at the top right, and just under it where the gap starts. */
 private const val HEADER_BASELINE = 132f

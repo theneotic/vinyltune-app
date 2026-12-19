@@ -50,7 +50,7 @@ data class LyricsSearchResult(
  */
 class SyncedLyricsManager(private val context: Context) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
@@ -169,7 +169,17 @@ class SyncedLyricsManager(private val context: Context) {
                 GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib fallback error: ${e.message}")
             }
         }
-        results
+        results.filter { isProviderEnabled(it.providerName) }
+    }
+
+    /** Checks Appearance Studio › Features provider toggles (all allowed if unset). */
+    fun isProviderEnabled(providerName: String): Boolean {
+        val raw = context.getSharedPreferences("vinyltune_runtime_prefs", Context.MODE_PRIVATE)
+            .getString("enabled_lyrics_providers", null)
+        if (raw.isNullOrBlank()) return true
+        val normalized = providerName.uppercase().replace(" ", "_").replace("-", "_")
+        val enabled = raw.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+        return enabled.isEmpty() || enabled.any { key -> normalized.contains(key) || key.contains(normalized) }
     }
 
     private fun cleanSongTitle(rawTitle: String): String {
@@ -184,6 +194,10 @@ class SyncedLyricsManager(private val context: Context) {
         val result = mutableListOf<LyricsLine>()
         if (rawLrc.isBlank()) return result
         val trimmed = rawLrc.trim()
+        if (MlxFormat.isMlxFormat(trimmed)) {
+            val parsedMlx = MlxFormat.parse(trimmed).toLyricsLines()
+            if (parsedMlx.isNotEmpty()) return parsedMlx
+        }
         if (trimmed.startsWith("<") && (trimmed.contains("<tt", ignoreCase = true) || trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true))) {
             val parsed = TTMLParser.parseTTML(trimmed)
             if (parsed.isNotEmpty()) {

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * (Romaji, Pinyin, Hangul) for international music lyrics.
  */
 class AiLyricsTranslator(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .build()

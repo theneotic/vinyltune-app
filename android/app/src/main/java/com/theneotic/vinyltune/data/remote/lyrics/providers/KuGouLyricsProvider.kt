@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class KuGouLyricsProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
@@ -29,7 +29,7 @@ class KuGouLyricsProvider(
             val query = "$artist - $title"
             val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
             val durationParam = if (durationSec > 0) "&duration=${durationSec * 1000}" else ""
-            val searchUrl = "http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$encQuery$durationParam&hash="
+            val searchUrl = "https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$encQuery$durationParam&hash="
 
             val request = Request.Builder()
                 .url(searchUrl)
@@ -47,7 +47,7 @@ class KuGouLyricsProvider(
                 val id = first.optString("id")
                 val accessKey = first.optString("accesskey")
 
-                val downloadUrl = "http://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accessKey&fmt=lrc&charset=utf8"
+                val downloadUrl = "https://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accessKey&fmt=lrc&charset=utf8"
                 val dlRequest = Request.Builder().url(downloadUrl).build()
 
                 client.newCall(dlRequest).execute().use { dlResponse ->
@@ -72,7 +72,7 @@ class KuGouLyricsProvider(
         if (query.isBlank()) return@withContext results
         try {
             val encQuery = URLEncoder.encode(query.trim(), "UTF-8")
-            val searchUrl = "http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$encQuery&hash="
+            val searchUrl = "https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$encQuery&hash="
 
             val request = Request.Builder()
                 .url(searchUrl)
@@ -95,7 +95,7 @@ class KuGouLyricsProvider(
 
                     var lrcText: String? = null
                     try {
-                        val dlUrl = "http://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accessKey&fmt=lrc&charset=utf8"
+                        val dlUrl = "https://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$accessKey&fmt=lrc&charset=utf8"
                         client.newCall(Request.Builder().url(dlUrl).build()).execute().use { dlResp ->
                             if (dlResp.isSuccessful) {
                                 val dlBody = dlResp.body?.string().orEmpty()
