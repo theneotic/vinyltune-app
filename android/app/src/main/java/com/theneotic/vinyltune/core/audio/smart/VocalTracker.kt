@@ -107,15 +107,31 @@ class VocalTracker(
     @Volatile private var sessionThreads = 0
     private val lock = Any()
 
+    /**
+     * Guards against UnsatisfiedLinkError (a java.lang.Error, not Exception)
+     * when libonnxruntime*.so is excluded from the slim phone-only APK.
+     */
+    private val onnxRuntimeAvailable: Boolean by lazy {
+        try {
+            System.loadLibrary("onnxruntime")
+            true
+        } catch (_: Throwable) {
+            AnalysisLog.warn("ONNX Runtime native library absent; falling back to DSP analysis")
+            false
+        }
+    }
+
     private fun session(): OrtSession? {
+        if (!onnxRuntimeAvailable) return null
         val threads = inferenceThreads()
         session?.takeIf { sessionThreads == threads }?.let { return it }
         synchronized(lock) {
             session?.takeIf { sessionThreads == threads }?.let { return it }
             runCatching { session?.close() }
             session = null
-            return runCatching {
+            return try {
                 val path = File(modelPath()).absolutePath
+                if (!File(path).exists()) return null
                 // Same fallback as BeatTracker, for the same reduced Android runtime.
                 runCatching { open(path, threads, OrtSession.SessionOptions.OptLevel.ALL_OPT) }
                     .recoverCatching {
@@ -127,8 +143,10 @@ class VocalTracker(
                         session = it
                         sessionThreads = threads
                     }
-            }.onFailure { AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it) }
-                .getOrNull()
+            } catch (t: Throwable) {
+                AnalysisLog.warn("Vocal model unavailable; no mask will be produced", t)
+                null
+            }
         }
     }
 

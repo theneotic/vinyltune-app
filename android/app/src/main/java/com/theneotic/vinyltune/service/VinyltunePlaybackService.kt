@@ -17,7 +17,15 @@ import androidx.media3.session.MediaSessionService
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinyltune.R
+import com.theneotic.vinyltune.core.audio.BluetoothA2dpMonitor
+import com.theneotic.vinyltune.core.audio.EqualizerProcessor
+import com.theneotic.vinyltune.core.audio.PauseOnMuteController
+import com.theneotic.vinyltune.core.audio.SpatialAudioProcessor
+import com.theneotic.vinyltune.core.audio.TransitionFilterProcessor
+import com.theneotic.vinyltune.core.audio.bitperfect.DirectAudioProbe
+import com.theneotic.vinyltune.core.audio.bluetooth.BluetoothAudioTracker
 import com.theneotic.vinyltune.core.audio.crossfade.GaplessCrossfadeProcessor
+import com.theneotic.vinyltune.data.Http
 import com.theneotic.vinyltune.core.audio.dsp.EbuR128LoudnessProcessor
 import com.theneotic.vinyltune.core.audio.equalizer.HardwareEqualizerManager
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
@@ -49,8 +57,14 @@ class VinyltunePlaybackService : MediaSessionService() {
         OfflineScrobbleManager(db.songDao(), db.scrobbleDao(), this)
     }
 
+    private val spatialAudioProcessor = SpatialAudioProcessor()
+    private val equalizerProcessor = EqualizerProcessor()
+    private val transitionFilterProcessor = TransitionFilterProcessor()
     private val loudnessProcessor = EbuR128LoudnessProcessor()
     private val crossfadeProcessor = GaplessCrossfadeProcessor()
+    private val pauseOnMuteController = PauseOnMuteController()
+    private var bluetoothAudioTracker: BluetoothAudioTracker? = null
+    private var bluetoothA2dpMonitor: BluetoothA2dpMonitor? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     var isSponsorBlockEnabled: Boolean = true
@@ -77,6 +91,16 @@ class VinyltunePlaybackService : MediaSessionService() {
                     if (exoPlayer.isPlaying) pause() else resume()
                 }
             }
+            ACTION_NEXT -> {
+                if (::exoPlayer.isInitialized && exoPlayer.hasNextMediaItem()) {
+                    exoPlayer.seekToNextMediaItem()
+                }
+            }
+            ACTION_PREVIOUS -> {
+                if (::exoPlayer.isInitialized && exoPlayer.hasPreviousMediaItem()) {
+                    exoPlayer.seekToPreviousMediaItem()
+                }
+            }
         }
         return super.onStartCommand(intent, flags, startId)
     }
@@ -85,17 +109,16 @@ class VinyltunePlaybackService : MediaSessionService() {
         super.onCreate()
         instance = this
         createNotificationChannel()
+        // Immediately satisfy Android 12-16 startForegroundService() contract.
+        runCatching { startForegroundNotification() }
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+        val httpDataSourceFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(Http.client)
             .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(25000)
-            .setReadTimeoutMs(25000)
 
         val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this, httpDataSourceFactory)
 
@@ -158,7 +181,38 @@ class VinyltunePlaybackService : MediaSessionService() {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        exoPlayer = ExoPlayer.Builder(this)
+        bluetoothAudioTracker = runCatching {
+            BluetoothAudioTracker(this).also { it.start() }
+        }.onFailure { Timber.w(it, "BluetoothAudioTracker unavailable") }.getOrNull()
+
+        bluetoothA2dpMonitor = runCatching {
+            BluetoothA2dpMonitor(this) {}
+        }.onFailure { Timber.w(it, "BluetoothA2dpMonitor unavailable") }.getOrNull()
+
+        val renderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): androidx.media3.exoplayer.audio.AudioSink {
+                return androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(
+                        arrayOf(
+                            spatialAudioProcessor,
+                            equalizerProcessor,
+                            transitionFilterProcessor,
+                            loudnessProcessor
+                        )
+                    )
+                    .build()
+            }
+        }
+            .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+
+        exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
@@ -189,8 +243,12 @@ class VinyltunePlaybackService : MediaSessionService() {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
                     try {
                         equalizerManager?.release()
-                        equalizerManager = HardwareEqualizerManager(audioSessionId)
-                        equalizerManager?.applyVintageVinylPreset()
+                        if (isRuntimeFeatureEnabled("enable_equalizer", true)) {
+                            equalizerManager = HardwareEqualizerManager(audioSessionId)
+                            equalizerManager?.applyVintageVinylPreset()
+                        } else {
+                            equalizerManager = null
+                        }
                     } catch (e: Exception) {
                         Timber.w(e, "Safe equalizer activation exception for audio session $audioSessionId")
                     }
@@ -238,10 +296,12 @@ class VinyltunePlaybackService : MediaSessionService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     val durationMs = exoPlayer.duration.takeIf { it > 0 } ?: 180000L
+                    val endedId = exoPlayer.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                        ?: "${currentTitle}_${currentArtist}"
                     serviceScope.launch(Dispatchers.IO) {
                         try {
                             scrobbleManager.onTrackPlaybackProgress(
-                                songId = currentTitle + "_" + currentArtist,
+                                songId = endedId,
                                 title = currentTitle,
                                 artist = currentArtist,
                                 durationMs = durationMs,
@@ -264,6 +324,22 @@ class VinyltunePlaybackService : MediaSessionService() {
             }
         })
     }
+
+    fun getEqualizerProcessor(): EqualizerProcessor = equalizerProcessor
+    fun getSpatialAudioProcessor(): SpatialAudioProcessor = spatialAudioProcessor
+    fun getTransitionFilterProcessor(): TransitionFilterProcessor = transitionFilterProcessor
+    fun getLoudnessProcessor(): EbuR128LoudnessProcessor = loudnessProcessor
+    fun getPauseOnMuteController(): PauseOnMuteController = pauseOnMuteController
+    fun getBluetoothAudioTracker(): BluetoothAudioTracker? = bluetoothAudioTracker
+    internal fun getBluetoothA2dpMonitor(): BluetoothA2dpMonitor? = bluetoothA2dpMonitor
+    fun isRuntimeFeatureEnabled(key: String, default: Boolean = true): Boolean =
+        getSharedPreferences("vinyltune_runtime_prefs", Context.MODE_PRIVATE).getBoolean(key, default)
+
+    fun probeDirectOutputSupport(sampleRateHz: Int = 48_000, channelCount: Int = 2): DirectAudioProbe.DirectSupport =
+        runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            DirectAudioProbe.probeDirectSupport(am, sampleRateHz, channelCount, null)
+        }.getOrDefault(DirectAudioProbe.DirectSupport.NONE)
 
     fun getEqualizerManager(): HardwareEqualizerManager? {
         if (equalizerManager == null && ::exoPlayer.isInitialized) {
@@ -502,7 +578,7 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         val mediaItem = MediaItem.Builder()
             .setUri(targetUri)
-            .setMediaId(url)
+            .setMediaId(videoId?.takeIf { it.isNotBlank() } ?: url)
             .setMediaMetadata(metadataBuilder.build())
             .build()
 
@@ -700,6 +776,10 @@ class VinyltunePlaybackService : MediaSessionService() {
         sponsorWatcherJob?.cancel()
         cancelSleepTimer()
         serviceScope.cancel()
+        runCatching { bluetoothAudioTracker?.stop() }
+        bluetoothAudioTracker = null
+        runCatching { bluetoothA2dpMonitor?.close() }
+        bluetoothA2dpMonitor = null
         equalizerManager?.release()
         discordClient.clearPresence()
         discordClient.disconnect()
