@@ -28,7 +28,7 @@ class YouTubeSyncManager(
     private val database: VinyltuneDatabase
 ) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
