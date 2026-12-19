@@ -64,8 +64,9 @@ object ModulePackageReader {
         val scriptBytes = files["provider.js"] ?: invalid("SCRIPT_MISSING")
         try {
             val root = manifest(manifestBytes)
-            if (root.optString("format") != "archivetune.module" || root.opt("formatVersion") != 1 || root.opt("apiVersion") != 1) {
-                throw ModuleException(ModuleFailure.UNSUPPORTED, stage = ModuleLoadStage.MANIFEST, diagnosticCode = "ARCH_VERSION")
+            val format = root.optString("format")
+            if ((format != "archivetune.module" && format != "vinyltune.module") || root.opt("formatVersion") != 1 || root.opt("apiVersion") != 1) {
+                throw ModuleException(ModuleFailure.UNSUPPORTED, stage = ModuleLoadStage.MANIFEST, diagnosticCode = "MODULE_VERSION")
             }
             if (root.optString("entry") != "provider.js") invalid("ENTRY")
             checksum(scriptBytes, root.opt("sha256"), "CHECKSUM")

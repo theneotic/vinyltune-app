@@ -11,7 +11,7 @@ import java.util.UUID
  * MusicTogetherHost coordinates synchronized real-time multi-device playback.
  */
 class MusicTogetherHost(
-    private val client: OkHttpClient = OkHttpClient()
+    private val client: OkHttpClient = com.theneotic.vinyltune.data.Http.client
 ) {
     private val _roomState = MutableStateFlow(JamRoomState(roomCode = ""))
     val roomState = _roomState.asStateFlow()
