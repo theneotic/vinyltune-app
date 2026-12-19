@@ -54,7 +54,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#80DEEA",
                 iconDrawableResId = R.drawable.ic_pack_celestial_smoke,
-                heroDrawableResId = R.drawable.ic_hero_celestial_smoke,
+                heroDrawableResId = R.drawable.ic_pack_celestial_smoke,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconCelestialSmoke"
             ),
             VinyltuneAppIcon(
@@ -64,7 +64,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#FFD54F",
                 iconDrawableResId = R.drawable.ic_pack_celestial_eclipse,
-                heroDrawableResId = R.drawable.ic_hero_celestial_eclipse,
+                heroDrawableResId = R.drawable.ic_pack_celestial_eclipse,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconCelestialEclipse"
             ),
             VinyltuneAppIcon(
@@ -74,7 +74,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#F48FB1",
                 iconDrawableResId = R.drawable.ic_pack_cosmic_crescent,
-                heroDrawableResId = R.drawable.ic_hero_cosmic_crescent,
+                heroDrawableResId = R.drawable.ic_pack_cosmic_crescent,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconCosmicCrescent"
             ),
             VinyltuneAppIcon(
@@ -84,7 +84,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#E0C38C",
                 iconDrawableResId = R.drawable.ic_pack_elegant_pastel,
-                heroDrawableResId = R.drawable.ic_hero_elegant_pastel,
+                heroDrawableResId = R.drawable.ic_pack_elegant_pastel,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconElegantPastel"
             ),
             VinyltuneAppIcon(
@@ -94,7 +94,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#F8BBD0",
                 iconDrawableResId = R.drawable.ic_pack_sakura_monogram,
-                heroDrawableResId = R.drawable.ic_hero_sakura_monogram,
+                heroDrawableResId = R.drawable.ic_pack_sakura_monogram,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconSakuraMonogram"
             ),
             VinyltuneAppIcon(
@@ -104,7 +104,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#29B6F6",
                 iconDrawableResId = R.drawable.ic_pack_aqua_element,
-                heroDrawableResId = R.drawable.ic_hero_aqua_element,
+                heroDrawableResId = R.drawable.ic_pack_aqua_element,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconAquaElement"
             ),
             VinyltuneAppIcon(
@@ -114,7 +114,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#CE93D8",
                 iconDrawableResId = R.drawable.ic_pack_glossy_pastel,
-                heroDrawableResId = R.drawable.ic_hero_glossy_pastel,
+                heroDrawableResId = R.drawable.ic_pack_glossy_pastel,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconGlossyPastel"
             ),
             VinyltuneAppIcon(
@@ -124,7 +124,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#EC407A",
                 iconDrawableResId = R.drawable.ic_pack_blush_ribbon,
-                heroDrawableResId = R.drawable.ic_hero_blush_ribbon,
+                heroDrawableResId = R.drawable.ic_pack_blush_ribbon,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconBlushRibbon"
             ),
             VinyltuneAppIcon(
@@ -134,7 +134,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#AB47BC",
                 iconDrawableResId = R.drawable.ic_pack_lavender_blossom,
-                heroDrawableResId = R.drawable.ic_hero_lavender_blossom,
+                heroDrawableResId = R.drawable.ic_pack_lavender_blossom,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconLavenderBlossom"
             ),
             VinyltuneAppIcon(
@@ -144,7 +144,7 @@ class VinyltuneAppIconManager(private val context: Context) {
                 author = "Vinyltune Design Lab",
                 accentHex = "#FD5E8C",
                 iconDrawableResId = R.drawable.ic_pack_neon_pixel,
-                heroDrawableResId = R.drawable.ic_hero_neon_pixel,
+                heroDrawableResId = R.drawable.ic_pack_neon_pixel,
                 aliasClassName = "com.theneotic.vinyltune.launcher.IconNeonPixel"
             )
         )

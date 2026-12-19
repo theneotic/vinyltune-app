@@ -2,31 +2,27 @@ package com.theneotic.vinyltune
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.webkit.WebSettings
-import android.webkit.WebView
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.getcapacitor.BridgeActivity
-import androidx.activity.compose.setContent
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.download.VinyltuneDownloadManager
 import com.theneotic.vinyltune.core.recognition.AcousticMusicRecognitionEngine
 import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
+import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.VinyltuneApp
-import com.theneotic.vinyltune.core.logcat.GlobalLogTree
 import timber.log.Timber
 
-import android.content.Intent
-import com.theneotic.vinyltune.service.VinyltunePlaybackService
-
-class MainActivity : BridgeActivity() {
+class MainActivity : AppCompatActivity() {
 
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -36,24 +32,17 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        registerPlugin(BackgroundAudioPlugin::class.java)
-        registerPlugin(VinyltuneNativePlugin::class.java)
-
-        try {
-            Timber.plant(GlobalLogTree())
-        } catch (ignored: Exception) {}
-
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // Proactively start Playback MediaSession Service
-        try {
-            val serviceIntent = Intent(this, VinyltunePlaybackService::class.java)
-            startService(serviceIntent)
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to initialize VinyltunePlaybackService")
+        // Proactively start native Media3 Playback Service
+        runCatching {
+            startService(Intent(this, VinyltunePlaybackService::class.java))
+        }.onFailure {
+            Timber.e(it, "Failed to initialize VinyltunePlaybackService")
         }
 
-        // Native Kotlin & Jetpack Compose Flagship Experience
+        // Pure native Kotlin & Jetpack Compose experience
         val database = VinyltuneDatabase.getInstance(this)
         val downloadManager = VinyltuneDownloadManager(this, database)
         val syncManager = YouTubeSyncManager(this, database)
@@ -99,67 +88,37 @@ class MainActivity : BridgeActivity() {
                     )
                 }
             }
-        } catch (ignored: Exception) {}
+        } catch (_: Exception) {}
     }
 
     private fun requestAppPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val needed = mutableListOf<String>()
+        val needed = mutableListOf<String>()
 
-            // 1. Notifications & Media Audio (Android 13+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    needed.add(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    needed.add(Manifest.permission.READ_MEDIA_AUDIO)
-                }
-            } else {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                    needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
             }
-
-            // 2. Microphone (Record Audio / Audio Visualizer)
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.RECORD_AUDIO)
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_AUDIO)
             }
-
-            // 3. Nearby Devices (Bluetooth Connect on Android 12+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                    needed.add(Manifest.permission.BLUETOOTH_CONNECT)
-                }
-            }
-
-            if (needed.isNotEmpty()) {
-                ActivityCompat.requestPermissions(this, needed.toTypedArray(), PERMISSION_REQ_CODE)
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
         }
-    }
 
-    override fun onPause() {
-        super.onPause()
-        keepMediaRunning()
-    }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
 
-    override fun onStop() {
-        super.onStop()
-        keepMediaRunning()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        keepMediaRunning()
-    }
-
-    private fun keepMediaRunning() {
-        try {
-            val webView: WebView? = bridge?.webView
-            webView?.let {
-                it.onResume()
-                it.resumeTimers()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.BLUETOOTH_CONNECT)
             }
-        } catch (ignored: Exception) {}
+        }
+
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), PERMISSION_REQ_CODE)
+        }
     }
 }

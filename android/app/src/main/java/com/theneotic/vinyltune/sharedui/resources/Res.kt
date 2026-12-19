@@ -167,9 +167,7 @@ object Res {
     }
 
     object font {
-        val sf_pro_display_bold get() = FontResource(R.font.sf_pro_display_bold)
         val sf_pro_display_heavy get() = FontResource(R.font.sf_pro_display_heavy)
-        val sf_pro_display_medium get() = FontResource(R.font.sf_pro_display_medium)
         val sf_pro_display_regular get() = FontResource(R.font.sf_pro_display_regular)
         val sf_pro_display_semibold get() = FontResource(R.font.sf_pro_display_semibold)
         val vazirmatn_regular get() = FontResource(R.font.vazirmatn_regular)
