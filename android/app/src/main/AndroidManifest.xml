@@ -230,6 +230,11 @@
         </service>
 
         <service
+            android:name=".service.FloatingMusicRecognitionService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <service
             android:name=".service.AodDreamService"
             android:label="VinylTune Turntable AOD"
             android:permission="android.permission.BIND_DREAM_SERVICE"

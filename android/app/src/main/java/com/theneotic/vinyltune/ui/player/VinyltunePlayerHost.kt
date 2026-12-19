@@ -113,7 +113,7 @@ class VinyltunePlayerHost(context: Context) : PlayerHost {
         MutableStateFlow(OutputFormatUi()).asStateFlow()
 
     override val party: StateFlow<PartyUi> =
-        MutableStateFlow(PartyUi()).asStateFlow()
+        com.theneotic.vinyltune.data.remote.together.PartyRuntimeBridge.partyUi
 
     override suspend fun translateLyrics(
         trackId: String,

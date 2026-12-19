@@ -160,6 +160,9 @@ class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
                 runCatching { com.theneotic.vinyltune.data.remote.together.ListenTogether.init(this@VinyltuneApplication) }
                     .onFailure { Timber.w(it, "ListenTogether init failed") }
 
+                runCatching { com.theneotic.vinyltune.data.remote.together.PartyRuntimeBridge.syncFromConfig(this@VinyltuneApplication) }
+                    .onFailure { Timber.w(it, "PartyRuntimeBridge sync failed") }
+
                 runCatching { com.theneotic.vinyltune.data.stats.ArtistFacts.init(this@VinyltuneApplication) }
                     .onFailure { Timber.w(it, "ArtistFacts init failed") }
 
