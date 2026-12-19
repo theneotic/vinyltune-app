@@ -84,6 +84,7 @@
 -keep class * extends androidx.work.CoroutineWorker
 -keep class * extends androidx.work.ListenableWorker
 -keep class androidx.glance.** { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { public <init>(); }
 -dontwarn androidx.glance.**
 
 # ONNX Runtime excluded from phone-only APK until VocalTracker ML is wired

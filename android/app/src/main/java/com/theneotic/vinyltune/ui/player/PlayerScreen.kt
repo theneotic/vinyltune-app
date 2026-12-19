@@ -90,6 +90,7 @@ fun PlayerScreen(
     var showDspRack by remember { mutableStateOf(false) }
     var showNerdStatsDialog by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showCastDialog by remember { mutableStateOf(false) }
     var showAod by remember { mutableStateOf(false) }
     var showSleepTimerModal by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
@@ -1178,7 +1179,10 @@ fun PlayerScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color.White.copy(alpha = 0.15f))
-                        .clickable { showDspRack = true }
+                        .clickable {
+                            if (anyCastEnabled && appearance.showCastButton) showCastDialog = true
+                            else showDspRack = true
+                        }
                         .padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1217,7 +1221,21 @@ fun PlayerScreen(
         }
 
         // DSP Rack Dialog (10-Band EQ + Audio Output Specs Inspector)
-        if (showDspRack) {
+        if (showCastDialog) {
+        com.theneotic.vinyltune.ui.component.CastDialog(
+            onDismiss = { showCastDialog = false },
+            onDeviceSelected = { device ->
+                android.widget.Toast.makeText(
+                    context,
+                    "Selected ${device.name} (${device.protocol.label})",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                showCastDialog = false
+            }
+        )
+    }
+
+    if (showDspRack) {
             val service = VinyltunePlaybackService.instance
             DspRackDialog(
                 equalizerManager = service?.getEqualizerManager(),
