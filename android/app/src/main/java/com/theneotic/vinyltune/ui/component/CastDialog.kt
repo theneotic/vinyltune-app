@@ -267,7 +267,7 @@ fun CastDialog(
                                         )
                                     }
                                 }
-                                items(devices, key = { it.id }) { device ->
+                                items(devices.distinctBy { it.id }, key = { "cast_${protocol.name}_${it.id}" }) { device ->
                                     CastDeviceRow(
                                         device = device,
                                         onClick = {

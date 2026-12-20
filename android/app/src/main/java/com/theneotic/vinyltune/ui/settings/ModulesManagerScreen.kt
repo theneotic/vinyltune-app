@@ -86,13 +86,13 @@ private object InstalledModulesStore {
                     proxyOverride = o.optString("proxyOverride"),
                     fileName = o.optString("fileName"),
                 )
-            }
+            }.distinctBy { it.id }
         }.getOrDefault(emptyList())
     }
 
     fun save(context: Context, items: List<InstalledModuleRecord>) {
         val arr = JSONArray().apply {
-            items.forEach { m ->
+            items.distinctBy { it.id }.forEach { m ->
                 put(JSONObject().apply {
                     put("id", m.id)
                     put("name", m.name)
@@ -141,8 +141,9 @@ fun ModulesManagerScreen(
     var proxyInput by remember { mutableStateOf("") }
 
     fun saveInstalled(updated: List<InstalledModuleRecord>) {
-        installed = updated
-        InstalledModulesStore.save(context, updated)
+        val deduped = updated.distinctBy { it.id }
+        installed = deduped
+        InstalledModulesStore.save(context, deduped)
     }
 
     suspend fun installBytes(
@@ -223,8 +224,9 @@ fun ModulesManagerScreen(
             runCatching {
                 catalogReader.read(catalogUrl.trim())
             }.onSuccess { doc ->
-                catalogEntries = doc.entries
-                statusMessage = "Loaded ${doc.entries.size} modules from ${doc.name.ifBlank { "catalog" }}"
+                val deduped = doc.entries.distinctBy { it.id }
+                catalogEntries = deduped
+                statusMessage = "Loaded ${deduped.size} modules from ${doc.name.ifBlank { "catalog" }}"
             }.onFailure {
                 statusMessage = "Catalog error: ${it.message}"
             }
@@ -289,7 +291,7 @@ fun ModulesManagerScreen(
             item {
                 Text("Installed Modules (${installed.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
-            items(installed, key = { it.id }) { mod ->
+            items(installed, key = { "installed_${it.id}" }) { mod ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -341,7 +343,7 @@ fun ModulesManagerScreen(
             item {
                 Text("Available in Catalog", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
-            items(catalogEntries, key = { it.id }) { entry ->
+            items(catalogEntries, key = { "catalog_${it.id}" }) { entry ->
                 val isInstalled = installed.any { it.id == entry.id }
                 Card(
                     shape = RoundedCornerShape(14.dp),
