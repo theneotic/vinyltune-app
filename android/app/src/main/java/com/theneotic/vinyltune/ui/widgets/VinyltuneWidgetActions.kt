@@ -71,10 +71,10 @@ internal data class WidgetSnapshot(
 
 internal fun readWidgetSnapshot(): WidgetSnapshot {
     val service = VinyltunePlaybackService.instance
-    val meta = runCatching { service?.exoPlayer?.currentMediaItem?.mediaMetadata }.getOrNull()
-    val title = meta?.title?.toString()?.takeIf { it.isNotBlank() } ?: "VinylTune"
-    val artist = meta?.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Tap to play"
-    val isPlaying = runCatching { service?.isPlaying() }.getOrNull() ?: false
+    // Read thread-safe snapshots mirrored on main thread (never touch ExoPlayer from Glance workers).
+    val title = service?.snapshotTitle?.takeIf { it.isNotBlank() } ?: "VinylTune"
+    val artist = service?.snapshotArtist?.takeIf { it.isNotBlank() } ?: "Tap to play"
+    val isPlaying = service?.snapshotIsPlaying ?: false
     return WidgetSnapshot(title = title, artist = artist, isPlaying = isPlaying)
 }
 

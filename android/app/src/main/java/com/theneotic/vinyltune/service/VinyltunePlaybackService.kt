@@ -74,6 +74,14 @@ class VinyltunePlaybackService : MediaSessionService() {
     var isAutoMixEnabled: Boolean = true
     private var isExtendingQueue: Boolean = false
 
+    // Thread-safe snapshots mirrored on the main thread for Glance widgets / background readers.
+    @Volatile var snapshotTitle: String = "VinylTune"
+        private set
+    @Volatile var snapshotArtist: String = "Tap to play"
+        private set
+    @Volatile var snapshotIsPlaying: Boolean = false
+        private set
+
     companion object {
         const val CHANNEL_ID = "vinyltune_playback_channel"
         const val NOTIFICATION_ID = 2401
@@ -256,10 +264,12 @@ class VinyltunePlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                snapshotIsPlaying = isPlaying
                 if (isPlaying) {
                     startSponsorBlockWatcher()
                     startStatsTracking()
                 } else {
+                    sponsorWatcherJob?.cancel()
                     statsTrackingJob?.cancel()
                 }
             }
@@ -269,6 +279,8 @@ class VinyltunePlaybackService : MediaSessionService() {
                     currentTitle = mediaItem.mediaMetadata.title?.toString() ?: "Vinyltune"
                     currentArtist = mediaItem.mediaMetadata.artist?.toString() ?: "Turntable Ready"
                     currentCoverUrl = mediaItem.mediaMetadata.artworkUri?.toString()
+                    snapshotTitle = currentTitle
+                    snapshotArtist = currentArtist
                     onTrackChangedListener?.invoke(mediaItem)
 
                     val songId = mediaItem.mediaId
@@ -514,9 +526,11 @@ class VinyltunePlaybackService : MediaSessionService() {
             try {
                 val radioSongs = onlineRepo.fetchRadioQueue(songId)
                 if (radioSongs.isNotEmpty()) {
-                    val existingIds = (0 until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).mediaId }.toSet()
+                    val existingIds = withContext(Dispatchers.Main.immediate) {
+                        (0 until exoPlayer.mediaItemCount).map { exoPlayer.getMediaItemAt(it).mediaId }.toSet()
+                    }
                     val newSongs = radioSongs.filter { it.songId !in existingIds }
-                    withContext(Dispatchers.Main) {
+                    withContext(Dispatchers.Main.immediate) {
                         newSongs.forEach { song ->
                             val meta = androidx.media3.common.MediaMetadata.Builder()
                                 .setTitle(song.title)
@@ -620,8 +634,8 @@ class VinyltunePlaybackService : MediaSessionService() {
     private var sponsorWatcherJob: Job? = null
     private fun startSponsorBlockWatcher() {
         sponsorWatcherJob?.cancel()
-        sponsorWatcherJob = serviceScope.launch {
-            while (isActive && exoPlayer.isPlaying) {
+        sponsorWatcherJob = serviceScope.launch(Dispatchers.Main.immediate) {
+            while (isActive && ::exoPlayer.isInitialized && exoPlayer.isPlaying) {
                 if (isSponsorBlockEnabled && activeSponsorSegments.isNotEmpty()) {
                     val currentPos = exoPlayer.currentPosition
                     val matchSegment = activeSponsorSegments.firstOrNull { seg ->
@@ -640,20 +654,25 @@ class VinyltunePlaybackService : MediaSessionService() {
     private var statsTrackingJob: Job? = null
     private fun startStatsTracking() {
         statsTrackingJob?.cancel()
-        statsTrackingJob = serviceScope.launch(Dispatchers.IO) {
+        // Keep ExoPlayer reads on Main.immediate; isolate only Room DB writes onto Dispatchers.IO.
+        statsTrackingJob = serviceScope.launch(Dispatchers.Main.immediate) {
             val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(this@VinyltunePlaybackService)
-            while (isActive && exoPlayer.isPlaying) {
+            while (isActive && ::exoPlayer.isInitialized && exoPlayer.isPlaying) {
                 delay(10_000L)
-                if (exoPlayer.isPlaying) {
-                    val songId = exoPlayer.currentMediaItem?.mediaId
-                    if (!songId.isNullOrBlank()) {
-                        db.songDao().recordPlayEvent(songId, 10_000L, System.currentTimeMillis())
-                        val event = com.theneotic.vinyltune.core.database.entity.PlaybackEventEntity(
-                            songId = songId,
-                            playedAt = System.currentTimeMillis(),
-                            playTimeMs = 10_000L
-                        )
-                        db.playbackEventDao().insertEvent(event)
+                if (!isActive || !::exoPlayer.isInitialized || !exoPlayer.isPlaying) break
+                val songId = exoPlayer.currentMediaItem?.mediaId
+                if (!songId.isNullOrBlank()) {
+                    val now = System.currentTimeMillis()
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            db.songDao().recordPlayEvent(songId, 10_000L, now)
+                            val event = com.theneotic.vinyltune.core.database.entity.PlaybackEventEntity(
+                                songId = songId,
+                                playedAt = now,
+                                playTimeMs = 10_000L
+                            )
+                            db.playbackEventDao().insertEvent(event)
+                        }.onFailure { Timber.w(it, "Stats tracking write failed") }
                     }
                 }
             }
