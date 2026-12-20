@@ -480,7 +480,10 @@ fun VinyltuneApp(
                                             onOpenAccountSync = { showAccountSync = true },
                                             onOpenSettings = { showSettings = true },
                                             activeIcon = activeIcon,
-                                            onOpenIconPack = { showIconPackSheet = true }
+                                            onOpenIconPack = { showIconPackSheet = true },
+                                            currentSong = currentSong,
+                                            isPlaying = isPlaying,
+                                            onTogglePlayPause = togglePlayPause
                                         )
                                     }
                                     AppTab.EXPLORE -> {

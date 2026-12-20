@@ -15,8 +15,8 @@
 <br/>
 
 <p>
-  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.2"><img src="https://img.shields.io/badge/Release-v5.4.2-D4AF37?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117" alt="Latest release" /></a>
-  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.2"><img src="https://img.shields.io/badge/APK_Size-~20.7_MB-2ea043?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="APK size" /></a>
+  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.3"><img src="https://img.shields.io/badge/Release-v5.4.3-D4AF37?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117" alt="Latest release" /></a>
+  <a href="https://github.com/theneotic/vinyltune-app/releases/tag/v5.4.3"><img src="https://img.shields.io/badge/APK_Size-~20.7_MB-2ea043?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="APK size" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=0d1117" alt="Kotlin 2.0" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white&labelColor=0d1117" alt="Jetpack Compose" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-58a6ff?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
@@ -49,9 +49,9 @@
 
 | Release | Link | Size | ABI | Android |
 | :--- | :--- | :---: | :---: | :---: |
-| **`v5.4.2` (Latest)** | [Vinyltune-v5.4.2-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.4.2/Vinyltune-v5.4.2-release.apk) | `~20.7 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
+| **`v5.4.3` (Latest)** | [Vinyltune-v5.4.3-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.4.3/Vinyltune-v5.4.3-release.apk) | `~20.7 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
+| **`v5.4.2`** | [Vinyltune-v5.4.2-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.4.2/Vinyltune-v5.4.2-release.apk) | `~20.7 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
 | **`v5.4.1`** | [Vinyltune-v5.4.1-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.4.1/Vinyltune-v5.4.1-release.apk) | `20.69 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
-| **`v5.3.0` (Previous Stable)** | [Vinyltune-v5.3.0-release.apk](https://github.com/theneotic/vinyltune-app/releases/download/v5.3.0/Vinyltune-v5.3.0-release.apk) | `20.64 MB` | `arm64-v8a` | Android 8.0+ (API 26–36) |
 
 <div align="center">
   <a href="https://github.com/theneotic/vinyltune-app/releases/latest">
@@ -175,8 +175,9 @@ flowchart LR
 ## Release History
 
 <details open>
-<summary><b>Recent Releases (v5.2.0 – v5.4.2)</b></summary>
+<summary><b>Recent Releases (v5.2.0 – v5.4.3)</b></summary>
 
+- **`v5.4.3`** — Rebuilt the Home feed with ambient tonal radial glow, morphing 9-lobed header badge & translucent action buttons, pill mood chips, centered Hero Quick Picks carousel (with toggle to 4-row snapped `SongStackShelf`), paginated 3×3 square Speed Dial pager with Shuffle tile & animated pill dots, rounded `Keep listening` cards, `Your playlists` card, 4-row `Forgotten favorites` stacks, and 2×2 artist discovery decks. Also fixed `IllegalArgumentException: Key "..." was already used` in `ModulesManagerScreen` and hardened `SearchScreen` / `CastDialog` `LazyColumn` keys.
 - **`v5.4.2`** — Fixed Media3 `Player is accessed on the wrong thread` crashes (`startStatsTracking`, `extendQueueWithRadio`, and thread-safe Glance widget snapshots mirrored on main thread).
 - **`v5.4.1`** — Clean README refresh and verified signed `arm64-v8a` release build (`20.69 MB`).
 - **`v5.4.0`** — Fixed `ModulesManagerScreen` installer (`ModuleRuntime.inspect` / `ModuleManifest`), added live searchable **AutoEQ Headphones** in `DspRackDialog` (`AutoEqCatalog` + `ParametricEqualizer`), **`LyricsShareModal`** (1–6 lines, Compact Strip / Story 9:16, logo toggle, `FileProvider` share sheet), **Share Replay Poster** inside `StatsScreen` Wrapped card & period-synced `YearInMusicDialog`, and `MainActivity` Quick Settings tile deep-links (`ACTION_START_RECOGNITION` / `ACTION_OPEN_AOD`).
