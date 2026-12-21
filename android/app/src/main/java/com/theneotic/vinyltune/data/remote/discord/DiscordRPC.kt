@@ -70,18 +70,19 @@ class DiscordRPC(
         audioQuality: String? = null,
     ) = runCatching {
         val currentTime = System.currentTimeMillis()
+        val safeSpeed = if (playbackSpeed > 0.01f && playbackSpeed.isFinite()) playbackSpeed else 1.0f
 
-        val adjustedPlaybackTime = (currentPlaybackTimeMillis / playbackSpeed).toLong()
+        val adjustedPlaybackTime = (currentPlaybackTimeMillis / safeSpeed).toLong()
         val calculatedStartTime = currentTime - adjustedPlaybackTime
 
-        val songTitleWithRate = if (playbackSpeed != 1.0f) {
-            "${song.title} [${String.format(Locale.ROOT, "%.2fx", playbackSpeed)}]"
+        val songTitleWithRate = if (safeSpeed != 1.0f) {
+            "${song.title} [${String.format(Locale.ROOT, "%.2fx", safeSpeed)}]"
         } else {
             song.title
         }
 
-        val remainingDuration = durationMillis - currentPlaybackTimeMillis
-        val adjustedRemainingDuration = (remainingDuration / playbackSpeed).toLong()
+        val remainingDuration = (durationMillis - currentPlaybackTimeMillis).coerceAtLeast(0L)
+        val adjustedRemainingDuration = (remainingDuration / safeSpeed).toLong()
 
         val buttonsList = mutableListOf<Pair<String, String>>()
         if (button1Visible) {
