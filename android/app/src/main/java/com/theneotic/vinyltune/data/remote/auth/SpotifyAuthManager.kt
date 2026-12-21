@@ -263,8 +263,43 @@ class SpotifyAuthManager(private val context: Context) {
 
     suspend fun fetchSpotifyToken(spDc: String, spKey: String = ""): String {
         return withContext(Dispatchers.IO) {
-            val cookieHeader = if (spKey.isNotBlank()) "sp_dc=$spDc; sp_key=$spKey" else "sp_dc=$spDc"
+            if (spDc.isNotBlank()) {
+                runCatching {
+                    com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.init(context)
+                    com.theneotic.vinyltune.data.settings.AppSettings.setSpotifySpdcToken(spDc)
+                    com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.invalidate()
+                }
+            }
 
+            // Primary: TOTP-authenticated internal token endpoint (nuances.json + /api/server-time)
+            val totpResult = runCatching {
+                SpotifyPathfinder.fetchTotpAccessToken(spDc, spKey)
+            }.getOrNull()
+            if (totpResult != null && totpResult.accessToken.isNotBlank()) {
+                prefs.edit()
+                    .putString(KEY_ACCESS_TOKEN, totpResult.accessToken)
+                    .putLong(KEY_ACCESS_TOKEN_EXPIRES, totpResult.expiresAtMs)
+                    .apply()
+                GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify access token via TOTP.")
+                return@withContext totpResult.accessToken
+            }
+
+            // Secondary: WebView-harvested token
+            val harvestedToken = runCatching {
+                com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.accessToken()
+            }.getOrNull().orEmpty()
+
+            if (harvestedToken.isNotBlank()) {
+                prefs.edit()
+                    .putString(KEY_ACCESS_TOKEN, harvestedToken)
+                    .putLong(KEY_ACCESS_TOKEN_EXPIRES, System.currentTimeMillis() + 3_500_000L)
+                    .apply()
+                GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify access token via WebView harvest.")
+                return@withContext harvestedToken
+            }
+
+            // Fallback: direct /api/token endpoint (if ever re-enabled upstream)
+            val cookieHeader = if (spKey.isNotBlank()) "sp_dc=$spDc; sp_key=$spKey" else "sp_dc=$spDc"
             val tokenUrl = "$TOKEN_URL?reason=transport&productType=web-player"
             val req = Request.Builder()
                 .url(tokenUrl)
@@ -272,9 +307,8 @@ class SpotifyAuthManager(private val context: Context) {
                 .header("Cookie", cookieHeader)
                 .build()
 
-            val res = httpClient.newCall(req).execute()
-            val body = res.body?.string().orEmpty()
-            val json = JSONObject(body)
+            val body = httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
 
             val accessToken = json.optString("accessToken", "")
             val expiresAt = json.optLong("accessTokenExpirationTimestampMs", 0L)
@@ -285,19 +319,40 @@ class SpotifyAuthManager(private val context: Context) {
                     .putLong(KEY_ACCESS_TOKEN_EXPIRES, expiresAt)
                     .apply()
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify Web Player Access Token.")
+            } else {
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Unable to mint Spotify access token; verify sp_dc login.")
             }
             accessToken
         }
     }
 
+    private suspend fun getValidToken(forceRefresh: Boolean = false): String {
+        val cached = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
+        val expiresAt = prefs.getLong(KEY_ACCESS_TOKEN_EXPIRES, 0L)
+        if (!forceRefresh && cached.isNotBlank() && (expiresAt == 0L || System.currentTimeMillis() < expiresAt - 30_000L)) {
+            return cached
+        }
+        val spDc = prefs.getString(KEY_SP_DC, "").orEmpty()
+        val spKey = prefs.getString(KEY_SP_KEY, "").orEmpty()
+        return if (spDc.isNotBlank()) fetchSpotifyToken(spDc, spKey) else cached
+    }
+
     suspend fun fetchSpotifyUserProfile(): JSONObject {
         return withContext(Dispatchers.IO) {
-            var token = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
-            if (token.isBlank()) {
-                val spDc = prefs.getString(KEY_SP_DC, "").orEmpty()
-                if (spDc.isNotBlank()) {
-                    token = fetchSpotifyToken(spDc)
-                }
+            val token = getValidToken()
+            if (token.isBlank()) return@withContext JSONObject()
+
+            // Primary: GraphQL Pathfinder profile
+            val gqlProfile = SpotifyPathfinder.fetchProfile(token)
+            if (gqlProfile != null) {
+                val displayName = gqlProfile.optString("display_name", "Spotify Listener")
+                val avatarUrl = gqlProfile.optString("avatar_url", "")
+                prefs.edit()
+                    .putString(KEY_ACCOUNT_NAME, displayName)
+                    .putString(KEY_ACCOUNT_AVATAR, avatarUrl)
+                    .apply()
+                GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Connected to Spotify account (GraphQL): $displayName")
+                return@withContext gqlProfile
             }
 
             val req = Request.Builder()
@@ -306,9 +361,8 @@ class SpotifyAuthManager(private val context: Context) {
                 .header("Authorization", "Bearer $token")
                 .build()
 
-            val res = httpClient.newCall(req).execute()
-            val body = res.body?.string().orEmpty()
-            val json = JSONObject(body)
+            val body = httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
 
             val displayName = json.optString("display_name", "Spotify Listener")
             val images = json.optJSONArray("images")
@@ -328,32 +382,54 @@ class SpotifyAuthManager(private val context: Context) {
 
     suspend fun fetchSpotifyPlaylists(): JSONArray {
         return withContext(Dispatchers.IO) {
-            var token = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
+            var token = getValidToken()
             if (token.isBlank()) {
-                val spDc = prefs.getString(KEY_SP_DC, "").orEmpty()
-                if (spDc.isNotBlank()) {
-                    token = fetchSpotifyToken(spDc)
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "No Spotify token available to fetch playlists.")
+                return@withContext JSONArray()
+            }
+
+            // Primary: GraphQL Pathfinder libraryV3 (supports web-player tokens reliably)
+            val gqlPlaylists = SpotifyPathfinder.fetchPlaylists(token)
+            if (gqlPlaylists != null && gqlPlaylists.length() > 0) {
+                prefs.edit().putString(KEY_CACHED_PLAYLISTS, gqlPlaylists.toString()).apply()
+                GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Loaded ${gqlPlaylists.length()} Spotify playlists via GraphQL.")
+                return@withContext gqlPlaylists
+            }
+
+            fun doFetch(bearer: String): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("https://api.spotify.com/v1/me/playlists?limit=50")
+                    .header("User-Agent", USER_AGENT)
+                    .header("Authorization", "Bearer $bearer")
+                    .build()
+                return httpClient.newCall(req).execute().use { res ->
+                    res.code to res.body?.string().orEmpty()
                 }
             }
 
-            val req = Request.Builder()
-                .url("https://api.spotify.com/v1/me/playlists?limit=50")
-                .header("User-Agent", USER_AGENT)
-                .header("Authorization", "Bearer $token")
-                .build()
-
-            val res = httpClient.newCall(req).execute()
-            val body = res.body?.string().orEmpty()
-            val json = JSONObject(body)
+            var (code, body) = doFetch(token)
+            if (code == 401) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    val retry = doFetch(token)
+                    code = retry.first
+                    body = retry.second
+                }
+            }
+            if (code !in 200..299 || body.isBlank()) {
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlists HTTP $code")
+                return@withContext JSONArray()
+            }
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
 
             val items = json.optJSONArray("items") ?: JSONArray()
             val result = JSONArray()
 
             for (i in 0 until items.length()) {
-                val p = items.getJSONObject(i)
+                val p = items.optJSONObject(i) ?: continue
                 val images = p.optJSONArray("images")
                 val coverUrl = if (images != null && images.length() > 0) {
-                    images.getJSONObject(0).optString("url", "")
+                    images.optJSONObject(0)?.optString("url", "").orEmpty()
                 } else ""
 
                 val playlistObj = JSONObject().apply {
@@ -375,32 +451,127 @@ class SpotifyAuthManager(private val context: Context) {
 
     suspend fun getPlaylistTracks(playlistId: String): JSONArray {
         return withContext(Dispatchers.IO) {
-            val token = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
-            val req = Request.Builder()
-                .url("https://api.spotify.com/v1/playlists/$playlistId/tracks?limit=100")
-                .header("User-Agent", USER_AGENT)
-                .header("Authorization", "Bearer $token")
-                .build()
+            if (playlistId.isBlank()) return@withContext JSONArray()
+            var token = getValidToken()
+            if (token.isBlank()) return@withContext JSONArray()
 
-            val res = httpClient.newCall(req).execute()
-            val body = res.body?.string().orEmpty()
-            val json = JSONObject(body)
+            // Primary: GraphQL Pathfinder fetchPlaylist
+            val gqlTracks = SpotifyPathfinder.fetchPlaylistTracks(token, playlistId)
+            if (gqlTracks != null && gqlTracks.length() > 0) {
+                return@withContext gqlTracks
+            }
+
+            fun doFetch(bearer: String): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("https://api.spotify.com/v1/playlists/$playlistId/tracks?limit=100")
+                    .header("User-Agent", USER_AGENT)
+                    .header("Authorization", "Bearer $bearer")
+                    .build()
+                return httpClient.newCall(req).execute().use { res ->
+                    res.code to res.body?.string().orEmpty()
+                }
+            }
+
+            var (code, body) = doFetch(token)
+            if (code == 401) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    val retry = doFetch(token)
+                    code = retry.first
+                    body = retry.second
+                }
+            }
+            if (code !in 200..299 || body.isBlank()) {
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlist tracks HTTP $code for $playlistId")
+                return@withContext JSONArray()
+            }
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
             val items = json.optJSONArray("items") ?: JSONArray()
 
             val tracks = JSONArray()
             for (i in 0 until items.length()) {
-                val item = items.getJSONObject(i)
+                val item = items.optJSONObject(i) ?: continue
                 val track = item.optJSONObject("track") ?: continue
 
                 val artistsArr = track.optJSONArray("artists")
                 val artistName = if (artistsArr != null && artistsArr.length() > 0) {
-                    artistsArr.getJSONObject(0).optString("name", "Unknown Artist")
+                    artistsArr.optJSONObject(0)?.optString("name", "Unknown Artist").orEmpty().ifBlank { "Unknown Artist" }
                 } else "Unknown Artist"
 
                 val album = track.optJSONObject("album")
                 val albumImages = album?.optJSONArray("images")
                 val coverUrl = if (albumImages != null && albumImages.length() > 0) {
-                    albumImages.getJSONObject(0).optString("url", "")
+                    albumImages.optJSONObject(0)?.optString("url", "").orEmpty()
+                } else ""
+
+                val trackObj = JSONObject().apply {
+                    put("id", track.optString("id"))
+                    put("title", track.optString("name"))
+                    put("artist", artistName)
+                    put("album", album?.optString("name", "") ?: "")
+                    put("durationMs", track.optLong("duration_ms", 0L))
+                    put("coverUrl", coverUrl)
+                    put("previewUrl", track.optString("preview_url", ""))
+                }
+                tracks.put(trackObj)
+            }
+            tracks
+        }
+    }
+
+    suspend fun fetchLikedSongs(): JSONArray {
+        return withContext(Dispatchers.IO) {
+            var token = getValidToken()
+            if (token.isBlank()) return@withContext JSONArray()
+
+            // Primary: GraphQL Pathfinder fetchLibraryTracks
+            val gqlTracks = SpotifyPathfinder.fetchLikedTracks(token)
+            if (gqlTracks != null && gqlTracks.length() > 0) {
+                GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Loaded ${gqlTracks.length()} Spotify liked songs via GraphQL.")
+                return@withContext gqlTracks
+            }
+
+            fun doFetch(bearer: String): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("https://api.spotify.com/v1/me/tracks?limit=50")
+                    .header("User-Agent", USER_AGENT)
+                    .header("Authorization", "Bearer $bearer")
+                    .build()
+                return httpClient.newCall(req).execute().use { res ->
+                    res.code to res.body?.string().orEmpty()
+                }
+            }
+
+            var (code, body) = doFetch(token)
+            if (code == 401) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    val retry = doFetch(token)
+                    code = retry.first
+                    body = retry.second
+                }
+            }
+            if (code !in 200..299 || body.isBlank()) {
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify liked songs HTTP $code")
+                return@withContext JSONArray()
+            }
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
+            val items = json.optJSONArray("items") ?: JSONArray()
+
+            val tracks = JSONArray()
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val track = item.optJSONObject("track") ?: continue
+
+                val artistsArr = track.optJSONArray("artists")
+                val artistName = if (artistsArr != null && artistsArr.length() > 0) {
+                    artistsArr.optJSONObject(0)?.optString("name", "Unknown Artist").orEmpty().ifBlank { "Unknown Artist" }
+                } else "Unknown Artist"
+
+                val album = track.optJSONObject("album")
+                val albumImages = album?.optJSONArray("images")
+                val coverUrl = if (albumImages != null && albumImages.length() > 0) {
+                    albumImages.optJSONObject(0)?.optString("url", "").orEmpty()
                 } else ""
 
                 val trackObj = JSONObject().apply {

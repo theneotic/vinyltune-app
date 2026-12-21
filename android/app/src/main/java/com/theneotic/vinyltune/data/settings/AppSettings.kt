@@ -55,6 +55,12 @@ object AppSettings {
     private val _spotifySpdcToken = MutableStateFlow("")
     val spotifySpdcToken: StateFlow<String> = _spotifySpdcToken.asStateFlow()
 
+    fun setSpotifySpdcToken(token: String) {
+        val clean = token.trim()
+        _spotifySpdcToken.value = clean
+        prefs?.edit()?.putString("spotify_spdc", clean)?.apply()
+    }
+
     private val _animatedCanvas = MutableStateFlow(true)
     val animatedCanvas: StateFlow<Boolean> = _animatedCanvas.asStateFlow()
 
