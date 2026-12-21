@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +60,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
@@ -382,91 +385,29 @@ fun LibraryScreen(
                     } else Modifier
                 ),
         ) {
-            // 1. Display Header + Actions + Connected List/Grid Toggle
+            // 1. Midnight Instrument Hero Playlists Header Card
             item(key = "lib_header") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-                ) {
-                    Text(
-                        text = "Library",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        // BitChord LibrarySort button
-                        Box {
-                            FilledTonalIconButton(
-                                onClick = { showSortMenu = true },
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                                ),
-                                modifier = Modifier.size(38.dp),
-                            ) {
-                                Icon(Icons.Rounded.SortByAlpha, contentDescription = "Sort", modifier = Modifier.size(19.dp))
-                            }
-                            DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                                LibrarySortMode.entries.forEach { mode ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = if (mode == sortMode) "✓  ${mode.label}" else mode.label,
-                                                fontWeight = if (mode == sortMode) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        },
-                                        onClick = {
-                                            sortMode = mode
-                                            showSortMenu = false
-                                        },
-                                    )
-                                }
-                            }
+                LibraryHeroHeaderCard(
+                    playlistCount = playlists.size,
+                    songCount = totalLibraryTracks,
+                    downloadedCount = downloadCount,
+                    sortMode = sortMode,
+                    showSortMenu = showSortMenu,
+                    onShowSortMenuChange = { showSortMenu = it },
+                    onSelectSortMode = {
+                        sortMode = it
+                        showSortMenu = false
+                    },
+                    activeViewMode = activeViewMode,
+                    onToggleViewMode = {
+                        activeViewMode = if (activeViewMode == LibraryDefaultView.GRID) {
+                            LibraryDefaultView.LIST
+                        } else {
+                            LibraryDefaultView.GRID
                         }
-                        // ArchiveTune connected List/Grid toggle
-                        FilledTonalIconButton(
-                            onClick = {
-                                activeViewMode = if (activeViewMode == LibraryDefaultView.GRID) {
-                                    LibraryDefaultView.LIST
-                                } else {
-                                    LibraryDefaultView.GRID
-                                }
-                            },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                            ),
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (activeViewMode == LibraryDefaultView.GRID) {
-                                    Icons.AutoMirrored.Rounded.ViewList
-                                } else {
-                                    Icons.Rounded.GridView
-                                },
-                                contentDescription = "Toggle View",
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        FilledTonalIconButton(
-                            onClick = { showCreateDialog = true },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "New Playlist", modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
+                    },
+                    onCreatePlaylistClick = { showCreateDialog = true },
+                )
             }
 
             // 2. Floating Morphing Filter Pill Tabs
@@ -1096,6 +1037,268 @@ fun LibraryScreen(
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
             },
+        )
+    }
+}
+
+@Composable
+private fun LibraryHeroHeaderCard(
+    playlistCount: Int,
+    songCount: Int,
+    downloadedCount: Int,
+    sortMode: LibrarySortMode,
+    showSortMenu: Boolean,
+    onShowSortMenuChange: (Boolean) -> Unit,
+    onSelectSortMode: (LibrarySortMode) -> Unit,
+    activeViewMode: LibraryDefaultView,
+    onToggleViewMode: () -> Unit,
+    onCreatePlaylistClick: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+        ) {
+            // Top row: Overlapping badge icon + "Library" kicker / "Your Playlists" title + Sort/View toggles
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(modifier = Modifier.size(60.dp)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                    ),
+                                ),
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                RoundedCornerShape(18.dp),
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                    // Overlapping small vinyl / music disc accent
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 2.dp, y = 2.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .border(2.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = "Library",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.5.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "Your Playlists",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box {
+                        FilledTonalIconButton(
+                            onClick = { onShowSortMenuChange(true) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
+                            ),
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SortByAlpha,
+                                contentDescription = "Sort",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { onShowSortMenuChange(false) },
+                        ) {
+                            LibrarySortMode.entries.forEach { mode ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (mode == sortMode) "✓  ${mode.label}" else mode.label,
+                                            fontWeight = if (mode == sortMode) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                    },
+                                    onClick = { onSelectSortMode(mode) },
+                                )
+                            }
+                        }
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = onToggleViewMode,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
+                        ),
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (activeViewMode == LibraryDefaultView.GRID) {
+                                Icons.AutoMirrored.Rounded.ViewList
+                            } else {
+                                Icons.Rounded.GridView
+                            },
+                            contentDescription = "Toggle View",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // 3 crisp stat counters row
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f))
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+            ) {
+                LibraryHeroStatItem(
+                    count = "$playlistCount",
+                    label = "playlists",
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(26.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                )
+                LibraryHeroStatItem(
+                    count = "$songCount",
+                    label = "songs",
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(26.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                )
+                LibraryHeroStatItem(
+                    count = "$downloadedCount",
+                    label = "Downloaded",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            // Wide full-width rounded pill "+ Create playlist" button
+            Button(
+                onClick = onCreatePlaylistClick,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(vertical = 13.dp, horizontal = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Create playlist",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.1.sp,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryHeroStatItem(
+    count: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier,
+    ) {
+        Text(
+            text = count,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.3).sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Medium,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
