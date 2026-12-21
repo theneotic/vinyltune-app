@@ -212,7 +212,9 @@ object ModuleMediaResolver {
         runtime: ModuleRuntime,
         record: ModuleRecord,
     ): CachedModule? {
-        val file = File(File(context.filesDir, MODULES_DIR), record.fileName)
+        val baseDir = File(context.filesDir, MODULES_DIR)
+        val file = File(baseDir, record.fileName)
+        if (!file.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) return null
         if (!file.isFile) return null
         val lastModified = file.lastModified()
         val length = file.length()

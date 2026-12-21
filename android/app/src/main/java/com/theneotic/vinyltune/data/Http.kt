@@ -117,7 +117,13 @@ object Http {
      */
     private val webDavInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
+        val isLanOrHttps = request.url.isHttps ||
+            request.url.host == "localhost" ||
+            request.url.host == "127.0.0.1" ||
+            request.url.host.endsWith(".local", ignoreCase = true) ||
+            request.url.host.endsWith(".lan", ignoreCase = true)
         if (request.header("Authorization") == null &&
+            isLanOrHttps &&
             com.theneotic.vinyltune.data.local.storage.WebDavAuth.shouldAuthorize(request.url.host)
         ) {
             val header = com.theneotic.vinyltune.data.local.storage.WebDavAuth.authHeader

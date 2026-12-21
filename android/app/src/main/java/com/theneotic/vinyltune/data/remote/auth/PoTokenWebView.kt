@@ -289,9 +289,10 @@ class PoTokenWebView private constructor(
                 // The IIFE keeps requestKey/u8Identifier lexically captured per call: bare globals
                 // here would let a concurrent call reassign them before this call's promise
                 // resolves, delivering this token to the other call's continuation.
+                val safeRequestKey = org.json.JSONObject.quote(requestKey)
                 webView.evaluateJavascript(
                     """(function() {
-                        var requestKey = "$requestKey"
+                        var requestKey = $safeRequestKey
                         try {
                             var u8Identifier = ${stringToU8(identifier)}
                             obtainPoToken(u8Identifier).then(function(poTokenU8) {
@@ -344,7 +345,7 @@ class PoTokenWebView private constructor(
     }
 
     override val isExpired: Boolean
-        get() = Instant.now().isAfter(expirationInstant)
+        get() = !::expirationInstant.isInitialized || Instant.now().isAfter(expirationInstant)
     //endregion
 
     //region Handling multiple emitters

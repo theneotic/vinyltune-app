@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="vinyltune_google_auth.xml" />
+        <exclude domain="sharedpref" path="vinyltune_spotify_auth.xml" />
+        <exclude domain="sharedpref" path="vinyltune_lastfm_prefs.xml" />
+        <exclude domain="sharedpref" path="vinyltune_listenbrainz_prefs.xml" />
+        <exclude domain="sharedpref" path="bitchord_party_secret.xml" />
+        <exclude domain="database" path="vinyltune.db" />
+        <exclude domain="database" path="vinyltune.db-wal" />
+        <exclude domain="database" path="vinyltune.db-shm" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="vinyltune_google_auth.xml" />
+        <exclude domain="sharedpref" path="vinyltune_spotify_auth.xml" />
+        <exclude domain="sharedpref" path="vinyltune_lastfm_prefs.xml" />
+        <exclude domain="sharedpref" path="vinyltune_listenbrainz_prefs.xml" />
+        <exclude domain="sharedpref" path="bitchord_party_secret.xml" />
+    </device-transfer>
+</data-extraction-rules>

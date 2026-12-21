@@ -399,13 +399,26 @@ fun YouTubeLoginDialog(
 private fun GoogleLoginWebView(
     onAuthSuccess: (cookies: String, visitorData: String?, dataSyncId: String?) -> Unit
 ) {
-    var capturedVisitorData: String? = null
-    var capturedDataSyncId: String? = null
+    val visitorDataRef = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val dataSyncIdRef = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val completedRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                removeJavascriptInterface("Android")
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             WebView(ctx).apply {
+                webViewRef = this
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
@@ -414,11 +427,11 @@ private fun GoogleLoginWebView(
                 addJavascriptInterface(object {
                     @JavascriptInterface
                     fun onRetrieveVisitorData(vd: String) {
-                        capturedVisitorData = vd
+                        visitorDataRef.set(vd)
                     }
                     @JavascriptInterface
                     fun onRetrieveDataSyncId(dsId: String) {
-                        capturedDataSyncId = dsId
+                        dataSyncIdRef.set(dsId)
                     }
                 }, "Android")
 
@@ -438,8 +451,10 @@ private fun GoogleLoginWebView(
                         val hasSapisid = cookieString.contains("SAPISID") || cookieString.contains("__Secure-3PAPISID")
                         val hasSsid = cookieString.contains("SSID") || cookieString.contains("HSID") || cookieString.contains("SID")
 
-                        if (hasSapisid && hasSsid && currentUrl.contains("youtube.com")) {
-                            onAuthSuccess(cookieString, capturedVisitorData, capturedDataSyncId)
+                        val ytHost = runCatching { android.net.Uri.parse(currentUrl).host?.lowercase() }.getOrNull()
+                        val isYtHost = ytHost == "youtube.com" || ytHost?.endsWith(".youtube.com") == true
+                        if (hasSapisid && hasSsid && isYtHost && completedRef.compareAndSet(false, true)) {
+                            onAuthSuccess(cookieString, visitorDataRef.get(), dataSyncIdRef.get())
                         }
                     }
                 }
