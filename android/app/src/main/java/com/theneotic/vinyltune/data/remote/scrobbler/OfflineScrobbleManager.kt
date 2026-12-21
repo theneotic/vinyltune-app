@@ -39,6 +39,7 @@ class OfflineScrobbleManager(
 
         val durationSec = (durationMs / 1000).toInt()
         val playSec = (currentPlayMs / 1000).toInt()
+        if (durationSec <= 0) return@withContext
 
         if (playSec >= (durationSec / 2) || playSec >= 240) {
             lastScrobbledKey = key
@@ -64,19 +65,22 @@ class OfflineScrobbleManager(
 
         for (item in pending) {
             var anyServiceConnected = false
-            var anyServiceSuccess = false
+            var allConnectedSucceeded = true
 
             // Dispatch to Last.fm if connected & enabled
+            val durationSec = item.durationSec.takeIf { it > 0 }
+            val durationMs = durationSec?.toLong()?.times(1000L)
+
             if (lastFmManager?.isConnected() == true && lastFmManager.isScrobbleEnabled) {
                 anyServiceConnected = true
                 val res = lastFmManager.scrobble(
                     artist = item.artistName,
                     track = item.trackTitle,
                     timestampSec = item.timestamp,
-                    durationSec = item.durationSec
+                    durationSec = durationSec
                 )
-                if (res.isSuccess) {
-                    anyServiceSuccess = true
+                if (res.isFailure) {
+                    allConnectedSucceeded = false
                 }
             }
 
@@ -86,15 +90,16 @@ class OfflineScrobbleManager(
                 val res = listenBrainzManager.scrobble(
                     artist = item.artistName,
                     track = item.trackTitle,
-                    timestampSec = item.timestamp
+                    timestampSec = item.timestamp,
+                    durationMs = durationMs
                 )
-                if (res.isSuccess) {
-                    anyServiceSuccess = true
+                if (res.isFailure) {
+                    allConnectedSucceeded = false
                 }
             }
 
-            // Remove from offline queue if successfully sent or if no scrobble service is connected
-            if (anyServiceSuccess || !anyServiceConnected) {
+            // Only drop from offline queue once every enabled service accepts it (or none connected).
+            if (allConnectedSucceeded || !anyServiceConnected) {
                 scrobbleDao.removeScrobble(item)
                 flushedCount++
             }

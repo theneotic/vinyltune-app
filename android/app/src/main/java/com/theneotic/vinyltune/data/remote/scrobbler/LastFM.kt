@@ -21,6 +21,13 @@ import java.util.Locale
 object LastFM {
     const val DEFAULT_API_ENDPOINT = "https://ws.audioscrobbler.com/2.0/"
     const val LIBREFM_API_ENDPOINT = "https://libre.fm/2.0/"
+    const val FALLBACK_COMPAT_API_KEY = "vinyltune"
+    const val FALLBACK_COMPAT_SECRET = "vinyltune"
+
+    enum class MobileSessionAuthMode {
+        PASSWORD,
+        LEGACY_AUTH_TOKEN,
+    }
 
     @Serializable
     data class Session(val name: String, val key: String, val subscriber: Int)
@@ -86,7 +93,7 @@ object LastFM {
         extra: Map<String, String> = emptyMap(),
         format: String = "json",
     ) {
-        headers.append(HttpHeaders.UserAgent, "BitChord (https://github.com/kushagrasinghx/BitChord)")
+        headers.append(HttpHeaders.UserAgent, "Vinyltune (https://github.com/theneotic/vinyltune-app)")
         val paramsForSig =
             mutableMapOf(
                 "method" to method,
@@ -135,10 +142,24 @@ object LastFM {
     suspend fun getMobileSession(
         username: String,
         password: String,
+        authMode: MobileSessionAuthMode = MobileSessionAuthMode.PASSWORD,
     ) = runCatching {
+        val credentials =
+            when (authMode) {
+                MobileSessionAuthMode.PASSWORD -> mapOf("password" to password)
+                MobileSessionAuthMode.LEGACY_AUTH_TOKEN -> {
+                    val inner = MessageDigest.getInstance("MD5")
+                        .digest(password.toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(Locale.ROOT, it) }
+                    val authToken = MessageDigest.getInstance("MD5")
+                        .digest((username.lowercase(Locale.ROOT) + inner).toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(Locale.ROOT, it) }
+                    mapOf("authToken" to authToken)
+                }
+            }
         postAndDecode<Authentication>(
             method = "auth.getMobileSession",
-            extra = mapOf("username" to username, "password" to password),
+            extra = mapOf("username" to username) + credentials,
         )
     }
 

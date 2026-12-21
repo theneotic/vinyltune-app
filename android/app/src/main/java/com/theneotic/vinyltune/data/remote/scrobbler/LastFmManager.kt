@@ -29,8 +29,8 @@ class LastFmManager(private val context: Context) {
         const val DEFAULT_SECRET = "5347be7b22f778a4fb0037ebf8691ee9"
         const val ENDPOINT_LASTFM = "https://ws.audioscrobbler.com/2.0/"
         const val ENDPOINT_LIBREFM = "https://libre.fm/2.0/"
-        const val LIBREFM_KEY = "archivetune"
-        const val LIBREFM_SECRET = "archivetune"
+        const val LIBREFM_KEY = "vinyltune"
+        const val LIBREFM_SECRET = "vinyltune"
     }
 
     var provider: String
@@ -163,8 +163,7 @@ class LastFmManager(private val context: Context) {
                 .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: ""
+            val body = client.newCall(request).execute().use { it.body?.string().orEmpty() }
             val json = JSONObject(body)
 
             if (json.has("error")) {
@@ -219,8 +218,7 @@ class LastFmManager(private val context: Context) {
                     .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                     .build()
 
-                val response = client.newCall(request).execute()
-                val body = response.body?.string() ?: ""
+                val body = client.newCall(request).execute().use { it.body?.string().orEmpty() }
                 val json = JSONObject(body)
 
                 if (json.has("error")) {
@@ -277,8 +275,7 @@ class LastFmManager(private val context: Context) {
                 .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: ""
+            val body = client.newCall(request).execute().use { it.body?.string().orEmpty() }
             val json = JSONObject(body)
 
             if (json.has("error")) {
@@ -341,8 +338,7 @@ class LastFmManager(private val context: Context) {
                 .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: ""
+            val body = client.newCall(request).execute().use { it.body?.string().orEmpty() }
             val json = JSONObject(body)
             if (json.has("error")) {
                 Timber.w("Last.fm updateNowPlaying error: ${json.optString("message")}")
@@ -391,8 +387,7 @@ class LastFmManager(private val context: Context) {
                 .addHeader("User-Agent", "VinylTune/5.2.0 (https://github.com/theneotic/vinyltune-app)")
                 .build()
 
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: ""
+            val body = client.newCall(request).execute().use { it.body?.string().orEmpty() }
             val json = JSONObject(body)
             if (json.has("error")) {
                 val err = json.optString("message")
