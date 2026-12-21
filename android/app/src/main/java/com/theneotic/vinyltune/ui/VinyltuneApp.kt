@@ -762,6 +762,44 @@ fun VinyltuneApp(
                     )
                 }
 
+                // 5c. In-App Update Available Dialog (global reactive state)
+                val availableUpdate by com.theneotic.vinyltune.data.remote.updates.UpdateChecker.available.collectAsState()
+                var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    runCatching { com.theneotic.vinyltune.data.remote.updates.UpdateChecker.check() }
+                }
+                val activeUpdate = availableUpdate
+                if (activeUpdate != null && activeUpdate.version != dismissedUpdateVersion) {
+                    com.theneotic.vinyltune.ui.components.UpdateAvailableDialog(
+                        version = activeUpdate.version,
+                        notes = activeUpdate.notes,
+                        hasApkAsset = !activeUpdate.apkUrl.isNullOrBlank(),
+                        isPrerelease = activeUpdate.isPrerelease,
+                        onDismiss = { dismissedUpdateVersion = activeUpdate.version },
+                        onDownload = {
+                            com.theneotic.vinyltune.data.remote.updates.UpdateChecker.startDownload(context)
+                        },
+                        onCancelDownload = {
+                            com.theneotic.vinyltune.data.remote.updates.UpdateChecker.cancelDownload()
+                        },
+                        onInstall = {
+                            val ready = com.theneotic.vinyltune.data.remote.updates.UpdateChecker.download.value
+                            if (ready is com.theneotic.vinyltune.data.remote.updates.UpdateDownloadState.Ready) {
+                                com.theneotic.vinyltune.data.remote.updates.UpdateChecker.installApk(context, ready.file)
+                            }
+                        },
+                        onOpenReleasePage = {
+                            val url = activeUpdate.releaseUrl.ifBlank { "https://github.com/theneotic/vinyltune-app/releases/latest" }
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        },
+                    )
+                }
+
                 // 6. Smooth Cinematic Splash Intro Overlay
                 AnimatedVisibility(
                     visible = showSplash,
