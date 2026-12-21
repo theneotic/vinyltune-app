@@ -121,8 +121,14 @@ fun DownloadsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val realProgress = if (downloads.isEmpty()) {
+                    0f
+                } else {
+                    (downloads.map { it.progress.coerceIn(0f, 1f) }.average().toFloat()).coerceIn(0f, 1f)
+                }
+                val completedCount = downloads.count { it.status == "COMPLETED" }
                 LinearProgressIndicator(
-                    progress = { 0.28f },
+                    progress = { realProgress },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surface
@@ -131,7 +137,7 @@ fun DownloadsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Audiophile 256kbps Master Quality Enabled",
+                    text = "$completedCount of ${downloads.size} tracks downloaded",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
