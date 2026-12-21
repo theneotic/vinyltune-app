@@ -38,6 +38,7 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
     private val client = (configuredClient ?: OkHttpClient()).newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .addNetworkInterceptor { chain ->
@@ -45,7 +46,9 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
             try { request.tag(ModuleNetworkPermissions::class.java)?.requireAllowed(request.url.toString()) }
             catch (error: ModuleException) { throw IOException("Module network permission denied", error) }
             val initial = chain.call().request().url
-            val redirected = if (request.url.host != initial.host || request.url.port != initial.port || request.url.scheme != initial.scheme) {
+            val redirected = if (!request.url.host.equals(initial.host, ignoreCase = true) ||
+                request.url.port != initial.port ||
+                !request.url.scheme.equals(initial.scheme, ignoreCase = true)) {
                 request.newBuilder().removeHeader("Authorization").removeHeader("Cookie").removeHeader("Proxy-Authorization").build()
             } else request
             chain.proceed(redirected)
@@ -74,12 +77,13 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
         execute(Request.Builder().url(webUrl(url)).build(), "document:${java.util.UUID.randomUUID()}", ModuleSourceDecoder.MAX_SOURCE_BYTES)
 
     suspend fun fetch(json: String, baseUrl: String, namespace: String, permissions: ModuleNetworkPermissions? = null,
-        signer: ModuleRequestSigner? = null, onStatus: (Int) -> Unit = {}): String {
+        signer: ModuleRequestSigner? = null, cookieJar: CookieJar? = null, onStatus: (Int) -> Unit = {}): String {
         val input = JSONObject(json)
         val id = namespace + ":" + input.getString("id")
         val request = request(input, baseUrl, signer).newBuilder().tag(ModuleNetworkPermissions::class.java, permissions).build()
         permissions?.requireAllowed(request.url.toString())
-        val selected = if (input.optBoolean("attest")) exactClient else client
+        val baseSelected = if (input.optBoolean("exact") || input.optBoolean("attest")) exactClient else client
+        val selected = cookieJar?.let { baseSelected.newBuilder().cookieJar(it).build() } ?: baseSelected
         return execute(request, id, MAX_BODY_BYTES, selected).also { onStatus(it.getInt("status")) }.toString()
     }
 
@@ -121,7 +125,30 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
         val method = input.optString("method", "GET").uppercase(java.util.Locale.ROOT)
         val headers = input.optJSONObject("headers") ?: JSONObject()
         val builder = Request.Builder().url(url)
-        headers.keys().forEach { key -> builder.header(key, headers.getString(key)) }
+        var contentType: String? = null
+        headers.keys().forEach { key ->
+            val name = key.trim()
+            if (name.isEmpty() || headers.isNull(key)) return@forEach
+            val rawValue = headers.opt(key) ?: return@forEach
+            when (rawValue) {
+                is org.json.JSONArray -> {
+                    for (i in 0 until rawValue.length()) {
+                        val item = rawValue.opt(i)?.takeUnless { it == JSONObject.NULL }?.toString() ?: continue
+                        if (!item.contains('\r') && !item.contains('\n')) {
+                            builder.addHeader(name, item)
+                            if (contentType == null && name.equals("content-type", ignoreCase = true)) contentType = item
+                        }
+                    }
+                }
+                else -> {
+                    val value = rawValue.toString()
+                    if (!value.contains('\r') && !value.contains('\n')) {
+                        builder.header(name, value)
+                        if (name.equals("content-type", ignoreCase = true)) contentType = value
+                    }
+                }
+            }
+        }
         val body = when {
             input.has("bodyBase64") -> Base64.decode(input.getString("bodyBase64"), Base64.DEFAULT)
             input.has("body") && !input.isNull("body") -> input.getString("body").toByteArray()
@@ -129,7 +156,7 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
         }
         if (body != null && body.size > MAX_BODY_BYTES) throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
         val requestBody = if (method in listOf("GET", "HEAD")) null else
-            (body ?: byteArrayOf()).toRequestBody(headers.optString("content-type", headers.optString("Content-Type")).toMediaTypeOrNull())
+            (body ?: byteArrayOf()).toRequestBody(contentType?.toMediaTypeOrNull())
         builder.method(method, requestBody)
         if (input.optBoolean("attest")) {
             val attestation = signer ?: throw ModuleException(ModuleFailure.UNSUPPORTED, stage = ModuleLoadStage.PROVIDER,
@@ -174,7 +201,10 @@ class ModuleHttpClient(configuredClient: OkHttpClient? = null) {
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     calls.remove(id, call)
-                    if (continuation.isActive) continuation.resumeWithException((e.cause as? ModuleException) ?: ModuleException(ModuleFailure.NETWORK, e))
+                    if (continuation.isActive) {
+                        val failure = if (e is java.io.InterruptedIOException) ModuleFailure.TIMEOUT else ModuleFailure.NETWORK
+                        continuation.resumeWithException((e.cause as? ModuleException) ?: ModuleException(failure, e, ModuleLoadStage.PROVIDER))
+                    }
                 }
 
                 override fun onResponse(call: Call, response: Response) {

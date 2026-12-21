@@ -16,7 +16,6 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URI
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Resolves audio streams and lyrics through user-installed `.vinyl` / `.arch` QuickJS modules.
@@ -33,8 +32,34 @@ object ModuleMediaResolver {
     private const val MODULES_DIR = "vinyl_modules"
     private const val DEFAULT_ORIGIN = "https://vinyltune.local/"
 
-    private val runtimes = ConcurrentHashMap<String, ModuleRuntime>()
-    private val moduleCache = ConcurrentHashMap<String, CachedModule>()
+    private const val MAX_RUNTIMES = 4
+    private const val MAX_MODULE_CACHE = 16
+    private const val MAX_STREAM_CACHE = 64
+    private const val MAX_CANDIDATE_TRACKS = 5
+    private const val STREAM_EXPIRY_SAFETY_MS = 30_000L
+
+    /** Resolved playback stream including request headers and metadata from a module. */
+    data class ResolvedModuleStream(
+        val url: String,
+        val headers: Map<String, String> = emptyMap(),
+        val mimeType: String = "",
+        val expiresAtMs: Long = 0L,
+        val moduleId: String = "",
+    )
+
+    private val cacheLock = Any()
+    private val runtimes = object : LinkedHashMap<String, ModuleRuntime>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ModuleRuntime>?): Boolean =
+            size > MAX_RUNTIMES
+    }
+    private val moduleCache = object : LinkedHashMap<String, CachedModule>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedModule>?): Boolean =
+            size > MAX_MODULE_CACHE
+    }
+    private val streamCache = object : LinkedHashMap<String, ResolvedModuleStream>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedModuleStream>?): Boolean =
+            size > MAX_STREAM_CACHE
+    }
 
     private val lyricsFormatPriority = listOf(
         ModuleLyricsFormat.SYLLABLE,
@@ -63,7 +88,26 @@ object ModuleMediaResolver {
     fun hasInstalledModules(context: Context): Boolean {
         val dir = File(context.filesDir, MODULES_DIR)
         return readRecords(context).any { record ->
-            record.enabled && record.fileName.isNotBlank() && File(dir, record.fileName).isFile
+            record.enabled && record.fileName.isNotBlank() && resolveSafeModuleFile(dir, record.fileName)?.isFile == true
+        }
+    }
+
+    /** Clears cached manifest/source and resolved streams for a single module (e.g. after update/disable/remove). */
+    fun invalidateModule(moduleId: String) {
+        synchronized(cacheLock) {
+            moduleCache.remove(moduleId)
+            val iterator = streamCache.entries.iterator()
+            while (iterator.hasNext()) {
+                if (iterator.next().value.moduleId == moduleId) iterator.remove()
+            }
+        }
+    }
+
+    /** Clears all cached modules and resolved streams. */
+    fun clearCache() {
+        synchronized(cacheLock) {
+            moduleCache.clear()
+            streamCache.clear()
         }
     }
 
@@ -76,11 +120,37 @@ object ModuleMediaResolver {
         title: String,
         artist: String,
         durationSec: Int = 0,
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = resolveStream(context, title, artist, durationSec)?.url
+
+    /**
+     * Searches enabled audio modules for a recording matching [title], [artist], and [durationSec]
+     * and returns the resolved stream URL together with required HTTP headers and metadata.
+     * Falls back across ranked track candidates and subsequent enabled modules on stream errors.
+     */
+    suspend fun resolveStream(
+        context: Context,
+        title: String,
+        artist: String,
+        durationSec: Int = 0,
+    ): ResolvedModuleStream? = withContext(Dispatchers.IO) {
         if (title.isBlank()) return@withContext null
         val appContext = context.applicationContext
         val records = enabledRecords(appContext)
         if (records.isEmpty()) return@withContext null
+
+        val enabledIds = records.mapTo(HashSet()) { it.id }
+        val cacheKey = streamCacheKey(title, artist, durationSec)
+        val now = System.currentTimeMillis()
+        synchronized(cacheLock) {
+            val cached = streamCache[cacheKey]
+            if (cached != null &&
+                cached.moduleId in enabledIds &&
+                (cached.expiresAtMs <= 0L || cached.expiresAtMs - now > STREAM_EXPIRY_SAFETY_MS)
+            ) {
+                return@withContext cached
+            }
+            if (cached != null) streamCache.remove(cacheKey)
+        }
 
         val target = TrackMatcher.Target(
             title = title,
@@ -99,24 +169,45 @@ object ModuleMediaResolver {
                 if (!loaded.manifest.providesAudio) return@runCatchingCancellable null
 
                 val settings = defaultSettings(loaded.manifest)
-                val matched = findBestTrack(runtime, record, loaded.source, settings, target, queries, songContext)
-                    ?: return@runCatchingCancellable null
+                val candidates = findCandidateTracks(runtime, record, loaded.source, settings, target, queries, songContext)
+                if (candidates.isEmpty()) return@runCatchingCancellable null
 
-                val stream = runtime.stream(
-                    id = record.id,
-                    source = loaded.source,
-                    origin = DEFAULT_ORIGIN,
-                    trackId = matched.id,
-                    settings = settings,
-                    metadata = matched,
-                    song = songContext,
-                )
-                stream.url.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                for (candidate in candidates) {
+                    val stream = runCatchingCancellable {
+                        runtime.stream(
+                            id = record.id,
+                            source = loaded.source,
+                            origin = DEFAULT_ORIGIN,
+                            trackId = candidate.id,
+                            settings = settings,
+                            metadata = candidate,
+                            song = songContext,
+                        )
+                    }.onFailure { error ->
+                        GlobalLog.append(
+                            Log.WARN,
+                            TAG,
+                            "Stream candidate '${candidate.id}' failed for module '${record.id}': ${formatError(error)}",
+                        )
+                    }.getOrNull() ?: continue
+
+                    if (stream.url.startsWith("https://") || stream.url.startsWith("http://")) {
+                        return@runCatchingCancellable ResolvedModuleStream(
+                            url = stream.url,
+                            headers = stream.headers,
+                            mimeType = stream.mimeType,
+                            expiresAtMs = stream.expiresAtMs,
+                            moduleId = record.id,
+                        )
+                    }
+                }
+                null
             }.onFailure { error ->
-                GlobalLog.append(Log.WARN, TAG, "Stream resolve failed for module '${record.id}': ${error.message}")
+                GlobalLog.append(Log.WARN, TAG, "Stream resolve failed for module '${record.id}': ${formatError(error)}")
             }.getOrNull()
 
-            if (!resolved.isNullOrBlank()) {
+            if (resolved != null) {
+                synchronized(cacheLock) { streamCache[cacheKey] = resolved }
                 GlobalLog.append(Log.INFO, TAG, "Resolved stream via module '${record.name.ifBlank { record.id }}' for: $title")
                 return@withContext resolved
             }
@@ -163,7 +254,7 @@ object ModuleMediaResolver {
                     }
                     ?.text
             }.onFailure { error ->
-                GlobalLog.append(Log.WARN, TAG, "Lyrics resolve failed for module '${record.id}': ${error.message}")
+                GlobalLog.append(Log.WARN, TAG, "Lyrics resolve failed for module '${record.id}': ${formatError(error)}")
             }.getOrNull()
 
             if (!resolved.isNullOrBlank()) {
@@ -174,7 +265,7 @@ object ModuleMediaResolver {
         null
     }
 
-    private suspend fun findBestTrack(
+    private suspend fun findCandidateTracks(
         runtime: ModuleRuntime,
         record: ModuleRecord,
         source: String,
@@ -182,29 +273,36 @@ object ModuleMediaResolver {
         target: TrackMatcher.Target,
         queries: List<String>,
         song: ModuleSong,
-    ): ModuleTrack? {
-        var bestTrack: ModuleTrack? = null
-        var bestScore = Int.MIN_VALUE
+    ): List<ModuleTrack> {
+        val rankedById = LinkedHashMap<String, Pair<ModuleTrack, Int>>()
 
         for (query in queries) {
-            val tracks = runtime.search(
-                id = record.id,
-                source = source,
-                origin = DEFAULT_ORIGIN,
-                query = query,
-                settings = settings,
-                song = song,
-            )
+            val tracks = runCatchingCancellable {
+                runtime.search(
+                    id = record.id,
+                    source = source,
+                    origin = DEFAULT_ORIGIN,
+                    query = query,
+                    settings = settings,
+                    song = song,
+                )
+            }.onFailure { error ->
+                GlobalLog.append(Log.WARN, TAG, "Search failed for module '${record.id}' query '$query': ${formatError(error)}")
+            }.getOrDefault(emptyList())
+
             for (track in tracks) {
                 val score = TrackMatcher.score(track.toSong(), target) ?: continue
-                if (score > bestScore) {
-                    bestScore = score
-                    bestTrack = track
+                val existing = rankedById[track.id]
+                if (existing == null || score > existing.second) {
+                    rankedById[track.id] = track to score
                 }
             }
-            if (bestTrack != null) return bestTrack
+            if (rankedById.isNotEmpty()) break
         }
-        return null
+        return rankedById.values
+            .sortedByDescending { it.second }
+            .take(MAX_CANDIDATE_TRACKS)
+            .map { it.first }
     }
 
     private suspend fun loadModule(
@@ -213,14 +311,15 @@ object ModuleMediaResolver {
         record: ModuleRecord,
     ): CachedModule? {
         val baseDir = File(context.filesDir, MODULES_DIR)
-        val file = File(baseDir, record.fileName)
-        if (!file.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) return null
+        val file = resolveSafeModuleFile(baseDir, record.fileName) ?: return null
         if (!file.isFile) return null
         val lastModified = file.lastModified()
         val length = file.length()
-        moduleCache[record.id]?.let { cached ->
-            if (cached.fileName == record.fileName && cached.lastModified == lastModified && cached.length == length) {
-                return cached
+        synchronized(cacheLock) {
+            moduleCache[record.id]?.let { cached ->
+                if (cached.fileName == record.fileName && cached.lastModified == lastModified && cached.length == length) {
+                    return cached
+                }
             }
         }
         val bytes = file.readBytes()
@@ -231,21 +330,33 @@ object ModuleMediaResolver {
         }
         val manifest = runtime.inspect(source, DEFAULT_ORIGIN)
         return CachedModule(record.fileName, lastModified, length, source, manifest).also {
-            moduleCache[record.id] = it
+            synchronized(cacheLock) { moduleCache[record.id] = it }
         }
     }
 
     private fun runtimeFor(context: Context, proxyOverride: String): ModuleRuntime {
         val key = proxyOverride.trim()
-        return runtimes.getOrPut(key) {
+        synchronized(cacheLock) {
+            runtimes[key]?.let { return it }
             val proxy = buildProxy(key)
             val client = if (proxy != null) {
                 Http.client.newBuilder().proxy(proxy).build()
             } else {
                 Http.client
             }
-            ModuleRuntime(context.applicationContext, ModuleHttpClient(client))
+            return ModuleRuntime(context.applicationContext, ModuleHttpClient(client)).also {
+                runtimes[key] = it
+            }
         }
+    }
+
+    private fun resolveSafeModuleFile(baseDir: File, fileName: String): File? {
+        if (fileName.isBlank()) return null
+        val file = File(baseDir, fileName)
+        return runCatching {
+            val baseCanonical = baseDir.canonicalPath + File.separator
+            file.takeIf { it.canonicalPath.startsWith(baseCanonical) }
+        }.getOrNull()
     }
 
     private fun buildProxy(raw: String): Proxy? {
@@ -264,7 +375,7 @@ object ModuleMediaResolver {
     private fun enabledRecords(context: Context): List<ModuleRecord> {
         val dir = File(context.filesDir, MODULES_DIR)
         return readRecords(context).filter { record ->
-            record.enabled && record.id.isNotBlank() && record.fileName.isNotBlank() && File(dir, record.fileName).isFile
+            record.enabled && record.id.isNotBlank() && resolveSafeModuleFile(dir, record.fileName)?.isFile == true
         }
     }
 
@@ -288,6 +399,14 @@ object ModuleMediaResolver {
             }
         }.getOrDefault(emptyList())
     }
+
+    private fun streamCacheKey(title: String, artist: String, durationSec: Int): String =
+        "${title.trim().lowercase(Locale.ROOT)}|${artist.trim().lowercase(Locale.ROOT)}|$durationSec"
+
+    private fun formatError(error: Throwable): String =
+        (error as? ModuleException)?.let { ex ->
+            listOfNotNull(ex.failure.name, ex.stage?.name, ex.diagnosticCode).joinToString(" / ")
+        } ?: error.message ?: error::class.java.simpleName
 
     private fun defaultSettings(manifest: ModuleManifest): Map<String, String> =
         manifest.settings.associate { it.key to it.defaultJson }

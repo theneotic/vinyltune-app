@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,13 +34,15 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
     private companion object {
         const val MAX_LYRICS_BYTES = 1024 * 1024
         const val MAX_ENGINES = 4
+        const val CALL_TIMEOUT_MS = 20_000L
+        const val RESULT_POLL_INTERVAL_MS = 10L
     }
 
     private val applicationContext = context.applicationContext
     private val lock = Mutex()
     private val engines = LinkedHashMap<String, Engine>(8, 0.75f, true)
     private data class RequestProblem(val failure: ModuleFailure, val code: String)
-    private class Engine(val source: String, val runtime: QuickJs, val manifest: ModuleManifest,
+    private class Engine(val source: String, val origin: String, val runtime: QuickJs, val manifest: ModuleManifest,
         val timers: ConcurrentHashMap<String, CompletableDeferred<Unit>>, val requestProblem: AtomicReference<RequestProblem?>,
         val host: ModuleExtensionHost) {
         fun close() {
@@ -122,7 +125,11 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
         val headers = java.util.TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER)
         listOf(track.optJSONObject("headers"), value.optJSONObject("streamHeaders"),
             value.optJSONObject("requestHeaders"), value.optJSONObject("headers")).forEach { declared ->
-            declared?.keys()?.forEach { key -> if (!declared.isNull(key)) headers[key] = declared.getString(key) }
+            declared?.keys()?.forEach { key ->
+                if (!declared.isNull(key)) {
+                    declared.opt(key)?.toString()?.let { headerValue -> headers[key] = headerValue }
+                }
+            }
         }
         value.text("userAgent").takeIf(String::isNotBlank)?.let { headers.putIfAbsent("User-Agent", it) }
         val mime = value.text("mimeType").ifBlank { track.text("mimeType") }.ifBlank {
@@ -147,7 +154,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
         val expiry = value.optLong("expiresAtMs", value.optLong("expiresAt", 0)).let {
             when { it <= 0 -> now + lifetime * 1000; it < 10_000_000_000L -> it * 1000; else -> it }
         }
-        if (expiry <= now) throw ModuleException(ModuleFailure.EXECUTION)
+        if (expiry <= now) throw ModuleException(ModuleFailure.EXECUTION, stage = ModuleLoadStage.PROVIDER, diagnosticCode = "STREAM_EXPIRED")
         val inline = value.text("inlineManifest").takeIf(String::isNotBlank)
         if (inline != null && (inline.toByteArray(Charsets.UTF_8).size > 1024 * 1024 || mime !in listOf("application/dash+xml", "application/x-mpegURL"))) {
             throw ModuleException(ModuleFailure.INVALID_DOCUMENT)
@@ -257,7 +264,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
     private suspend fun call(id: String, source: String, origin: String, function: String, args: JSONArray): Any = withContext(Dispatchers.Default) {
         lock.withLock {
             var engine = engines[id]
-            if (engine?.source != source) {
+            if (engine?.source != source || engine.origin != origin) {
                 engines.remove(id)?.close()
                 engine = create(source, origin, id)
                 engines[id] = engine
@@ -267,32 +274,55 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
             val runtime = session.runtime
             session.requestProblem.set(null)
             try {
-                evaluate(runtime, session.host,
-                    """
-                    globalThis.__moduleResult = null;
-                    (async () => {
-                        try {
-                            const args = JSON.parse(${JSONObject.quote(args.toString())});
-                            ${if (function == "getTrackStreamUrl") "if(args[1]===null)args[1]=undefined;" else ""}
-                            const value = await globalThis.__provider[${JSONObject.quote(function)}](...args);
-                            globalThis.__moduleResult = JSON.stringify({value: value === undefined ? null : value});
-                        } catch (error) {
-                            const name = ['Error','TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError','AbortError'].includes(error?.name) ? error.name : 'Error';
-                            const frame = String(error?.stack || '').match(/module-(?:host|provider|call)\.js:\d+(?::\d+)?/);
-                            const code = ['RESOLUTION_TIMEOUT','VERIFY_REQUIRED'].includes(error?.code) ? error.code : '';
-                            globalThis.__moduleResult = JSON.stringify({failed: true, name, code, frame: frame ? frame[0] : ''});
-                        } finally {
-                            globalThis.__moduleClearTimers();
+                val result = withTimeout(CALL_TIMEOUT_MS) {
+                    evaluate(runtime, session.host,
+                        """
+                        globalThis.__moduleResult = null;
+                        globalThis.__moduleDone = false;
+                        (async () => {
+                            try {
+                                const args = JSON.parse(${JSONObject.quote(args.toString())});
+                                ${if (function == "getTrackStreamUrl") "if(args[1]===null)args[1]=undefined;" else ""}
+                                const value = await globalThis.__provider[${JSONObject.quote(function)}](...args);
+                                globalThis.__moduleResult = JSON.stringify({value: value === undefined ? null : value});
+                            } catch (error) {
+                                const name = ['Error','TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError','AbortError'].includes(error?.name) ? error.name : 'Error';
+                                const frame = String(error?.stack || '').match(/module-(?:host|provider|call)\.js:\d+(?::\d+)?/);
+                                const code = ['RESOLUTION_TIMEOUT','VERIFY_REQUIRED'].includes(error?.code) ? error.code : '';
+                                globalThis.__moduleResult = JSON.stringify({failed: true, name, code, frame: frame ? frame[0] : ''});
+                            } finally {
+                                globalThis.__moduleDone = true;
+                                globalThis.__moduleClearTimers();
+                            }
+                        })();
+                        "module-call-started";
+                        """.trimIndent(),
+                        filename = "module-call.js",
+                    )
+                    var resolved = evaluate(runtime, session.host,
+                        "(()=>{if(!globalThis.__moduleDone)return '';const value=globalThis.__moduleResult;globalThis.__moduleResult=null;globalThis.__moduleDone=false;return value||'';})();",
+                        filename = "module-result.js",
+                    )
+                    while (resolved.isBlank()) {
+                        val done = evaluate(runtime, session.host,
+                            "globalThis.__moduleDone?'1':'0';",
+                            filename = "module-poll.js",
+                        )
+                        if (done == "1") {
+                            resolved = evaluate(runtime, session.host,
+                                "(()=>{const value=globalThis.__moduleResult;globalThis.__moduleResult=null;globalThis.__moduleDone=false;return value||'';})();",
+                                filename = "module-result.js",
+                            )
+                            break
                         }
-                    })();
-                    "module-call-started";
-                    """.trimIndent(),
-                    filename = "module-call.js",
-                )
-                val result = evaluate(runtime, session.host,
-                    "(()=>{const value=globalThis.__moduleResult;globalThis.__moduleResult=null;return value||'';})();",
-                    filename = "module-result.js",
-                )
+                        evaluate(runtime, session.host,
+                            "Promise.resolve().then(()=>'');'tick';",
+                            filename = "module-drain.js",
+                        )
+                        delay(RESULT_POLL_INTERVAL_MS)
+                    }
+                    resolved
+                }
                 if (result.isBlank() || result.length > ModuleHttpClient.MAX_BODY_BYTES) {
                     throw ModuleException(ModuleFailure.EXECUTION, stage = ModuleLoadStage.PROVIDER, diagnosticCode = "INVALID_RESULT")
                 }
@@ -320,7 +350,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
                         .forEach(permissions::requireAllowed)
                 }
                 if (function == "getTrackStreamUrl" && value is JSONObject) session.host.domains?.let { domains ->
-                    session.host.networkPermissions?.requireAllowed(value.optString("streamUrl", value.optString("url")))
+                    session.host.networkPermissions?.requireAllowed(value.text("streamUrl").ifBlank { value.text("url") })
                     value.put("allowedDomains", JSONArray(domains))
                 }
                 val problem = session.requestProblem.get()
@@ -332,6 +362,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
             } catch (error: Throwable) {
                 closeAfterFailure(error) { engines.remove(id)?.close() }
                 when (error) {
+                    is TimeoutCancellationException -> throw ModuleException(ModuleFailure.TIMEOUT, error, ModuleLoadStage.PROVIDER)
                     is CancellationException -> throw error
                     is ModuleException -> throw error
                     is Exception, is LinkageError -> throw ModuleException(ModuleFailure.EXECUTION, error, ModuleLoadStage.PROVIDER,
@@ -352,7 +383,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
             requestProblem.set(RequestProblem(failure, code))
         }
         try {
-            val code = ModuleSourceDecoder.decode(source).replaceFirst(Regex("^export\\s+default\\s+"), "return ")
+            val code = ModuleSourceDecoder.decode(source).replaceFirst(Regex("^\\s*export\\s+default\\s+"), "return ")
             stage = ModuleLoadStage.ENGINE
             val engine = QuickJs.create(Dispatchers.Default)
             runtime = engine
@@ -423,7 +454,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
                 filename = "module-provider.js",
             )
             stage = ModuleLoadStage.MANIFEST
-            return Engine(source, engine, manifest(engine, extensionHost), timers, requestProblem, extensionHost)
+            return Engine(source, origin, engine, manifest(engine, extensionHost), timers, requestProblem, extensionHost)
         } catch (error: Throwable) {
             closeAfterFailure(error) {
                 timers.values.forEach { it.complete(Unit) }
@@ -432,6 +463,7 @@ class ModuleRuntime(context: Context, private val http: ModuleHttpClient) {
                 runtime?.close()
             }
             when (error) {
+                is TimeoutCancellationException -> throw ModuleException(ModuleFailure.TIMEOUT, error, stage)
                 is CancellationException -> throw error
                 is ModuleException -> throw ModuleException(error.failure, error, error.stage ?: stage, error.diagnosticCode)
                 is Exception, is LinkageError -> throw ModuleException(ModuleFailure.EXECUTION, error, stage)

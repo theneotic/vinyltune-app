@@ -27,8 +27,10 @@ import com.theneotic.vinyltune.core.modules.ModuleCatalogEntry
 import com.theneotic.vinyltune.core.modules.ModuleCatalogReader
 import com.theneotic.vinyltune.core.modules.ModuleException
 import com.theneotic.vinyltune.core.modules.ModuleHttpClient
+import com.theneotic.vinyltune.core.modules.ModuleMediaResolver
 import com.theneotic.vinyltune.core.modules.ModulePackageReader
 import com.theneotic.vinyltune.core.modules.ModuleRuntime
+import com.theneotic.vinyltune.core.modules.ModuleSourceDecoder
 import com.theneotic.vinyltune.data.Http
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +39,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
 
 private const val DEFAULT_CATALOG_URL =
     "https://raw.githubusercontent.com/rukamori/ArchiveTuneModules/main/registry.json"
@@ -50,6 +54,14 @@ private fun formatModuleError(error: Throwable): String =
     (error as? ModuleException)?.let { ex ->
         listOfNotNull(ex.failure.name, ex.stage?.name, ex.diagnosticCode).joinToString(" / ")
     } ?: error.message ?: error::class.java.simpleName
+
+private fun isValidProxyUrl(raw: String): Boolean {
+    if (raw.isBlank()) return true
+    val uri = runCatching { URI(raw) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+    if (scheme !in setOf("http", "https", "socks", "socks4", "socks5")) return false
+    return !uri.host.isNullOrBlank() && uri.port in 1..65535
+}
 
 data class InstalledModuleRecord(
     val id: String,
@@ -135,13 +147,20 @@ fun ModulesManagerScreen(
     var installed by remember { mutableStateOf(InstalledModulesStore.load(context)) }
     var catalogEntries by remember { mutableStateOf<List<ModuleCatalogEntry>>(emptyList()) }
     var isLoadingCatalog by remember { mutableStateOf(false) }
+    var isInstallingFile by remember { mutableStateOf(false) }
     var installingId by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var isStatusError by remember { mutableStateOf(false) }
     var editingProxyFor by remember { mutableStateOf<InstalledModuleRecord?>(null) }
     var proxyInput by remember { mutableStateOf("") }
 
+    fun setStatus(message: String, isError: Boolean = false) {
+        statusMessage = message
+        isStatusError = isError
+    }
+
     fun saveInstalled(updated: List<InstalledModuleRecord>) {
-        val deduped = updated.distinctBy { it.id }
+        val deduped = updated.distinctBy { it.id.ifBlank { it.fileName } }
         installed = deduped
         InstalledModulesStore.save(context, deduped)
     }
@@ -152,6 +171,10 @@ fun ModulesManagerScreen(
         expectedSha256: String = "",
         origin: String = DEFAULT_MODULE_ORIGIN,
     ) {
+        if (bytes.isEmpty()) throw IllegalStateException("Module package is empty")
+        if (bytes.size > ModuleSourceDecoder.MAX_SOURCE_BYTES) {
+            throw IllegalStateException("Module package exceeds maximum supported size")
+        }
         val digest = sha256Hex(bytes)
         if (expectedSha256.isNotBlank() && !digest.equals(expectedSha256, ignoreCase = true)) {
             throw IllegalStateException("SHA-256 checksum mismatch")
@@ -168,10 +191,11 @@ fun ModulesManagerScreen(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            statusMessage = "Installed '$fallbackName' with limited metadata (inspection failed: ${formatModuleError(error)})"
+            setStatus("Installed '$fallbackName' with limited metadata (inspection failed: ${formatModuleError(error)})", isError = true)
             null
         }
         val id = manifest?.id?.ifBlank { fallbackName } ?: fallbackName
+        val existing = installed.firstOrNull { it.id == id }
         val fileDir = File(context.filesDir, "vinyl_modules").apply { mkdirs() }
         val fileName = "${id.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.vinyl"
         withContext(Dispatchers.IO) {
@@ -185,13 +209,17 @@ fun ModulesManagerScreen(
             description = manifest?.description.orEmpty(),
             labels = manifest?.labels.orEmpty(),
             capabilities = manifest?.capabilities.orEmpty(),
-            enabled = true,
+            enabled = existing?.enabled ?: true,
             sha256 = digest,
+            proxyOverride = existing?.proxyOverride.orEmpty(),
             fileName = fileName,
         )
+        runtime.unload(rec.id)
+        ModuleMediaResolver.invalidateModule(rec.id)
         saveInstalled(installed.filterNot { it.id == rec.id } + rec)
         if (manifest != null) {
-            statusMessage = "Installed ${rec.name} v${rec.version}"
+            val actionLabel = if (existing != null) "Updated" else "Installed"
+            setStatus("$actionLabel ${rec.name} v${rec.version}", isError = false)
         }
     }
 
@@ -199,38 +227,53 @@ fun ModulesManagerScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
+        isInstallingFile = true
         scope.launch {
-            runCatching {
-                val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("Unable to read module package")
+            try {
+                runCatching {
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("Unable to read module package")
+                    }
+                    installBytes(bytes, "local_module")
+                }.onSuccess {
+                    Toast.makeText(context, "Module installed", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    setStatus("Install failed: ${formatModuleError(error)}", isError = true)
                 }
-                installBytes(bytes, "local_module")
-            }.onSuccess {
-                Toast.makeText(context, "Module installed", Toast.LENGTH_SHORT).show()
-            }.onFailure { error ->
-                if (error is CancellationException) throw error
-                statusMessage = "Install failed: ${formatModuleError(error)}"
+            } finally {
+                isInstallingFile = false
             }
         }
     }
 
     fun refreshCatalog() {
+        val trimmedUrl = catalogUrl.trim()
+        if (trimmedUrl.isBlank()) {
+            setStatus("Enter a catalog URL", isError = true)
+            return
+        }
         isLoadingCatalog = true
         statusMessage = null
+        isStatusError = false
         context.getSharedPreferences(MODULES_PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CATALOG_URL, catalogUrl.trim()).apply()
+            .edit().putString(KEY_CATALOG_URL, trimmedUrl).apply()
         scope.launch {
-            runCatching {
-                catalogReader.read(catalogUrl.trim())
-            }.onSuccess { doc ->
-                val deduped = doc.entries.distinctBy { it.id }
-                catalogEntries = deduped
-                statusMessage = "Loaded ${deduped.size} modules from ${doc.name.ifBlank { "catalog" }}"
-            }.onFailure {
-                statusMessage = "Catalog error: ${it.message}"
+            try {
+                runCatching {
+                    catalogReader.read(trimmedUrl)
+                }.onSuccess { doc ->
+                    val deduped = doc.entries.filter { it.id.isNotBlank() }.distinctBy { it.id }
+                    catalogEntries = deduped
+                    setStatus("Loaded ${deduped.size} modules from ${doc.name.ifBlank { "catalog" }}", isError = false)
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    setStatus("Catalog error: ${formatModuleError(error)}", isError = true)
+                }
+            } finally {
+                isLoadingCatalog = false
             }
-            isLoadingCatalog = false
         }
     }
 
@@ -241,7 +284,7 @@ fun ModulesManagerScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(vertical = 12.dp)
     ) {
-        item {
+        item(key = "header_catalog_card") {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -250,7 +293,7 @@ fun ModulesManagerScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(".vinyl / .arch Module Catalog", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "Compatible with ArchiveTuneModules (.arch) and VinylTune (.vinyl) QuickJS provider packages with SHA-256 verification.",
+                        "Compatible with .vinyl and .arch QuickJS provider packages with SHA-256 verification.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -273,25 +316,30 @@ fun ModulesManagerScreen(
                         }
                         OutlinedButton(
                             onClick = { filePicker.launch(arrayOf("*/*")) },
+                            enabled = !isInstallingFile && installingId == null,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.UploadFile, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Import File", fontSize = 12.sp)
+                            Text(if (isInstallingFile) "Importing..." else "Import File", fontSize = 12.sp)
                         }
                     }
                     if (!statusMessage.isNullOrBlank()) {
-                        Text(statusMessage!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            statusMessage!!,
+                            fontSize = 12.sp,
+                            color = if (isStatusError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
         }
 
         if (installed.isNotEmpty()) {
-            item {
+            item(key = "header_installed") {
                 Text("Installed Modules (${installed.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
-            items(installed, key = { "installed_${it.id}" }) { mod ->
+            items(installed, key = { "installed_${it.id}_${it.fileName}" }) { mod ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -307,6 +355,8 @@ fun ModulesManagerScreen(
                                 checked = mod.enabled,
                                 onCheckedChange = { enabled ->
                                     saveInstalled(installed.map { if (it.id == mod.id) it.copy(enabled = enabled) else it })
+                                    ModuleMediaResolver.invalidateModule(mod.id)
+                                    setStatus("${if (enabled) "Enabled" else "Disabled"} ${mod.name}", isError = false)
                                 }
                             )
                         }
@@ -326,8 +376,17 @@ fun ModulesManagerScreen(
                                 Text(if (mod.proxyOverride.isBlank()) "Proxy" else "Proxy Set", fontSize = 12.sp)
                             }
                             TextButton(onClick = {
-                                runCatching { File(context.filesDir, "vinyl_modules/${mod.fileName}").delete() }
+                                runCatching {
+                                    val baseDir = File(context.filesDir, "vinyl_modules")
+                                    val target = File(baseDir, mod.fileName)
+                                    if (target.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) {
+                                        target.delete()
+                                    }
+                                }
+                                ModuleMediaResolver.invalidateModule(mod.id)
+                                scope.launch { runtime.unload(mod.id) }
                                 saveInstalled(installed.filterNot { it.id == mod.id })
+                                setStatus("Removed ${mod.name}", isError = false)
                             }) {
                                 Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -340,7 +399,7 @@ fun ModulesManagerScreen(
         }
 
         if (catalogEntries.isNotEmpty()) {
-            item {
+            item(key = "header_available") {
                 Text("Available in Catalog", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
             items(catalogEntries, key = { "catalog_${it.id}" }) { entry ->
@@ -361,24 +420,27 @@ fun ModulesManagerScreen(
                                     val url = entry.downloadUrl ?: return@Button
                                     installingId = entry.id
                                     scope.launch {
-                                        runCatching {
-                                            val (bytes, resolvedUrl) = withContext(Dispatchers.IO) { http.source(url) }
-                                            installBytes(
-                                                bytes = bytes,
-                                                fallbackName = entry.name,
-                                                expectedSha256 = entry.sha256,
-                                                origin = resolvedUrl.ifBlank { DEFAULT_MODULE_ORIGIN },
-                                            )
-                                        }.onSuccess {
-                                            Toast.makeText(context, "${entry.name} installed", Toast.LENGTH_SHORT).show()
-                                        }.onFailure { error ->
-                                            if (error is CancellationException) throw error
-                                            statusMessage = "Install failed (${entry.name}): ${formatModuleError(error)}"
+                                        try {
+                                            runCatching {
+                                                val (bytes, resolvedUrl) = withContext(Dispatchers.IO) { http.source(url) }
+                                                installBytes(
+                                                    bytes = bytes,
+                                                    fallbackName = entry.name,
+                                                    expectedSha256 = entry.sha256,
+                                                    origin = resolvedUrl.ifBlank { DEFAULT_MODULE_ORIGIN },
+                                                )
+                                            }.onSuccess {
+                                                Toast.makeText(context, "${entry.name} installed", Toast.LENGTH_SHORT).show()
+                                            }.onFailure { error ->
+                                                if (error is CancellationException) throw error
+                                                setStatus("Install failed (${entry.name}): ${formatModuleError(error)}", isError = true)
+                                            }
+                                        } finally {
+                                            installingId = null
                                         }
-                                        installingId = null
                                     }
                                 },
-                                enabled = installingId == null && entry.downloadUrl != null
+                                enabled = installingId == null && !isInstallingFile && entry.downloadUrl != null
                             ) {
                                 Text(
                                     when {
@@ -415,8 +477,18 @@ fun ModulesManagerScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    saveInstalled(installed.map { if (it.id == target.id) it.copy(proxyOverride = proxyInput.trim()) else it })
-                    editingProxyFor = null
+                    val trimmed = proxyInput.trim()
+                    if (!isValidProxyUrl(trimmed)) {
+                        setStatus("Invalid proxy URL. Use http://, https://, or socks5://host:port", isError = true)
+                    } else {
+                        saveInstalled(installed.map { if (it.id == target.id) it.copy(proxyOverride = trimmed) else it })
+                        ModuleMediaResolver.invalidateModule(target.id)
+                        setStatus(
+                            if (trimmed.isBlank()) "Cleared proxy for ${target.name}" else "Updated proxy for ${target.name}",
+                            isError = false,
+                        )
+                        editingProxyFor = null
+                    }
                 }) { Text("Save") }
             },
             dismissButton = {
