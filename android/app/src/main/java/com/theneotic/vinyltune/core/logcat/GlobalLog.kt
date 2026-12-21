@@ -49,6 +49,29 @@ object GlobalLog {
         return "[$ts] $lvl/$tag: ${entry.message}"
     }
 
+    fun formatFullStackTrace(throwable: Throwable): String {
+        val sb = StringBuilder()
+        val visited = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+        fun dump(t: Throwable, label: String, indent: String) {
+            if (!visited.add(t)) {
+                sb.appendLine("${indent}${label}[CIRCULAR REFERENCE: ${t.javaClass.name}: ${t.message}]")
+                return
+            }
+            sb.appendLine("${indent}${label}${t.javaClass.name}: ${t.message}")
+            for (frame in t.stackTrace) {
+                sb.appendLine("${indent}    at ${frame.className}.${frame.methodName}(${frame.fileName ?: "Unknown"}:${frame.lineNumber})")
+            }
+            t.suppressed?.forEachIndexed { idx, sup ->
+                dump(sup, "Suppressed #${idx + 1}: ", "$indent    ")
+            }
+            t.cause?.let { cause ->
+                dump(cause, "Caused by: ", indent)
+            }
+        }
+        dump(throwable, "", "")
+        return sb.toString()
+    }
+
     fun getFormattedLogs(): String {
         return _logs.value.joinToString("\n") { format(it) }
     }
@@ -58,7 +81,7 @@ object GlobalLog {
 class GlobalLogTree : Timber.DebugTree() {
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         try {
-            val finalMessage = if (t != null) "$message\n${android.util.Log.getStackTraceString(t)}" else message
+            val finalMessage = if (t != null) "$message\n${GlobalLog.formatFullStackTrace(t)}" else message
             GlobalLog.append(priority, tag, finalMessage)
         } catch (_: Exception) {}
     }
