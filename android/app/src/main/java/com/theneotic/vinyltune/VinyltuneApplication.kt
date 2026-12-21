@@ -123,6 +123,9 @@ class VinyltuneApplication : Application(), SingletonImageLoader.Factory {
         runCatching { com.theneotic.vinyltune.data.settings.AppSettings.init(this) }
             .onFailure { Timber.w(it, "AppSettings init failed") }
 
+        runCatching { com.theneotic.vinyltune.vinyl.theme.VinylModeManager.init(this) }
+            .onFailure { Timber.w(it, "VinylModeManager init failed") }
+
         runCatching { com.theneotic.vinyltune.ui.player.VinyltunePlayerHost.install(this) }
             .onFailure { Timber.e(it, "VinyltunePlayerHost install failed") }
 
