@@ -157,11 +157,12 @@ fun VinyltuneApp(
     val lyricsManager = remember { SyncedLyricsManager(context) }
     var dynamicTrackColor by remember { mutableStateOf<Color?>(null) }
 
-    // Proactively start service if not yet bound
+    // Proactively start service if not yet bound (use startService while UI is foreground;
+    // Media3 MediaSessionService promotes itself to foreground automatically when playback starts).
     LaunchedEffect(Unit) {
         try {
             val svcIntent = android.content.Intent(context, VinyltunePlaybackService::class.java)
-            androidx.core.content.ContextCompat.startForegroundService(context, svcIntent)
+            context.startService(svcIntent)
         } catch (_: Exception) {}
     }
 
@@ -293,7 +294,7 @@ fun VinyltuneApp(
                 if (service == null) {
                     try {
                         val svcIntent = android.content.Intent(context, VinyltunePlaybackService::class.java)
-                        androidx.core.content.ContextCompat.startForegroundService(context, svcIntent)
+                        context.startService(svcIntent)
                     } catch (_: Exception) {}
                     for (i in 0 until 15) {
                         delay(100)
