@@ -1,6 +1,7 @@
 package com.theneotic.vinyltune.data.local.storage
 
 import android.content.Context
+import coil3.imageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -9,45 +10,101 @@ data class StorageVaultUsage(
     val audioCacheBytes: Long,
     val imageCacheBytes: Long,
     val databaseBytes: Long,
-    val totalBytes: Long
+    val totalBytes: Long,
+    val canvasCacheBytes: Long = 0L,
+    val downloadsBytes: Long = 0L,
+    val lyricsCacheBytes: Long = 0L,
+    val otherBytes: Long = 0L,
 )
 
 class StorageVaultManager(private val context: Context) {
 
-    private val audioCacheDir = File(context.cacheDir, "audio_preload")
-    private val lyricsCacheDir = File(context.cacheDir, "vinyltune_lyrics")
-    private val imageCacheDir = File(context.cacheDir, "image_cache")
+    val locationRepository: StorageLocationRepository = StorageLocationRepository(context)
+
+    private val audioCacheDir: File
+        get() = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.SONG_CACHE)
+
+    private val lyricsCacheDir: File
+        get() = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.LYRICS_CACHE)
+
+    private val imageCacheDir: File
+        get() = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.IMAGE_CACHE)
+
+    private val downloadsDir: File
+        get() = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.DOWNLOADS)
 
     suspend fun calculateUsage(): StorageVaultUsage = withContext(Dispatchers.IO) {
-        val audioSize = getFolderSize(audioCacheDir)
-        val imageSize = getFolderSize(imageCacheDir) + getFolderSize(lyricsCacheDir)
-        val dbSize = getDatabaseSize()
-
+        val detailed = locationRepository.measureUsage()
+        val combinedImageAndLyrics = detailed.imageCacheBytes + detailed.lyricsCacheBytes
         StorageVaultUsage(
-            audioCacheBytes = audioSize,
-            imageCacheBytes = imageSize,
-            databaseBytes = dbSize,
-            totalBytes = audioSize + imageSize + dbSize
+            audioCacheBytes = detailed.songCacheBytes,
+            imageCacheBytes = combinedImageAndLyrics,
+            databaseBytes = detailed.databaseBytes,
+            totalBytes = detailed.totalBytes,
+            canvasCacheBytes = detailed.canvasCacheBytes,
+            downloadsBytes = detailed.downloadsBytes,
+            lyricsCacheBytes = detailed.lyricsCacheBytes,
+            otherBytes = detailed.otherBytes,
         )
     }
 
     suspend fun clearAudioCache(): Boolean = withContext(Dispatchers.IO) {
+        locationRepository.clearDirectory(
+            kind = StorageFolderKind.SONG_CACHE,
+            progressKind = StorageCacheKind.SONGS,
+        )
+    }
+
+    suspend fun clearImageThumbnails(): Boolean = withContext(Dispatchers.IO) {
         try {
-            audioCacheDir.deleteRecursively()
-            audioCacheDir.mkdirs()
+            runCatching {
+                val loader = context.imageLoader
+                loader.memoryCache?.clear()
+                loader.diskCache?.clear()
+            }
+            val imagesCleared = locationRepository.clearDirectory(
+                kind = StorageFolderKind.IMAGE_CACHE,
+                progressKind = StorageCacheKind.IMAGES,
+            )
+            val lyricsCleared = locationRepository.clearDirectory(
+                kind = StorageFolderKind.LYRICS_CACHE,
+                progressKind = StorageCacheKind.LYRICS,
+            )
+            imagesCleared && lyricsCleared
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun clearLyricsCache(): Boolean = withContext(Dispatchers.IO) {
+        locationRepository.clearDirectory(
+            kind = StorageFolderKind.LYRICS_CACHE,
+            progressKind = StorageCacheKind.LYRICS,
+        )
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun clearCanvasCache(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            // Evict Canvas clips through SimpleCache API instead of deleting open index files.
+            com.theneotic.vinyltune.data.remote.canvas.CanvasCache.clear()
             true
         } catch (_: Exception) {
             false
         }
     }
 
-    suspend fun clearImageThumbnails(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun clearDownloads(): Boolean = withContext(Dispatchers.IO) {
         try {
-            imageCacheDir.deleteRecursively()
-            imageCacheDir.mkdirs()
-            lyricsCacheDir.deleteRecursively()
-            lyricsCacheDir.mkdirs()
-            true
+            val clearedFiles = locationRepository.clearDirectory(
+                kind = StorageFolderKind.DOWNLOADS,
+                progressKind = StorageCacheKind.DOWNLOADS,
+            )
+            runCatching {
+                val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+                db.openHelper.writableDatabase.execSQL("DELETE FROM downloads;")
+            }
+            clearedFiles
         } catch (_: Exception) {
             false
         }
@@ -85,21 +142,77 @@ class StorageVaultManager(private val context: Context) {
         }
     }
 
-    private fun getFolderSize(dir: File): Long {
-        if (!dir.exists()) return 0L
-        var total = 0L
-        dir.walkTopDown().forEach { file ->
-            if (file.isFile) total += file.length()
+    suspend fun clearCategory(
+        kind: StorageCacheKind,
+        onProgress: suspend (StorageCacheClearProgress) -> Unit = {},
+    ): StorageCacheClearResult = withContext(Dispatchers.IO) {
+        onProgress(StorageCacheClearProgress(kind = kind, percent = 0))
+        val success = when (kind) {
+            StorageCacheKind.SONGS -> locationRepository.clearDirectory(StorageFolderKind.SONG_CACHE, kind, onProgress)
+            StorageCacheKind.IMAGES -> {
+                runCatching {
+                    val loader = context.imageLoader
+                    loader.memoryCache?.clear()
+                    loader.diskCache?.clear()
+                }
+                val imgOk = locationRepository.clearDirectory(StorageFolderKind.IMAGE_CACHE, kind, onProgress)
+                val artOk = locationRepository.clearDirectory(StorageFolderKind.ARTWORK_CACHE, kind)
+                imgOk && artOk
+            }
+            StorageCacheKind.CANVAS -> clearCanvasCache()
+            StorageCacheKind.LYRICS -> locationRepository.clearDirectory(StorageFolderKind.LYRICS_CACHE, kind, onProgress)
+            StorageCacheKind.DOWNLOADS -> {
+                val filesOk = locationRepository.clearDirectory(StorageFolderKind.DOWNLOADS, kind, onProgress)
+                runCatching {
+                    val db = com.theneotic.vinyltune.core.database.VinyltuneDatabase.getInstance(context)
+                    db.openHelper.writableDatabase.execSQL("DELETE FROM downloads;")
+                }
+                filesOk
+            }
+            StorageCacheKind.DATABASE -> vacuumDatabase()
         }
-        return total
+        if (success) {
+            onProgress(StorageCacheClearProgress(kind = kind, percent = 100))
+            StorageCacheClearResult.Success
+        } else {
+            StorageCacheClearResult.Failed
+        }
     }
 
-    private fun getDatabaseSize(): Long {
-        val db = context.getDatabasePath("vinyltune.db")
-        val wal = File(db.parent, "vinyltune.db-wal")
-        val shm = File(db.parent, "vinyltune.db-shm")
-        return (if (db.exists()) db.length() else 0L) +
-               (if (wal.exists()) wal.length() else 0L) +
-               (if (shm.exists()) shm.length() else 0L)
+    suspend fun enforceSmartTrim(): Long = withContext(Dispatchers.IO) {
+        val limits = locationRepository.currentLimits()
+        if (!limits.smartTrimmerEnabled) return@withContext 0L
+        var reclaimedBytes = 0L
+        if (limits.maxSongCacheMb > 0) {
+            reclaimedBytes += trimOldestFiles(audioCacheDir, limits.maxSongCacheMb.toLong() * 1024L * 1024L)
+        }
+        if (limits.maxImageCacheMb > 0) {
+            reclaimedBytes += trimOldestFiles(imageCacheDir, limits.maxImageCacheMb.toLong() * 1024L * 1024L)
+        }
+        reclaimedBytes
+    }
+
+    fun getCacheLimits(): StorageCacheLimits = locationRepository.currentLimits()
+
+    fun updateCacheLimits(limits: StorageCacheLimits) {
+        locationRepository.updateCacheLimits(limits)
+    }
+
+    fun formatSize(bytes: Long): String = StorageLocationRepository.formatBytes(bytes)
+
+    private fun trimOldestFiles(dir: File, maxBytes: Long): Long {
+        if (!dir.exists() || maxBytes <= 0L) return 0L
+        val files = dir.walkTopDown().filter { it.isFile }.sortedBy { it.lastModified() }.toList()
+        var currentSize = files.sumOf { it.length() }
+        var deletedBytes = 0L
+        for (file in files) {
+            if (currentSize <= maxBytes) break
+            val length = file.length()
+            if (file.delete()) {
+                currentSize -= length
+                deletedBytes += length
+            }
+        }
+        return deletedBytes
     }
 }
