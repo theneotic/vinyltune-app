@@ -8,6 +8,17 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.theneotic.vinyltune.MainActivity
 import com.theneotic.vinyltune.ui.aod.AodPlayerScreen
 import com.theneotic.vinyltune.ui.theme.ThemeRepository
@@ -15,9 +26,23 @@ import com.theneotic.vinyltune.ui.theme.VinyltuneTheme
 
 /**
  * Android DreamService (Screen Saver / Dock Mode) hosting VinylTune's AMOLED turntable AOD.
- * Honors `aod_enabled` runtime preference from Appearance Studio › Features.
+ * Provides synthetic Lifecycle/SavedState/ViewModelStore owners required by ComposeView.
  */
-class AodDreamService : DreamService() {
+class AodDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    private val store = ViewModelStore()
+
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryController.savedStateRegistry
+    override val viewModelStore: ViewModelStore get() = store
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateRegistryController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         isInteractive = false
@@ -30,18 +55,35 @@ class AodDreamService : DreamService() {
         val appearance = ThemeRepository.loadAppearance(this)
         val svc = VinyltunePlaybackService.instance
         val view = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@AodDreamService)
+            setViewTreeSavedStateRegistryOwner(this@AodDreamService)
+            setViewTreeViewModelStoreOwner(this@AodDreamService)
             setContent {
                 VinyltuneTheme(appearance = appearance) {
                     AodPlayerScreen(
-                        title = svc?.exoPlayer?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "VinylTune",
-                        artist = svc?.exoPlayer?.currentMediaItem?.mediaMetadata?.artist?.toString() ?: "Standby",
-                        isPlaying = svc?.isPlaying() ?: false,
+                        title = svc?.snapshotTitle ?: "VinylTune",
+                        artist = svc?.snapshotArtist ?: "Standby",
+                        isPlaying = svc?.snapshotIsPlaying ?: false,
                         onDismissAod = { finish() },
                     )
                 }
             }
         }
         setContentView(view)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    override fun onDreamingStopped() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        super.onDreamingStopped()
+    }
+
+    override fun onDestroy() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        store.clear()
+        super.onDestroy()
     }
 }
 

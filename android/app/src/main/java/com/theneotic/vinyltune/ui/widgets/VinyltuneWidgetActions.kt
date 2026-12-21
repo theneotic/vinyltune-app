@@ -48,14 +48,21 @@ class SkipPrevAction : ActionCallback {
 }
 
 internal fun sendPlaybackAction(context: Context, action: String) {
+    val service = VinyltunePlaybackService.instance
+    if (service == null) {
+        // Avoid cold startForegroundService() when idle (prevents API 34-36 FGS timeout crash).
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        if (launch != null) {
+            runCatching { context.startActivity(launch) }
+        }
+        return
+    }
     val intent = Intent(context, VinyltunePlaybackService::class.java).apply {
         this.action = action
     }
-    try {
-        ContextCompat.startForegroundService(context, intent)
-    } catch (_: Exception) {
-        runCatching { context.startService(intent) }
-    }
+    runCatching { context.startService(intent) }
 }
 
 internal suspend fun refreshAllWidgets(context: Context) {

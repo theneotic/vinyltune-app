@@ -110,14 +110,13 @@ class FloatingMusicRecognitionService : Service() {
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (!hasMicPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (!hasMicPermission) {
             GlobalLog.append(
                 Log.WARN,
                 TAG,
-                "Microphone permission missing on API 34+; stopping FloatingMusicRecognitionService cleanly",
+                "Microphone permission missing; refusing to start microphone foreground service",
             )
-            promoteToForeground(buildNotification("Microphone permission required"))
-            stopCleanly()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
 
@@ -434,7 +433,10 @@ class FloatingMusicRecognitionService : Service() {
         ) == PackageManager.PERMISSION_GRANTED
 
         val started = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicPermission) {
+            if (!hasMicPermission) {
+                return false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
@@ -539,6 +541,13 @@ class FloatingMusicRecognitionService : Service() {
          */
         fun start(context: Context, autoStartListening: Boolean = false): Boolean {
             if (!Settings.canDrawOverlays(context)) {
+                return false
+            }
+            val hasMic = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!hasMic) {
                 return false
             }
             val intent = Intent(context, FloatingMusicRecognitionService::class.java).apply {

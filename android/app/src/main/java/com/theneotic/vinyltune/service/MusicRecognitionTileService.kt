@@ -40,5 +40,9 @@ class MusicRecognitionTileService : TileService() {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
+        // Auto-reset tile so it never stays stuck on "Listening..." after handing off to the app.
+        qsTile?.state = Tile.STATE_INACTIVE
+        qsTile?.label = "Identify Music"
+        qsTile?.updateTile()
     }
 }
