@@ -30,6 +30,65 @@ interface SongDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSongs(songs: List<SongEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSongsIgnore(songs: List<SongEntity>): List<Long>
+
+    @Query(
+        """
+        UPDATE songs SET
+            title = :title,
+            artistName = :artistName,
+            albumTitle = COALESCE(:albumTitle, albumTitle),
+            durationMs = CASE WHEN :durationMs > 0 THEN :durationMs ELSE durationMs END,
+            coverUrl = COALESCE(:coverUrl, coverUrl),
+            audioUrl = COALESCE(:audioUrl, audioUrl),
+            localFilePath = COALESCE(:localFilePath, localFilePath),
+            codec = COALESCE(:codec, codec),
+            bitrate = COALESCE(:bitrate, bitrate),
+            inLibrary = inLibrary OR :inLibrary,
+            isLiked = isLiked OR :isLiked
+        WHERE songId = :songId
+        """
+    )
+    suspend fun updateSongMetadataPreservingUserState(
+        songId: String,
+        title: String,
+        artistName: String,
+        albumTitle: String?,
+        durationMs: Long,
+        coverUrl: String?,
+        audioUrl: String?,
+        localFilePath: String?,
+        codec: String?,
+        bitrate: Int?,
+        inLibrary: Boolean,
+        isLiked: Boolean,
+    )
+
+    @Transaction
+    suspend fun upsertSongsPreservingUserState(songs: List<SongEntity>) {
+        if (songs.isEmpty()) return
+        val results = insertSongsIgnore(songs)
+        songs.forEachIndexed { index, song ->
+            if (results.getOrNull(index) == -1L) {
+                updateSongMetadataPreservingUserState(
+                    songId = song.songId,
+                    title = song.title,
+                    artistName = song.artistName,
+                    albumTitle = song.albumTitle,
+                    durationMs = song.durationMs,
+                    coverUrl = song.coverUrl,
+                    audioUrl = song.audioUrl,
+                    localFilePath = song.localFilePath,
+                    codec = song.codec,
+                    bitrate = song.bitrate,
+                    inLibrary = song.inLibrary,
+                    isLiked = song.isLiked,
+                )
+            }
+        }
+    }
+
     @Query("UPDATE songs SET isLiked = :isLiked WHERE songId = :songId")
     suspend fun updateLikedStatus(songId: String, isLiked: Boolean)
 

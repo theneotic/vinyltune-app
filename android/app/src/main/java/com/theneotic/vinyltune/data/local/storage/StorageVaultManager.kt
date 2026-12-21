@@ -64,12 +64,15 @@ class StorageVaultManager(private val context: Context) {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun clearAllCache(): Boolean = withContext(Dispatchers.IO) {
         try {
             clearAudioCache()
             clearImageThumbnails()
+            // Evict Canvas clips through SimpleCache API instead of deleting open index files.
+            runCatching { com.theneotic.vinyltune.data.remote.canvas.CanvasCache.clear() }
             context.cacheDir.listFiles()?.forEach { file ->
-                if (file.isDirectory && file.name != "databases") {
+                if (file.isDirectory && file.name != "databases" && file.name != "canvas") {
                     file.deleteRecursively()
                 } else if (file.isFile) {
                     file.delete()

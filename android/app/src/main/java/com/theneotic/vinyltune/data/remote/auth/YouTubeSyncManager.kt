@@ -158,7 +158,7 @@ class YouTubeSyncManager(
         }
 
         if (songEntities.isNotEmpty()) {
-            database.songDao().upsertSongs(songEntities)
+            database.songDao().upsertSongsPreservingUserState(songEntities)
         }
         return count
     }
@@ -275,7 +275,7 @@ class YouTubeSyncManager(
                                             )
                                         )
                                     }
-                                    database.songDao().upsertSongs(songEntities)
+                                    database.songDao().upsertSongsPreservingUserState(songEntities)
                                     database.playlistDao().addSongsToPlaylist(crossRefs)
                                 }
                             } catch (e: Exception) {

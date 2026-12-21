@@ -40,27 +40,38 @@ object CanvasCache {
      */
     private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
 
+    @Volatile
     private lateinit var cache: SimpleCache
 
     /** Opened once per process, alongside [com.theneotic.vinyltune.core.audio.AudioCache.init]. */
+    @Synchronized
     fun init(context: Context) {
-        cache = SimpleCache(
-            File(context.cacheDir, "canvas"),
-            LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
-            StandaloneDatabaseProvider(context),
-        )
+        if (::cache.isInitialized) return
+        runCatching {
+            cache = SimpleCache(
+                File(context.cacheDir, "canvas"),
+                LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
+                StandaloneDatabaseProvider(context),
+            )
+        }
     }
 
-    /**
-     * [upstream] wrapped so a clip already on disk never touches the
-     * network again — see the class doc for why that is the whole point.
-     * A cache write that fails (full disk, evicted mid-write) drops back to
-     * plain streaming rather than surfacing as a playback error, the same
-     * choice [com.theneotic.vinyltune.core.audio.AudioCache] makes for audio.
-     */
+    /** Safely evicts all cached Canvas clips without corrupting an open SimpleCache. */
+    @Synchronized
+    fun clear() {
+        if (!::cache.isInitialized) return
+        runCatching {
+            cache.keys.toList().forEach { key -> cache.removeResource(key) }
+        }
+    }
+
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        if (::cache.isInitialized) {
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            upstream
+        }
 }

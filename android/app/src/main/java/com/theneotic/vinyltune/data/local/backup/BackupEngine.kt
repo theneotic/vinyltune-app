@@ -19,33 +19,52 @@ import java.util.zip.ZipOutputStream
 class BackupEngine(private val context: Context) {
 
     suspend fun createBackupZip(outputFile: File) = withContext(Dispatchers.IO) {
-        val dbFile = context.getDatabasePath("vinyltune.db")
-        val walFile = File(dbFile.parent, "vinyltune.db-wal")
-        val shmFile = File(dbFile.parent, "vinyltune.db-shm")
-
-        ZipOutputStream(BufferedOutputStream(FileOutputStream(outputFile))).use { zos ->
-            fun addFileToZip(file: File, entryName: String) {
-                if (!file.exists()) return
-                zos.putNextEntry(ZipEntry(entryName))
-                file.inputStream().use { it.copyTo(zos) }
-                zos.closeEntry()
+        val snapshotFile = File(context.cacheDir, "vinyltune_snapshot_${System.currentTimeMillis()}.db")
+        try {
+            val db = VinyltuneDatabase.getInstance(context)
+            // Consistent atomic SQLite snapshot instead of copying live -wal/-shm files.
+            val escaped = snapshotFile.absolutePath.replace("'", "''")
+            db.openHelper.writableDatabase.execSQL("VACUUM INTO '$escaped';")
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(outputFile))).use { zos ->
+                if (snapshotFile.exists()) {
+                    zos.putNextEntry(ZipEntry("vinyltune.db"))
+                    snapshotFile.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
             }
-            addFileToZip(dbFile, "vinyltune.db")
-            addFileToZip(walFile, "vinyltune.db-wal")
-            addFileToZip(shmFile, "vinyltune.db-shm")
+        } finally {
+            runCatching { snapshotFile.delete() }
         }
     }
 
     suspend fun restoreFromArchive(zipFile: File): Boolean = withContext(Dispatchers.IO) {
         val extractDir = File(context.cacheDir, "extracted_backup_${System.currentTimeMillis()}").apply { mkdirs() }
+        val maxEntries = 100
+        val maxTotalBytes = 250L * 1024L * 1024L
         try {
-            // 1. Extract zip contents
+            // 1. Extract zip contents with zip-bomb and path-traversal guards
+            var entryCount = 0
+            var totalExtracted = 0L
             ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
                 var entry: ZipEntry? = zis.nextEntry
+                val buf = ByteArray(16 * 1024)
                 while (entry != null) {
+                    if (++entryCount > maxEntries) {
+                        throw SecurityException("Backup archive exceeds maximum entry count")
+                    }
                     val destFile = File(extractDir, File(entry.name).name)
+                    if (!destFile.canonicalPath.startsWith(extractDir.canonicalPath + File.separator)) {
+                        throw SecurityException("Blocked zip path traversal entry")
+                    }
                     FileOutputStream(destFile).use { fos ->
-                        zis.copyTo(fos)
+                        var read: Int
+                        while (zis.read(buf).also { read = it } != -1) {
+                            totalExtracted += read
+                            if (totalExtracted > maxTotalBytes) {
+                                throw SecurityException("Backup archive exceeds maximum extracted size")
+                            }
+                            fos.write(buf, 0, read)
+                        }
                     }
                     zis.closeEntry()
                     entry = zis.nextEntry
@@ -105,6 +124,7 @@ class BackupEngine(private val context: Context) {
 
                     db.withTransaction {
                         db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF;")
+                        try {
 
                         // Import Songs with primary artist join
                         val songQuery = """
@@ -311,7 +331,9 @@ class BackupEngine(private val context: Context) {
                             """.trimIndent())
                         } catch (_: Exception) {}
 
-                        db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON;")
+                        } finally {
+                            runCatching { db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON;") }
+                        }
                     }
                 } finally {
                     sourceDb.close()

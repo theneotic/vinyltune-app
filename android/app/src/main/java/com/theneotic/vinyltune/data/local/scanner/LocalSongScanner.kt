@@ -75,7 +75,10 @@ class LocalSongScanner(
 
                     // If a specific folder was chosen by user, strictly limit to that directory
                     if (!targetFolder.isNullOrBlank()) {
-                        if (filePath == null || !File(filePath).canonicalPath.startsWith(File(targetFolder).canonicalPath)) {
+                        val folderCanonical = File(targetFolder).canonicalPath.let {
+                            if (it.endsWith(File.separator)) it else it + File.separator
+                        }
+                        if (filePath == null || !File(filePath).canonicalPath.startsWith(folderCanonical)) {
                             continue
                         }
                     }
@@ -89,11 +92,13 @@ class LocalSongScanner(
 
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
 
-                    // Determine format codec
+                    // Determine format codec accurately from extension/MIME
                     val codec = when {
-                        filePath?.endsWith(".flac", ignoreCase = true) == true -> "FLAC"
+                        filePath?.endsWith(".flac", ignoreCase = true) == true || mimeType == "audio/flac" -> "FLAC"
                         filePath?.endsWith(".wav", ignoreCase = true) == true -> "WAV"
-                        filePath?.endsWith(".m4a", ignoreCase = true) == true -> "ALAC"
+                        mimeType == "audio/alac" -> "ALAC"
+                        filePath?.endsWith(".m4a", ignoreCase = true) == true -> "AAC/M4A"
+                        filePath?.endsWith(".opus", ignoreCase = true) == true || mimeType == "audio/opus" -> "Opus"
                         filePath?.endsWith(".ogg", ignoreCase = true) == true -> "Vorbis"
                         filePath?.endsWith(".aac", ignoreCase = true) == true -> "AAC"
                         else -> "MP3"
@@ -114,15 +119,15 @@ class LocalSongScanner(
                             isLiked = false,
                             inLibrary = true,
                             codec = codec,
-                            bitrate = 320,
-                            lastPlayedAt = System.currentTimeMillis()
+                            bitrate = null,
+                            lastPlayedAt = null
                         )
                     )
                 }
             }
 
             if (songEntities.isNotEmpty()) {
-                database.songDao().upsertSongs(songEntities)
+                database.songDao().upsertSongsPreservingUserState(songEntities)
                 GlobalLog.append(android.util.Log.INFO, "LocalScanner", "Imported ${songEntities.size} local tracks into library (filtered by folder: ${targetFolder ?: "all"})")
             }
 
