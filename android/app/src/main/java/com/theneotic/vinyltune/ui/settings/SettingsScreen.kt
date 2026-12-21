@@ -116,6 +116,9 @@ fun SettingsScreen(
     var offlineScrobbleEnabled by remember { mutableStateOf(true) }
     var showLogcatDialog by remember { mutableStateOf(false) }
     var showIconPackSheet by remember { mutableStateOf(false) }
+    var showStorageDialog by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+    var showAndroidAutoDialog by remember { mutableStateOf(false) }
 
     // Intercept hardware/system back button when inside a subpage
     BackHandler(enabled = currentSubPage != SettingsSubPage.MAIN) {
@@ -237,11 +240,12 @@ fun SettingsScreen(
             )
         }
 
-        // Instant Search Bar on main Settings hub (Metrolist parity)
+        // Instant Search Bar on main Settings hub
         if (currentSubPage == SettingsSubPage.MAIN) {
             SettingsSearchBar(
                 onOpenSubPage = { currentSubPage = it }
             )
+            Spacer(modifier = Modifier.height(6.dp))
         }
 
         // Subpage Content Routing
@@ -260,7 +264,12 @@ fun SettingsScreen(
                 SettingsSubPage.MAIN -> {
                     MainSettingsListView(
                         onNavigate = { currentSubPage = it },
-                        onOpenAccount = onOpenAccountSync
+                        onOpenAccount = onOpenAccountSync,
+                        onOpenStorageManager = { showStorageDialog = true },
+                        onOpenNotifications = { showNotificationsDialog = true },
+                        onOpenAndroidAuto = { showAndroidAutoDialog = true },
+                        cacheUsageText = cacheUsageText,
+                        context = context
                     )
                 }
                 SettingsSubPage.ACCOUNT -> {
@@ -413,6 +422,35 @@ fun SettingsScreen(
     if (showIconPackSheet) {
         IconPackSheet(onDismiss = { showIconPackSheet = false })
     }
+
+    if (showStorageDialog) {
+        StorageSettingsDialog(
+            onDismiss = {
+                showStorageDialog = false
+                scope.launch {
+                    val u = storageManager.calculateUsage()
+                    audioCacheBytes = u.audioCacheBytes
+                    imageCacheBytes = u.imageCacheBytes
+                    cacheUsageText = "${u.totalBytes / (1024 * 1024)} MB cached"
+                }
+            },
+            storageManager = storageManager
+        )
+    }
+
+    if (showNotificationsDialog) {
+        NotificationsSettingsDialog(
+            context = context,
+            onDismiss = { showNotificationsDialog = false }
+        )
+    }
+
+    if (showAndroidAutoDialog) {
+        AndroidAutoSettingsDialog(
+            context = context,
+            onDismiss = { showAndroidAutoDialog = false }
+        )
+    }
 }
 
 // ==========================================
@@ -422,184 +460,383 @@ fun SettingsScreen(
 @Composable
 private fun MainSettingsListView(
     onNavigate: (SettingsSubPage) -> Unit,
-    onOpenAccount: () -> Unit
+    onOpenAccount: () -> Unit,
+    onOpenStorageManager: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenAndroidAuto: () -> Unit,
+    cacheUsageText: String,
+    context: Context
 ) {
+    val spotifyAuth = remember { com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager(context) }
+    val accountPrefs = remember { context.getSharedPreferences("vinyltune_account_prefs", Context.MODE_PRIVATE) }
+    val isSpotifyConnected = remember { spotifyAuth.isLoggedIn() }
+    val spotifyInfo = remember(isSpotifyConnected) {
+        if (isSpotifyConnected) runCatching { spotifyAuth.getAccountInfo() }.getOrNull() else null
+    }
+    val accountName = remember(isSpotifyConnected) {
+        accountPrefs.getString("account_name", null)?.takeIf { it.isNotBlank() }
+            ?: spotifyInfo?.optString("display_name")?.takeIf { it.isNotBlank() }
+            ?: spotifyInfo?.optString("name")?.takeIf { it.isNotBlank() }
+            ?: "Vinyltune Listener"
+    }
+    val accountHandle = remember(isSpotifyConnected) {
+        accountPrefs.getString("account_handle", null)?.takeIf { it.isNotBlank() }
+            ?: if (isSpotifyConnected) "Spotify & Cloud Sync active" else "Tap to connect accounts & sync"
+    }
+    val accountInitial = remember(accountName) {
+        accountName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "V"
+    }
+
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Group 1: Account & Stats
+        // Hero Account Card
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Rounded.AccountCircle,
-                        title = "Account",
-                        subtitle = "Sign in and manage accounts & cloud sync",
-                        onClick = { onNavigate(SettingsSubPage.ACCOUNT) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.BarChart,
-                        title = "Listening Stats",
-                        subtitle = "Your top songs, artists, and playback history",
-                        onClick = { onNavigate(SettingsSubPage.STATS) }
-                    )
-                }
-            }
+            HeroAccountCard(
+                initial = accountInitial,
+                displayName = accountName,
+                handle = accountHandle,
+                onManageAccount = onOpenAccount
+            )
         }
 
-        // Group 2: Player & Content Experience
+        // Essentials 2×2 Tonal Tile Grid
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsNavRow(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsSectionHeader(title = "Essentials")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    EssentialTile(
                         icon = Icons.Rounded.Palette,
                         title = "Appearance",
-                        subtitle = "Themes, layout, dynamic colors & icon pack",
-                        onClick = { onNavigate(SettingsSubPage.APPEARANCE) }
+                        subtitle = "Themes, glass & icons",
+                        onClick = { onNavigate(SettingsSubPage.APPEARANCE) },
+                        modifier = Modifier.weight(1f)
                     )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.MusicNote,
+                    EssentialTile(
+                        icon = Icons.Rounded.GraphicEq,
                         title = "Playback",
-                        subtitle = "Audio behavior, crossfade, and sound engine",
-                        onClick = { onNavigate(SettingsSubPage.PLAYBACK) }
+                        subtitle = "Automix, crossfade & DAC",
+                        onClick = { onNavigate(SettingsSubPage.PLAYBACK) },
+                        modifier = Modifier.weight(1f)
                     )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Album,
-                        title = "Vinyltune Canvas",
-                        subtitle = "Turntable view, disc animation & album jacket canvas",
-                        onClick = { onNavigate(SettingsSubPage.VINYL_CANVAS) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Extension,
-                        title = "Modules (.vinyl / .arch)",
-                        subtitle = "QuickJS audio/lyrics plugins, catalog & SHA-256 checks",
-                        onClick = { onNavigate(SettingsSubPage.MODULES) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    EssentialTile(
                         icon = Icons.Rounded.FormatQuote,
                         title = "Lyrics",
-                        subtitle = "Lyrics providers, synced timestamping and translation",
-                        onClick = { onNavigate(SettingsSubPage.LYRICS) }
+                        subtitle = "Bounce, glow & providers",
+                        onClick = { onNavigate(SettingsSubPage.LYRICS) },
+                        modifier = Modifier.weight(1f)
                     )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Public,
-                        title = "Content",
-                        subtitle = "Language, country, and recommendations",
-                        onClick = { onNavigate(SettingsSubPage.CONTENT) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.TouchApp,
-                        title = "Behavior",
-                        subtitle = "Swipe gestures, player history, and defaults",
-                        onClick = { onNavigate(SettingsSubPage.BEHAVIOR) }
+                    EssentialTile(
+                        icon = Icons.Rounded.BarChart,
+                        title = "Listening Stats",
+                        subtitle = "Top tracks & play time",
+                        onClick = { onNavigate(SettingsSubPage.STATS) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // Group 3: Integrations & Network
+        // Player & Content
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Hub,
-                        title = "Integrations",
-                        subtitle = "Discord, Spotify, Last.fm, and scrobbling",
-                        onClick = { onNavigate(SettingsSubPage.INTEGRATIONS) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "AI & Social Filter",
-                        subtitle = "Filter synthetic AI spam and clone music",
-                        onClick = { onNavigate(SettingsSubPage.AI_FILTER) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Wifi,
-                        title = "Internet & Privacy",
-                        subtitle = "DNS-over-HTTPS (DoH), proxy & incognito mode",
-                        onClick = { onNavigate(SettingsSubPage.NETWORK) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(title = "Player & Content")
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Album,
+                            title = "Canvas & Media",
+                            subtitle = "Turntable view, disc rotation & album jacket canvas",
+                            onClick = { onNavigate(SettingsSubPage.VINYL_CANVAS) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Public,
+                            title = "Content",
+                            subtitle = "Region, recommendations & SponsorBlock",
+                            onClick = { onNavigate(SettingsSubPage.CONTENT) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Notifications,
+                            title = "Notifications & Media Player",
+                            subtitle = "Lock screen controls, artwork tint & alerts",
+                            onClick = onOpenNotifications
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.TouchApp,
+                            title = "Behavior",
+                            subtitle = "Swipe gestures, disconnect rules & startup",
+                            onClick = { onNavigate(SettingsSubPage.BEHAVIOR) }
+                        )
+                    }
                 }
             }
         }
 
-        // Group 4: Storage & Data Vault
+        // Integration
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Storage,
-                        title = "Storage",
-                        subtitle = "Cache, downloads, and offline library vault",
-                        onClick = { onNavigate(SettingsSubPage.STORAGE) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.CloudUpload,
-                        title = "Backup and restore",
-                        subtitle = "Export and recover your personal library",
-                        onClick = { onNavigate(SettingsSubPage.BACKUP) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(title = "Integration")
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Hub,
+                            title = "Integrations",
+                            subtitle = "Spotify, Discord, Last.fm & ListenBrainz",
+                            onClick = { onNavigate(SettingsSubPage.INTEGRATIONS) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Extension,
+                            title = "Modules Manager",
+                            subtitle = "QuickJS audio & lyrics plugins with SHA-256 checks",
+                            onClick = { onNavigate(SettingsSubPage.MODULES) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.DirectionsCar,
+                            title = "Android Auto",
+                            subtitle = "Car display browsing, voice commands & quick queue",
+                            onClick = onOpenAndroidAuto
+                        )
+                    }
                 }
             }
         }
 
-        // Group 5: System & About
+        // Storage
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(title = "Storage")
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Storage,
+                            title = "Storage Manager",
+                            subtitle = "Cache locations, quota limits & $cacheUsageText",
+                            onClick = onOpenStorageManager
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.CloudUpload,
+                            title = "Backup & Restore",
+                            subtitle = "Export, import & recover your personal library",
+                            onClick = { onNavigate(SettingsSubPage.BACKUP) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // About
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(title = "About")
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Science,
+                            title = "Developer Options",
+                            subtitle = "Live stream logcat, crash reports & diagnostics",
+                            onClick = { onNavigate(SettingsSubPage.DEVELOPER) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Update,
+                            title = "Check for Updates",
+                            subtitle = "Releases, installer & changelog",
+                            badge = "v${BuildConfig.VERSION_NAME}",
+                            onClick = { onNavigate(SettingsSubPage.UPDATES) }
+                        )
+                        SettingsNavDivider()
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Info,
+                            title = "About",
+                            subtitle = "App info, licenses & credits",
+                            onClick = { onNavigate(SettingsSubPage.ABOUT) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 6.dp)
+    )
+}
+
+@Composable
+private fun HeroAccountCard(
+    initial: String,
+    displayName: String,
+    handle: String,
+    onManageAccount: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Science,
-                        title = "Developer Options",
-                        subtitle = "Live stream logcat and audio diagnostics",
-                        onClick = { onNavigate(SettingsSubPage.DEVELOPER) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Update,
-                        title = "Updates",
-                        subtitle = "Version, releases & changelog",
-                        badge = "v${BuildConfig.VERSION_NAME}",
-                        onClick = { onNavigate(SettingsSubPage.UPDATES) }
-                    )
-                    SettingsNavDivider()
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Info,
-                        title = "About",
-                        subtitle = "App info, licenses, and contributors",
-                        onClick = { onNavigate(SettingsSubPage.ABOUT) }
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initial,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayName,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = handle,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Surface(
+                    onClick = onManageAccount,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Manage account →",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EssentialTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.heightIn(min = 124.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -623,8 +860,8 @@ private fun SettingsNavRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF4A5548).copy(alpha = 0.22f)),
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -681,6 +918,163 @@ private fun SettingsNavDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 74.dp, end = 16.dp),
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+    )
+}
+
+@Composable
+private fun NotificationsSettingsDialog(
+    context: Context,
+    onDismiss: () -> Unit
+) {
+    val prefs = remember { context.getSharedPreferences("vinyltune_notification_prefs", Context.MODE_PRIVATE) }
+    var colorizeArtwork by remember { mutableStateOf(prefs.getBoolean("colorize_artwork", true)) }
+    var showSeekBar by remember { mutableStateOf(prefs.getBoolean("show_seek_bar", true)) }
+    var persistentNotification by remember { mutableStateOf(prefs.getBoolean("persistent_notification", false)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Notifications & Media Player", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Artwork Color Tint", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Match notification shade accent to album art", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = colorizeArtwork,
+                        onCheckedChange = {
+                            colorizeArtwork = it
+                            prefs.edit().putBoolean("colorize_artwork", it).apply()
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Interactive Seek Bar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Display scrubbing timeline in system media card", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = showSeekBar,
+                        onCheckedChange = {
+                            showSeekBar = it
+                            prefs.edit().putBoolean("show_seek_bar", it).apply()
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Keep Notification Pinned", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Prevent accidental swipe dismissal while paused", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = persistentNotification,
+                        onCheckedChange = {
+                            persistentNotification = it
+                            prefs.edit().putBoolean("persistent_notification", it).apply()
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+@Composable
+private fun AndroidAutoSettingsDialog(
+    context: Context,
+    onDismiss: () -> Unit
+) {
+    val prefs = remember { context.getSharedPreferences("vinyltune_auto_prefs", Context.MODE_PRIVATE) }
+    var showRecentTab by remember { mutableStateOf(prefs.getBoolean("show_recent_tab", true)) }
+    var voiceSearchEnabled by remember { mutableStateOf(prefs.getBoolean("voice_search_enabled", true)) }
+    var highContrastArtwork by remember { mutableStateOf(prefs.getBoolean("high_contrast_artwork", false)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Android Auto", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Customize how your library, queues, and voice actions appear on connected car displays.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Show Recent Listening Tab", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Quick access to recently spun records", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = showRecentTab,
+                        onCheckedChange = {
+                            showRecentTab = it
+                            prefs.edit().putBoolean("show_recent_tab", it).apply()
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Voice Search Commands", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Allow \"Play ... on Vinyltune\" while driving", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = voiceSearchEnabled,
+                        onCheckedChange = {
+                            voiceSearchEnabled = it
+                            prefs.edit().putBoolean("voice_search_enabled", it).apply()
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("High-Contrast Car Artwork", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Boost contrast for daylight dashboard visibility", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = highContrastArtwork,
+                        onCheckedChange = {
+                            highContrastArtwork = it
+                            prefs.edit().putBoolean("high_contrast_artwork", it).apply()
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
     )
 }
 
@@ -848,14 +1242,26 @@ private fun PlaybackSubPage(
     audioQuality: String,
     onAudioQualityChanged: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val playbackPrefs = remember { context.getSharedPreferences("vinyltune_playback_prefs", Context.MODE_PRIVATE) }
+    var automixEnabled by remember { mutableStateOf(playbackPrefs.getBoolean("automix_enabled", true)) }
+    var artTransitionEnabled by remember { mutableStateOf(playbackPrefs.getBoolean("art_transition_enabled", true)) }
+    var miniPlayerArtTransition by remember { mutableStateOf(playbackPrefs.getBoolean("mini_player_art_transition", true)) }
+    var automixPerformance by remember { mutableStateOf(playbackPrefs.getString("automix_performance", "Balanced") ?: "Balanced") }
+    var fadeOutBeforePause by remember { mutableStateOf(playbackPrefs.getBoolean("fade_out_before_pause", true)) }
+    var disableLoudnessOnSpeaker by remember { mutableStateOf(playbackPrefs.getBoolean("disable_loudness_on_speaker", false)) }
+    var hapticFeedbackEnabled by remember { mutableStateOf(playbackPrefs.getBoolean("haptic_feedback", true)) }
+
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
+            SettingsSectionHeader(title = "Audio Engine")
+            Spacer(modifier = Modifier.height(8.dp))
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -873,7 +1279,27 @@ private fun PlaybackSubPage(
                         )
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Disable Loudness on Speaker", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Bypass loudness normalization on built-in device speakers", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = disableLoudnessOnSpeaker,
+                            onCheckedChange = {
+                                disableLoudnessOnSpeaker = it
+                                playbackPrefs.edit().putBoolean("disable_loudness_on_speaker", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -888,11 +1314,31 @@ private fun PlaybackSubPage(
                             value = crossfadeSeconds,
                             onValueChange = onCrossfadeChanged,
                             valueRange = 0f..12f,
-                            modifier = Modifier.width(110.dp)
+                            modifier = Modifier.width(120.dp)
                         )
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Fade Out Before Pausing", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Gentle volume ramp-down when pausing playback", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = fadeOutBeforePause,
+                            onCheckedChange = {
+                                fadeOutBeforePause = it
+                                playbackPrefs.edit().putBoolean("fade_out_before_pause", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -909,7 +1355,7 @@ private fun PlaybackSubPage(
                         )
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
 
                     Column {
                         Row(
@@ -919,7 +1365,7 @@ private fun PlaybackSubPage(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Audio Quality & Codec", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                                Text("Preferred streaming stream format", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Preferred streaming format", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(audioQuality, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                         }
@@ -930,8 +1376,8 @@ private fun PlaybackSubPage(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
                                         .clickable { onAudioQualityChanged(q) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -945,6 +1391,137 @@ private fun PlaybackSubPage(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Automix & Transitions Card
+        item {
+            SettingsSectionHeader(title = "Automix & Transitions")
+            Spacer(modifier = Modifier.height(8.dp))
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Automix", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Beat-aware smooth blending between consecutive tracks", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = automixEnabled,
+                            onCheckedChange = {
+                                automixEnabled = it
+                                playbackPrefs.edit().putBoolean("automix_enabled", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Automix Performance", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                Text("Analysis depth vs. battery efficiency", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(automixPerformance, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Efficient", "Balanced", "Performance").forEach { mode ->
+                                val isSelected = automixPerformance == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
+                                        .clickable {
+                                            automixPerformance = mode
+                                            playbackPrefs.edit().putString("automix_performance", mode).apply()
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Art Transition", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Cross-dissolve album artwork when switching tracks", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = artTransitionEnabled,
+                            onCheckedChange = {
+                                artTransitionEnabled = it
+                                playbackPrefs.edit().putBoolean("art_transition_enabled", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Mini-Player Art Transition", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Smoothly animate cover art inside the compact mini-player", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = miniPlayerArtTransition,
+                            onCheckedChange = {
+                                miniPlayerArtTransition = it
+                                playbackPrefs.edit().putBoolean("mini_player_art_transition", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Haptic Feedback", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Subtle tactile response for play, scrub & skip controls", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = hapticFeedbackEnabled,
+                            onCheckedChange = {
+                                hapticFeedbackEnabled = it
+                                playbackPrefs.edit().putBoolean("haptic_feedback", it).apply()
+                            }
+                        )
                     }
                 }
             }
@@ -1035,12 +1612,18 @@ private fun LyricsSubPage() {
     var showPaxsenixKeyDialog by remember { mutableStateOf(false) }
     var paxsenixApiKey by remember { mutableStateOf(LyricsProviderRegistry.getPaxsenixApiKey(context)) }
 
-    var lyricsLineBlur by remember { mutableStateOf(true) }
-    var lyricsAutoScroll by remember { mutableStateOf(true) }
-    var lyricsClickChange by remember { mutableStateOf(true) }
-    var romanizeJapanese by remember { mutableStateOf(true) }
-    var romanizeKorean by remember { mutableStateOf(true) }
-    var romanizeChinese by remember { mutableStateOf(true) }
+    val lyricsPrefs = remember { context.getSharedPreferences("vinyltune_lyrics_prefs", Context.MODE_PRIVATE) }
+    var lyricsLineBlur by remember { mutableStateOf(lyricsPrefs.getBoolean("line_blur", true)) }
+    var lyricsAutoScroll by remember { mutableStateOf(lyricsPrefs.getBoolean("auto_scroll", true)) }
+    var lyricsClickChange by remember { mutableStateOf(lyricsPrefs.getBoolean("click_to_seek", true)) }
+    var romanizeJapanese by remember { mutableStateOf(lyricsPrefs.getBoolean("romanize_japanese", true)) }
+    var romanizeKorean by remember { mutableStateOf(lyricsPrefs.getBoolean("romanize_korean", true)) }
+    var romanizeChinese by remember { mutableStateOf(lyricsPrefs.getBoolean("romanize_chinese", true)) }
+
+    var lineBounceEnabled by remember { mutableStateOf(lyricsPrefs.getBoolean("line_bounce_effect", true)) }
+    var bounceAmplitude by remember { mutableFloatStateOf(lyricsPrefs.getFloat("bounce_amplitude", 0.45f)) }
+    var glowIntensity by remember { mutableFloatStateOf(lyricsPrefs.getFloat("glow_intensity", 0.6f)) }
+    var fillTransitionSmoothness by remember { mutableFloatStateOf(lyricsPrefs.getFloat("fill_transition_smoothness", 0.7f)) }
 
     if (showOrderDialog) {
         LyricsProviderOrderDialog(
@@ -1204,11 +1787,108 @@ private fun LyricsSubPage() {
             }
         }
 
+        // Motion, Bounce & Glow Effects
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Motion, Bounce & Glow", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Fine-tune synchronized lyric physics and active line illumination", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Line Bounce Effect", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Spring lift when a new lyric line activates", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = lineBounceEnabled,
+                            onCheckedChange = {
+                                lineBounceEnabled = it
+                                lyricsPrefs.edit().putBoolean("line_bounce_effect", it).apply()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 10.dp))
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Bounce Amplitude", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("${(bounceAmplitude * 100).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = bounceAmplitude,
+                            onValueChange = {
+                                bounceAmplitude = it
+                                lyricsPrefs.edit().putFloat("bounce_amplitude", it).apply()
+                            },
+                            enabled = lineBounceEnabled,
+                            valueRange = 0f..1f
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 10.dp))
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Glow Intensity", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("${(glowIntensity * 100).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = glowIntensity,
+                            onValueChange = {
+                                glowIntensity = it
+                                lyricsPrefs.edit().putFloat("glow_intensity", it).apply()
+                            },
+                            valueRange = 0f..1f
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 10.dp))
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Fill Transition Smoothness", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("${(fillTransitionSmoothness * 100).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = fillTransitionSmoothness,
+                            onValueChange = {
+                                fillTransitionSmoothness = it
+                                lyricsPrefs.edit().putFloat("fill_transition_smoothness", it).apply()
+                            },
+                            valueRange = 0f..1f
+                        )
+                    }
+                }
+            }
+        }
+
         // Display & Typography
         item {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text("Display & Phonetics", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
@@ -1223,7 +1903,13 @@ private fun LyricsSubPage() {
                             Text("Auto-Scroll Synchronized Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                             Text("Center current line as music plays", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = lyricsAutoScroll, onCheckedChange = { lyricsAutoScroll = it })
+                        Switch(
+                            checked = lyricsAutoScroll,
+                            onCheckedChange = {
+                                lyricsAutoScroll = it
+                                lyricsPrefs.edit().putBoolean("auto_scroll", it).apply()
+                            }
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
@@ -1237,7 +1923,13 @@ private fun LyricsSubPage() {
                             Text("Tap Line to Seek Audio", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                             Text("Jump turntable needle directly to selected lyric timestamp", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = lyricsClickChange, onCheckedChange = { lyricsClickChange = it })
+                        Switch(
+                            checked = lyricsClickChange,
+                            onCheckedChange = {
+                                lyricsClickChange = it
+                                lyricsPrefs.edit().putBoolean("click_to_seek", it).apply()
+                            }
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
@@ -1251,7 +1943,13 @@ private fun LyricsSubPage() {
                             Text("Romanize Japanese Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                             Text("Phonetic Romaji reading for Kanji & Kana", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = romanizeJapanese, onCheckedChange = { romanizeJapanese = it })
+                        Switch(
+                            checked = romanizeJapanese,
+                            onCheckedChange = {
+                                romanizeJapanese = it
+                                lyricsPrefs.edit().putBoolean("romanize_japanese", it).apply()
+                            }
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
@@ -1265,7 +1963,13 @@ private fun LyricsSubPage() {
                             Text("Romanize Korean Lyrics", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                             Text("Revised Romanization for Hangul characters", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = romanizeKorean, onCheckedChange = { romanizeKorean = it })
+                        Switch(
+                            checked = romanizeKorean,
+                            onCheckedChange = {
+                                romanizeKorean = it
+                                lyricsPrefs.edit().putBoolean("romanize_korean", it).apply()
+                            }
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 10.dp))
@@ -1279,7 +1983,13 @@ private fun LyricsSubPage() {
                             Text("Romanize Chinese (Pinyin)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                             Text("Tone-marked Romanization for Simplified/Traditional Hanzi", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = romanizeChinese, onCheckedChange = { romanizeChinese = it })
+                        Switch(
+                            checked = romanizeChinese,
+                            onCheckedChange = {
+                                romanizeChinese = it
+                                lyricsPrefs.edit().putBoolean("romanize_chinese", it).apply()
+                            }
+                        )
                     }
                 }
             }
@@ -1683,28 +2393,33 @@ private fun IntegrationsSubPage(
     var isFlushing by remember { mutableStateOf(false) }
     var flushFeedback by remember { mutableStateOf<String?>(null) }
 
+    val discordPrefs = remember { context.getSharedPreferences("vinyltune_discord_prefs", Context.MODE_PRIVATE) }
+    var discordActivityType by remember { mutableStateOf(discordPrefs.getString("activity_type", "Listening to") ?: "Listening to") }
+    var discordStatusText by remember { mutableStateOf(discordPrefs.getString("status_text", "Spinning on Vinyltune") ?: "Spinning on Vinyltune") }
+
+    val spotifyPrefs = remember { context.getSharedPreferences("vinyltune_spotify_prefs", Context.MODE_PRIVATE) }
+    var showSpotifyPlaylistsInLibrary by remember { mutableStateOf(spotifyPrefs.getBoolean("show_playlists_in_library", true)) }
+    var isReloadingSpotify by remember { mutableStateOf(false) }
+    var spotifyReloadFeedback by remember { mutableStateOf<String?>(null) }
+
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Connected Accounts Card
+        // Discord Rich Presence Live Preview Card
         item {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Connected Streaming & Social Services", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Discord RPC
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Discord Rich Presence", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Discord Rich Presence", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
                             Text("Broadcast currently spinning vinyl on Discord status", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
@@ -1713,16 +2428,133 @@ private fun IntegrationsSubPage(
                         )
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Spotify
+                    // Live Presence Preview Surface
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF18191E),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$discordActivityType Vinyltune".uppercase(),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = Color(0xFFB5BAC1)
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (discordRpcEnabled) Color(0xFF23A55A) else Color(0xFF80848E))
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (discordRpcEnabled) "Live" else "Paused",
+                                        fontSize = 10.sp,
+                                        color = if (discordRpcEnabled) Color(0xFF23A55A) else Color(0xFF80848E),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF5865F2).copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Album,
+                                        contentDescription = null,
+                                        tint = Color(0xFFAEB5FF),
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Midnight Echoes",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "by Analog Horizon",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFFDBDEE1),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = discordStatusText,
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF949BA4),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Activity Type", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Listening to", "Playing", "Streaming").forEach { type ->
+                            val isSelected = discordActivityType == type
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
+                                    .clickable {
+                                        discordActivityType = type
+                                        discordPrefs.edit().putString("activity_type", type).apply()
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = type.replace(" to", ""),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Spotify Account & Library Card
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Spotify Account Sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Spotify Account Sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
                             Text(if (isSpotifyLoggedIn) "Connected" else "Not connected", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(
@@ -1739,6 +2571,63 @@ private fun IntegrationsSubPage(
                             colors = ButtonDefaults.buttonColors(containerColor = if (isSpotifyLoggedIn) MaterialTheme.colorScheme.error else Color(0xFF1DB954))
                         ) {
                             Text(if (isSpotifyLoggedIn) "Disconnect" else "Connect", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Show Playlists in Library", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Display synced Spotify playlists alongside your local library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = showSpotifyPlaylistsInLibrary,
+                            onCheckedChange = {
+                                showSpotifyPlaylistsInLibrary = it
+                                spotifyPrefs.edit().putBoolean("show_playlists_in_library", it).apply()
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = spotifyReloadFeedback ?: if (isSpotifyLoggedIn) "Ready to sync playlists" else "Connect account to reload",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    isReloadingSpotify = true
+                                    spotifyReloadFeedback = "Reloading Spotify playlists…"
+                                    val result = runCatching { spotifyAuth.fetchSpotifyPlaylists() }
+                                    isReloadingSpotify = false
+                                    spotifyReloadFeedback = result.fold(
+                                        onSuccess = { arr -> "Synced ${arr.length()} playlists" },
+                                        onFailure = { err -> "Reload failed: ${err.message ?: "unknown error"}" }
+                                    )
+                                }
+                            },
+                            enabled = isSpotifyLoggedIn && !isReloadingSpotify,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (isReloadingSpotify) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text("Reload Playlists", fontSize = 12.sp)
                         }
                     }
                 }
