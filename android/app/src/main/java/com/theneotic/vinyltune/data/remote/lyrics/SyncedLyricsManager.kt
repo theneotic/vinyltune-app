@@ -78,6 +78,7 @@ class SyncedLyricsManager(private val context: Context) {
     private fun isPlaceholderText(text: String): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return true
+        if (looksLikeHtml(trimmed)) return true
         val lower = trimmed.lowercase()
         if (lower.contains("no lyrics found")) return true
         return lower == "lyrics not available" ||
@@ -85,14 +86,30 @@ class SyncedLyricsManager(private val context: Context) {
             lower == "not found"
     }
 
+    /** Returns true if [text] looks like an HTML document/webpage rather than lyrics. */
+    fun looksLikeHtml(text: String): Boolean = looksLikeHtmlBody(text)
+
     private fun isValidLyricsPayload(json: JSONObject): Boolean {
-        val lines = json.optJSONArray("lines")
+        val trackName = json.optString("trackName", "")
+        if (trackName.contains("NO LYRICS FOUND", ignoreCase = true)) return false
+        if (looksLikeHtml(trackName) || looksLikeHtml(json.optString("artistName", ""))) return false
+
         val plain = json.optString("plain", "")
+        if (plain.isNotBlank() && looksLikeHtml(plain)) return false
+
+        val lines = json.optJSONArray("lines")
+        if (lines != null) {
+            for (i in 0 until lines.length()) {
+                val item = lines.optJSONObject(i) ?: continue
+                if (looksLikeHtml(item.optString("text", ""))) return false
+                if (looksLikeHtml(item.optString("translation", ""))) return false
+                if (looksLikeHtml(item.optString("romanization", ""))) return false
+            }
+        }
+
         val hasLines = lines != null && lines.length() > 0
         val hasPlain = plain.isNotBlank() && !isPlaceholderText(plain)
-        if (!hasLines && !hasPlain) return false
-        if (json.optString("trackName", "").contains("NO LYRICS FOUND", ignoreCase = true)) return false
-        return true
+        return hasLines || hasPlain
     }
 
     private fun writeCacheSafely(cacheFile: File?, payload: JSONObject) {
@@ -126,19 +143,21 @@ class SyncedLyricsManager(private val context: Context) {
         if (linesArray != null) {
             for (i in 0 until linesArray.length()) {
                 val item = linesArray.optJSONObject(i) ?: continue
+                val lineText = item.optString("text", "")
+                if (looksLikeHtml(lineText)) continue
                 result.add(
                     LyricsLine(
                         startTimeMs = clampTimeMs(item.optLong("timeMs", 0L)),
-                        text = item.optString("text", ""),
-                        translation = item.optString("translation").takeIf { it.isNotBlank() },
-                        romanization = item.optString("romanization").takeIf { it.isNotBlank() }
+                        text = lineText,
+                        translation = item.optString("translation").takeIf { it.isNotBlank() && !looksLikeHtml(it) },
+                        romanization = item.optString("romanization").takeIf { it.isNotBlank() && !looksLikeHtml(it) }
                     )
                 )
             }
         }
         if (result.isEmpty()) {
             val plain = json.optString("plain", "")
-            if (plain.isNotBlank() && !isPlaceholderText(plain)) {
+            if (plain.isNotBlank() && !looksLikeHtml(plain) && !isPlaceholderText(plain)) {
                 plain.lines()
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
@@ -200,8 +219,10 @@ class SyncedLyricsManager(private val context: Context) {
                     .build()
 
                 httpClient.newCall(request).execute().use { response ->
+                    val contentType = response.header("Content-Type")?.lowercase().orEmpty()
                     val body = response.body?.string().orEmpty()
-                    if (response.isSuccessful && body.isNotBlank()) {
+                    val isHtml = contentType.contains("text/html") || contentType.contains("application/xhtml") || looksLikeHtml(body)
+                    if (response.isSuccessful && body.isNotBlank() && !isHtml) {
                         val array = JSONArray(body)
                         for (i in 0 until array.length().coerceAtMost(10)) {
                             val item = array.optJSONObject(i) ?: continue
@@ -268,6 +289,7 @@ class SyncedLyricsManager(private val context: Context) {
     fun parseLrcLines(rawLrc: String): List<LyricsLine> {
         if (rawLrc.isBlank()) return emptyList()
         val trimmed = rawLrc.trim()
+        if (looksLikeHtml(trimmed)) return emptyList()
 
         // 1. MLX format
         if (MlxFormat.isMlxFormat(trimmed)) {
@@ -365,6 +387,7 @@ class SyncedLyricsManager(private val context: Context) {
             }
             if (timestamps.isEmpty()) continue
             val text = line.substring(textStart).replace(inlineWordTagRegex, "").trim()
+            if (looksLikeHtml(text)) continue
             for (timeMs in timestamps) {
                 result.add(LyricsLine(startTimeMs = timeMs, text = text))
             }
@@ -395,7 +418,10 @@ class SyncedLyricsManager(private val context: Context) {
         if (cacheFile != null && cacheFile.exists()) {
             try {
                 val cachedContent = cacheFile.readText()
-                if (cachedContent.isBlank() || cachedContent.contains("NO LYRICS FOUND", ignoreCase = true)) {
+                if (cachedContent.isBlank() ||
+                    cachedContent.contains("NO LYRICS FOUND", ignoreCase = true) ||
+                    looksLikeHtml(cachedContent)
+                ) {
                     cacheFile.delete()
                 } else {
                     val cachedJson = JSONObject(cachedContent)
@@ -499,9 +525,11 @@ class SyncedLyricsManager(private val context: Context) {
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
+                val contentType = response.header("Content-Type")?.lowercase().orEmpty()
                 val body = response.body?.string().orEmpty()
+                val isHtml = contentType.contains("text/html") || contentType.contains("application/xhtml") || looksLikeHtml(body)
 
-                if (response.isSuccessful && body.isNotBlank()) {
+                if (response.isSuccessful && body.isNotBlank() && !isHtml) {
                     val json = JSONObject(body)
                     val syncedLyricsRaw = json.optString("syncedLyrics", "").takeUnless(::isPlaceholderText).orEmpty()
                     val plainLyrics = json.optString("plainLyrics", "").takeUnless(::isPlaceholderText).orEmpty()

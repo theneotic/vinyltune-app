@@ -2,6 +2,7 @@ package com.theneotic.vinyltune.data.remote.lyrics.providers
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.theneotic.vinyltune.data.remote.lyrics.looksLikeHtmlBody
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -85,6 +86,7 @@ object LyricsProviderRegistry {
     private fun isPlaceholderLyrics(text: String): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return true
+        if (looksLikeHtmlBody(trimmed)) return true
         val lower = trimmed.lowercase()
         if (lower.contains("no lyrics found")) return true
         return lower == "lyrics not available" ||
@@ -115,7 +117,7 @@ object LyricsProviderRegistry {
             }
             if (res != null && res.isSuccess) {
                 val lyrics = res.getOrNull()
-                if (!lyrics.isNullOrBlank() && !isPlaceholderLyrics(lyrics)) {
+                if (!lyrics.isNullOrBlank() && !looksLikeHtmlBody(lyrics) && !isPlaceholderLyrics(lyrics)) {
                     if (looksSynced(lyrics)) {
                         return@withContext Pair(provider.name, lyrics)
                     } else if (plainFallback == null) {
@@ -140,6 +142,10 @@ object LyricsProviderRegistry {
                         provider.searchLyrics(query)
                             .filterNot { item ->
                                 item.trackName.contains("NO LYRICS FOUND", ignoreCase = true) ||
+                                    looksLikeHtmlBody(item.trackName) ||
+                                    looksLikeHtmlBody(item.preview) ||
+                                    looksLikeHtmlBody(item.syncedLyrics.orEmpty()) ||
+                                    looksLikeHtmlBody(item.plainLyrics.orEmpty()) ||
                                     (item.syncedLyrics.isNullOrBlank() && item.plainLyrics.isNullOrBlank())
                             }
                     } catch (e: CancellationException) {

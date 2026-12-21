@@ -3,6 +3,7 @@ package com.theneotic.vinyltune.data.remote.lyrics
 import com.theneotic.vinyltune.data.Http
 import kotlinx.serialization.json.Json
 import okhttp3.Request
+import okhttp3.Response
 import java.util.concurrent.TimeUnit
 
 /**
@@ -43,15 +44,49 @@ private val authenticatedClient by lazy {
         .build()
 }
 
-/** Body of a successful GET, or null for any failure at all. */
+private val HTML_DOCUMENT_MARKERS = listOf(
+    "<!doctype",
+    "<html",
+    "<head",
+    "</head>",
+    "<meta",
+    "<link rel=",
+    "<script",
+    "<style",
+    "<body",
+    "</body>",
+    "</html>",
+    "<title>",
+    "fontshare.com"
+)
+
+/** Returns true when a response body looks like an HTML document rather than lyrics data. */
+internal fun looksLikeHtmlBody(text: String): Boolean {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return false
+    val lower = trimmed.lowercase()
+    return HTML_DOCUMENT_MARKERS.any { lower.contains(it) }
+}
+
+private fun isHtmlContentType(response: Response): Boolean {
+    val contentType = response.header("Content-Type")?.lowercase().orEmpty()
+    return contentType.contains("text/html") || contentType.contains("application/xhtml")
+}
+
+private fun readNonHtmlBody(response: Response): String? {
+    if (!response.isSuccessful) return null
+    if (isHtmlContentType(response)) return null
+    val body = response.body?.string()?.takeIf { it.isNotBlank() } ?: return null
+    return if (looksLikeHtmlBody(body)) null else body
+}
+
+/** Body of a successful GET, or null for any failure or HTML response. */
 internal fun lyricsGet(url: String): String? = runCatching {
     val request = Request.Builder().url(url)
         .header("User-Agent", LYRICS_AGENT)
         .header("Accept", "application/json")
         .build()
-    client.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
-    }
+    client.newCall(request).execute().use(::readNonHtmlBody)
 }.getOrNull()
 
 /** Body of an authenticated provider GET without service-specific browser headers. */
@@ -62,9 +97,7 @@ internal fun lyricsGetBearer(url: String, bearer: String): String? = runCatching
         .header("Accept", "application/json, text/plain, */*")
         .header("Authorization", "Bearer $bearer")
         .build()
-    authenticatedClient.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
-    }
+    authenticatedClient.newCall(request).execute().use(::readNonHtmlBody)
 }.getOrNull()
 
 /**
@@ -81,7 +114,5 @@ internal fun lyricsGetAuthorized(url: String, bearer: String): String? = runCatc
         .header("Origin", "https://music.apple.com")
         .header("Referer", "https://music.apple.com/")
         .build()
-    client.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
-    }
+    client.newCall(request).execute().use(::readNonHtmlBody)
 }.getOrNull()

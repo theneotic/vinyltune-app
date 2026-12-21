@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,13 +87,16 @@ fun LyricsSheet(
 
     val lyricsOffsetMs by com.theneotic.vinyltune.data.settings.AppSettings.lyricsOffsetMs.collectAsState()
     val effectiveLyricsPosMs = (currentPositionMs + lyricsOffsetMs).coerceAtLeast(0L)
-    val activeIndex = remember(effectiveLyricsPosMs, lyrics) {
-        val idx = lyrics.indexOfLast { it.startTimeMs <= effectiveLyricsPosMs }
+    val displayLyrics = remember(lyrics) {
+        lyrics.filterNot { it.text.isBlank() || lyricsManager.looksLikeHtml(it.text) }
+    }
+    val activeIndex = remember(effectiveLyricsPosMs, displayLyrics) {
+        val idx = displayLyrics.indexOfLast { it.startTimeMs <= effectiveLyricsPosMs }
         if (idx >= 0) idx else 0
     }
 
-    LaunchedEffect(activeIndex) {
-        if (lyrics.isNotEmpty() && activeIndex in lyrics.indices) {
+    LaunchedEffect(activeIndex, displayLyrics.size) {
+        if (displayLyrics.isNotEmpty() && activeIndex in displayLyrics.indices) {
             listState.animateScrollToItem(
                 index = (activeIndex - 2).coerceAtLeast(0)
             )
@@ -159,9 +163,9 @@ fun LyricsSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(overlayHeightFraction)
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 22.dp)
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // 1. Top Track Header
@@ -237,7 +241,7 @@ fun LyricsSheet(
 
                 // Header Utility Actions: Share, Edit, Typography & Search Lyrics
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (lyrics.isNotEmpty()) {
+                    if (displayLyrics.isNotEmpty()) {
                         IconButton(
                             onClick = { showShareModal = true },
                             modifier = Modifier.size(38.dp)
@@ -338,52 +342,59 @@ fun LyricsSheet(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
-                if (lyrics.isEmpty()) {
+                if (displayLyrics.isEmpty()) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(24.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 32.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Lyrics,
                                 contentDescription = null,
-                                tint = primaryColor,
-                                modifier = Modifier.size(32.dp)
+                                tint = primaryColor.copy(alpha = 0.9f),
+                                modifier = Modifier.size(30.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         Text(
-                            text = "No synchronized lyrics found",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "Find lyrics matching this track from online providers.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "No lyrics available yet",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Search online providers to load synced lyrics for this track.",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(22.dp))
 
                         Button(
                             onClick = { showSearchSheet = true },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
                         ) {
                             Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
@@ -394,18 +405,20 @@ fun LyricsSheet(
                 } else {
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(vertical = 60.dp),
-                        verticalArrangement = Arrangement.spacedBy((16 * lineSpacingMultiplier).dp),
+                        contentPadding = PaddingValues(top = 48.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy((18f * lineSpacingMultiplier).dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        itemsIndexed(lyrics, key = { index, line -> "${index}_${line.startTimeMs}" }) { index, line ->
+                        itemsIndexed(displayLyrics, key = { index, line -> "${index}_${line.startTimeMs}" }) { index, line ->
                             val isActive = index == activeIndex
 
                             val isVocalLane = appearance.lyricsVisualStyle == LyricsVisualStyle.VOCAL_BUBBLE_LANES
                             val isWordSwept = appearance.lyricsVisualStyle == LyricsVisualStyle.WORD_SWEPT_GLOW
+                            val isRightAligned = isVocalLane && index % 2 == 1
+                            val lineTextAlign = if (isRightAligned) TextAlign.End else TextAlign.Start
                             val scale by animateFloatAsState(
                                 targetValue = if (isActive && !appearance.reduceAnimation) {
-                                    if (isWordSwept) 1.05f else 1.02f
+                                    if (isWordSwept) 1.04f else 1.02f
                                 } else 1.0f,
                                 label = "lyricScale"
                             )
@@ -417,6 +430,7 @@ fun LyricsSheet(
                             }
 
                             Column(
+                                horizontalAlignment = if (isRightAligned) Alignment.End else Alignment.Start,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .scale(scale)
@@ -428,8 +442,8 @@ fun LyricsSheet(
                                         onSeekTo(line.startTimeMs)
                                     }
                                     .padding(
-                                        start = if (isVocalLane && index % 2 == 1) 20.dp else 0.dp,
-                                        end = if (isVocalLane && index % 2 == 0) 20.dp else 0.dp,
+                                        start = if (isRightAligned) 24.dp else 0.dp,
+                                        end = if (isVocalLane && index % 2 == 0) 24.dp else 0.dp,
                                         top = 4.dp,
                                         bottom = 4.dp
                                     )
@@ -439,19 +453,23 @@ fun LyricsSheet(
                                     fontSize = customFontSizeSp.sp,
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                     color = textColor,
-                                    textAlign = if (isVocalLane && index % 2 == 1) TextAlign.End else TextAlign.Start,
-                                    lineHeight = (customFontSizeSp * 1.35f).sp,
+                                    textAlign = lineTextAlign,
+                                    lineHeight = (customFontSizeSp * 1.38f).sp,
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
                                 val showTranslation = !line.translation.isNullOrBlank() &&
+                                    !lyricsManager.looksLikeHtml(line.translation) &&
                                     (appearance.enableAiTranslation || appearance.lyricsAutoTranslate || appearance.lyricsAutoRomanize)
                                 if (showTranslation) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = line.translation,
                                         fontSize = (customFontSizeSp * 0.72f).sp,
-                                        color = if (isActive) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        lineHeight = (customFontSizeSp * 1.0f).sp,
+                                        textAlign = lineTextAlign,
+                                        color = if (isActive) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }
@@ -460,11 +478,13 @@ fun LyricsSheet(
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
             // 3. Bottom Playback Controls Bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp)
+                    .padding(top = 4.dp, bottom = 14.dp)
             ) {
                 // Seek Bar & Time
                 Slider(
@@ -556,9 +576,9 @@ fun LyricsSheet(
     }
 
     // 4. Lyrics Online Search Sheet (ArchiveTune Multi-Provider style)
-    if (showShareModal && lyrics.isNotEmpty()) {
+    if (showShareModal && displayLyrics.isNotEmpty()) {
         LyricsShareModal(
-            lyrics = lyrics,
+            lyrics = displayLyrics,
             activeIndex = activeIndex,
             songTitle = songTitle,
             artistName = artistName,
