@@ -2,17 +2,23 @@ package com.theneotic.vinyltune.data.remote.lyrics.providers
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 object LyricsProviderRegistry {
 
     private const val PREFS_NAME = "vinyltune_lyrics_providers_prefs"
     private const val KEY_ORDER = "preferred_lyrics_provider_order"
     private const val KEY_PAXSENIX_API_KEY = "paxsenix_api_key"
+    private const val PROVIDER_TIMEOUT_MS = 6_000L
+    private const val SEARCH_PROVIDER_TIMEOUT_MS = 7_000L
+
+    private val syncTimestampRegex = Regex("""\[\d{1,3}:\d{2}[.:]\d{1,3}\]|\[\d{1,8},\d{1,8}\]|<tt\b|http://www\.w3\.org/ns/ttml|^\[lyrics\]""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
 
     val allProviders: List<LyricsProvider> = listOf(
         BetterLyricsProvider(),
@@ -76,6 +82,18 @@ object LyricsProviderRegistry {
             .filter { isProviderEnabled(context, it.name) }
     }
 
+    private fun isPlaceholderLyrics(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return true
+        val lower = trimmed.lowercase()
+        if (lower.contains("no lyrics found")) return true
+        return lower == "lyrics not available" ||
+            lower == "no lyrics available" ||
+            lower == "not found"
+    }
+
+    private fun looksSynced(raw: String): Boolean = syncTimestampRegex.containsMatchIn(raw)
+
     suspend fun fetchFirstAvailableLyrics(
         context: Context,
         title: String,
@@ -84,26 +102,52 @@ object LyricsProviderRegistry {
         durationSec: Int = 0
     ): Pair<String, String>? = withContext(Dispatchers.IO) {
         val active = getOrderedActiveProviders(context)
+        var plainFallback: Pair<String, String>? = null
         for (provider in active) {
-            val res = provider.getLyrics(title, artist, album, durationSec)
-            if (res.isSuccess) {
+            val res = withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                try {
+                    provider.getLyrics(title, artist, album, durationSec)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (res != null && res.isSuccess) {
                 val lyrics = res.getOrNull()
-                if (!lyrics.isNullOrBlank()) {
-                    return@withContext Pair(provider.name, lyrics)
+                if (!lyrics.isNullOrBlank() && !isPlaceholderLyrics(lyrics)) {
+                    if (looksSynced(lyrics)) {
+                        return@withContext Pair(provider.name, lyrics)
+                    } else if (plainFallback == null) {
+                        plainFallback = Pair(provider.name, lyrics)
+                    }
                 }
             }
         }
-        null
+        plainFallback
     }
 
     suspend fun searchAcrossProviders(
         context: Context,
         query: String
     ): List<LyricsSearchResultItem> = coroutineScope {
+        if (query.isBlank()) return@coroutineScope emptyList()
         val active = getOrderedActiveProviders(context)
         val deferred = active.map { provider ->
             async(Dispatchers.IO) {
-                runCatching { provider.searchLyrics(query) }.getOrNull().orEmpty()
+                withTimeoutOrNull(SEARCH_PROVIDER_TIMEOUT_MS) {
+                    try {
+                        provider.searchLyrics(query)
+                            .filterNot { item ->
+                                item.trackName.contains("NO LYRICS FOUND", ignoreCase = true) ||
+                                    (item.syncedLyrics.isNullOrBlank() && item.plainLyrics.isNullOrBlank())
+                            }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }.orEmpty()
             }
         }
         deferred.awaitAll().flatten()

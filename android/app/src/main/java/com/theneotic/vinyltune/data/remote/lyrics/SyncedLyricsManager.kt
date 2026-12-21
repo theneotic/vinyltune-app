@@ -3,16 +3,16 @@ package com.theneotic.vinyltune.data.remote.lyrics
 import android.content.Context
 import com.theneotic.vinyltune.core.logcat.GlobalLog
 import com.theneotic.vinyltune.data.remote.lyrics.providers.LyricsProviderRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
+import kotlin.math.abs
 
 /**
  * Data model for a synchronized lyrics line with timestamp and translation.
@@ -25,7 +25,7 @@ data class LyricsLine(
 )
 
 /**
- * Data model for online lyrics search results with multi-provider metadata matching ArchiveTune.
+ * Data model for online lyrics search results with multi-provider metadata.
  */
 data class LyricsSearchResult(
     val id: String,
@@ -45,19 +45,75 @@ data class LyricsSearchResult(
 )
 
 /**
- * SyncedLyricsManager retrieves, parses, and provides synchronized LRC lyrics
- * across 11 ArchiveTune providers with millimeter-level timestamps for live playback display.
+ * SyncedLyricsManager retrieves, parses, and provides synchronized lyrics
+ * across local modules and online providers with clamped timestamps for live playback.
  */
 class SyncedLyricsManager(private val context: Context) {
 
     private val httpClient = com.theneotic.vinyltune.data.Http.client.newBuilder()
-        .connectTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
+        .writeTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
     private val lyricsCacheDir = File(context.cacheDir, "vinyltune_lyrics").apply { mkdirs() }
 
-    private val lrcPattern = Pattern.compile("""\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)""")
+    private val lrcTimestampTokenRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,4}))?\]""")
+    private val inlineWordTagRegex = Regex("""<\d{1,3}:\d{2}(?:[.:]\d{1,4})?>""")
+
+    private companion object {
+        const val MAX_TIMESTAMP_MS = 24L * 60L * 60L * 1000L
+        const val PLAIN_LINE_STEP_MS = 3_000L
+        const val USER_AGENT = "Vinyltune/11.9.5 (Android; Kotlin)"
+    }
+
+    private fun clampTimeMs(timeMs: Long): Long = timeMs.coerceIn(0L, MAX_TIMESTAMP_MS)
+
+    private fun secondsToClampedMs(seconds: Double): Long {
+        if (!seconds.isFinite()) return 0L
+        return clampTimeMs((seconds * 1000.0).toLong())
+    }
+
+    private fun isPlaceholderText(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return true
+        val lower = trimmed.lowercase()
+        if (lower.contains("no lyrics found")) return true
+        return lower == "lyrics not available" ||
+            lower == "no lyrics available" ||
+            lower == "not found"
+    }
+
+    private fun isValidLyricsPayload(json: JSONObject): Boolean {
+        val lines = json.optJSONArray("lines")
+        val plain = json.optString("plain", "")
+        val hasLines = lines != null && lines.length() > 0
+        val hasPlain = plain.isNotBlank() && !isPlaceholderText(plain)
+        if (!hasLines && !hasPlain) return false
+        if (json.optString("trackName", "").contains("NO LYRICS FOUND", ignoreCase = true)) return false
+        return true
+    }
+
+    private fun writeCacheSafely(cacheFile: File?, payload: JSONObject) {
+        if (cacheFile == null || !isValidLyricsPayload(payload)) return
+        try {
+            cacheFile.writeText(payload.toString())
+        } catch (_: Exception) {
+            // Best-effort disk cache write.
+        }
+    }
+
+    private fun linesToJsonArray(lines: List<LyricsLine>): JSONArray = JSONArray().apply {
+        lines.forEach { ln ->
+            val obj = JSONObject()
+                .put("timeMs", clampTimeMs(ln.startTimeMs))
+                .put("text", ln.text)
+            if (!ln.translation.isNullOrBlank()) obj.put("translation", ln.translation)
+            if (!ln.romanization.isNullOrBlank()) obj.put("romanization", ln.romanization)
+            put(obj)
+        }
+    }
 
     suspend fun fetchSyncedLines(
         title: String,
@@ -69,21 +125,31 @@ class SyncedLyricsManager(private val context: Context) {
         val result = mutableListOf<LyricsLine>()
         if (linesArray != null) {
             for (i in 0 until linesArray.length()) {
-                val item = linesArray.getJSONObject(i)
+                val item = linesArray.optJSONObject(i) ?: continue
                 result.add(
                     LyricsLine(
-                        startTimeMs = item.optLong("timeMs", 0L),
-                        text = item.optString("text", "")
+                        startTimeMs = clampTimeMs(item.optLong("timeMs", 0L)),
+                        text = item.optString("text", ""),
+                        translation = item.optString("translation").takeIf { it.isNotBlank() },
+                        romanization = item.optString("romanization").takeIf { it.isNotBlank() }
                     )
                 )
             }
         }
         if (result.isEmpty()) {
             val plain = json.optString("plain", "")
-            if (plain.isNotBlank()) {
-                plain.lines().filter { it.isNotBlank() }.forEachIndexed { idx, line ->
-                    result.add(LyricsLine(startTimeMs = idx * 3000L, text = line.trim()))
-                }
+            if (plain.isNotBlank() && !isPlaceholderText(plain)) {
+                plain.lines()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .forEachIndexed { idx, line ->
+                        result.add(
+                            LyricsLine(
+                                startTimeMs = clampTimeMs(idx * PLAIN_LINE_STEP_MS),
+                                text = line
+                            )
+                        )
+                    }
             }
         }
         result
@@ -97,6 +163,7 @@ class SyncedLyricsManager(private val context: Context) {
             // Search across active providers from registry
             val providerResults = LyricsProviderRegistry.searchAcrossProviders(context, query)
             for (item in providerResults) {
+                if (item.trackName.contains("NO LYRICS FOUND", ignoreCase = true)) continue
                 results.add(
                     LyricsSearchResult(
                         id = item.id,
@@ -116,6 +183,8 @@ class SyncedLyricsManager(private val context: Context) {
                     )
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "Lyrics", "Multi-provider lyrics search error: ${e.message}")
         }
@@ -127,7 +196,7 @@ class SyncedLyricsManager(private val context: Context) {
                 val url = "https://lrclib.net/api/search?q=$encQuery"
                 val request = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
+                    .header("User-Agent", USER_AGENT)
                     .build()
 
                 httpClient.newCall(request).execute().use { response ->
@@ -135,13 +204,16 @@ class SyncedLyricsManager(private val context: Context) {
                     if (response.isSuccessful && body.isNotBlank()) {
                         val array = JSONArray(body)
                         for (i in 0 until array.length().coerceAtMost(10)) {
-                            val item = array.getJSONObject(i)
-                            val synced = item.optString("syncedLyrics", "")
-                            val plain = item.optString("plainLyrics", "")
+                            val item = array.optJSONObject(i) ?: continue
+                            val trackName = item.optString("trackName", item.optString("name", "Unknown"))
+                            if (trackName.contains("NO LYRICS FOUND", ignoreCase = true)) continue
+                            val synced = item.optString("syncedLyrics", "").takeUnless(::isPlaceholderText).orEmpty()
+                            val plain = item.optString("plainLyrics", "").takeUnless(::isPlaceholderText).orEmpty()
+                            if (synced.isBlank() && plain.isBlank()) continue
                             val hasWordSync = item.optBoolean("hasWordSync", false)
                             val rawText = synced.ifBlank { plain }
                             val cleanLines = rawText.lines()
-                                .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                                .map { it.replace(lrcTimestampTokenRegex, "").replace(inlineWordTagRegex, "").trim() }
                                 .filter { it.isNotBlank() }
                             val preview = cleanLines.take(8).joinToString("\n")
 
@@ -149,23 +221,25 @@ class SyncedLyricsManager(private val context: Context) {
                                 LyricsSearchResult(
                                     id = item.optString("id", i.toString()),
                                     providerName = if (hasWordSync) "BetterLyrics" else "LrcLib",
-                                    trackName = item.optString("trackName", item.optString("name", "Unknown")),
+                                    trackName = trackName,
                                     artistName = item.optString("artistName", "Unknown"),
                                     albumName = item.optString("albumName").takeIf { it.isNotBlank() },
-                                    durationSec = item.optInt("duration", 0),
+                                    durationSec = item.optInt("duration", 0).coerceAtLeast(0),
                                     isSynced = synced.isNotBlank(),
                                     isLineSynced = synced.isNotBlank(),
                                     isWordSynced = hasWordSync,
                                     lineCount = cleanLines.size,
                                     characterCount = cleanLines.sumOf { it.length },
-                                preview = preview,
-                                syncedLyrics = synced.ifBlank { null },
-                                plainLyrics = plain.ifBlank { null }
+                                    preview = preview,
+                                    syncedLyrics = synced.ifBlank { null },
+                                    plainLyrics = plain.ifBlank { null }
+                                )
                             )
-                        )
+                        }
                     }
                 }
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib fallback error: ${e.message}")
             }
@@ -192,38 +266,120 @@ class SyncedLyricsManager(private val context: Context) {
     }
 
     fun parseLrcLines(rawLrc: String): List<LyricsLine> {
-        val result = mutableListOf<LyricsLine>()
-        if (rawLrc.isBlank()) return result
+        if (rawLrc.isBlank()) return emptyList()
         val trimmed = rawLrc.trim()
+
+        // 1. MLX format
         if (MlxFormat.isMlxFormat(trimmed)) {
-            val parsedMlx = MlxFormat.parse(trimmed).toLyricsLines()
-            if (parsedMlx.isNotEmpty()) return parsedMlx
+            val parsedMlx = try {
+                MlxFormat.parse(trimmed).toLyricsLines()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (parsedMlx.isNotEmpty()) {
+                return parsedMlx
+                    .map { it.copy(startTimeMs = clampTimeMs(it.startTimeMs)) }
+                    .sortedBy { it.startTimeMs }
+            }
         }
-        if (trimmed.startsWith("<") && (trimmed.contains("<tt", ignoreCase = true) || trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true))) {
-            val parsed = TTMLParser.parseTTML(trimmed)
-            if (parsed.isNotEmpty()) {
-                return parsed.map { line ->
+
+        // 2. TTML XML format
+        if (trimmed.startsWith("<") &&
+            (trimmed.contains("<tt", ignoreCase = true) ||
+                trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true))
+        ) {
+            val parsedTtml = try {
+                TTMLParser.parseTTML(trimmed)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (parsedTtml.isNotEmpty()) {
+                return parsedTtml
+                    .map { line ->
+                        LyricsLine(
+                            startTimeMs = secondsToClampedMs(line.startTime),
+                            text = line.text,
+                            translation = line.providerTranslationText?.takeIf { it.isNotBlank() },
+                            romanization = line.providerRomanizedText?.takeIf { it.isNotBlank() }
+                        )
+                    }
+                    .sortedBy { it.startTimeMs }
+            }
+        }
+
+        // 3. QRC format
+        if (try { QRCParser.isQrc(trimmed) } catch (_: Exception) { false }) {
+            val parsedQrc = try {
+                QRCParser.parseQrc(trimmed)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (parsedQrc.isNotEmpty()) {
+                return parsedQrc
+                    .map { line ->
+                        LyricsLine(
+                            startTimeMs = secondsToClampedMs(line.startTime),
+                            text = line.text
+                        )
+                    }
+                    .sortedBy { it.startTimeMs }
+            }
+        }
+
+        // 4. Enhanced word-sync LRC
+        val parsedEnhanced = try {
+            EnhancedLrc.parse(trimmed)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (parsedEnhanced.isNotEmpty()) {
+            return parsedEnhanced
+                .map { line ->
                     LyricsLine(
-                        startTimeMs = (line.startTime * 1000).toLong(),
+                        startTimeMs = clampTimeMs(line.timeMs),
                         text = line.text
                     )
                 }
-            }
+                .sortedBy { it.startTimeMs }
         }
-        val lines = rawLrc.lines()
-        for (line in lines) {
-            val matcher = lrcPattern.matcher(line.trim())
-            if (matcher.matches()) {
-                val minutes = matcher.group(1)?.toLongOrNull() ?: 0L
-                val seconds = matcher.group(2)?.toLongOrNull() ?: 0L
-                val millisRaw = matcher.group(3) ?: "0"
-                val millis = if (millisRaw.length == 2) millisRaw.toLong() * 10 else millisRaw.toLong()
-                val text = matcher.group(4)?.trim().orEmpty()
-                val timeMs = (minutes * 60 + seconds) * 1000 + millis
+
+        // 5. Standard LRC (supports multi-timestamp lines and flexible minute/fraction digits)
+        val result = mutableListOf<LyricsLine>()
+        for (rawLine in rawLrc.lines()) {
+            val line = rawLine.trim()
+            if (line.isEmpty()) continue
+            val matches = lrcTimestampTokenRegex.findAll(line).toList()
+            if (matches.isEmpty() || matches.first().range.first != 0) continue
+
+            // Collect contiguous leading timestamps like [00:12.00][01:24.00]Text
+            val timestamps = mutableListOf<Long>()
+            var textStart = 0
+            for (match in matches) {
+                if (match.range.first != textStart) break
+                val minutes = match.groupValues[1].toLongOrNull() ?: continue
+                val seconds = match.groupValues[2].toLongOrNull() ?: continue
+                val fracRaw = match.groupValues[3]
+                val millis = parseFractionMs(fracRaw)
+                timestamps.add(clampTimeMs(minutes * 60_000L + seconds * 1_000L + millis))
+                textStart = match.range.last + 1
+            }
+            if (timestamps.isEmpty()) continue
+            val text = line.substring(textStart).replace(inlineWordTagRegex, "").trim()
+            for (timeMs in timestamps) {
                 result.add(LyricsLine(startTimeMs = timeMs, text = text))
             }
         }
-        return result
+        return result.sortedBy { it.startTimeMs }
+    }
+
+    private fun parseFractionMs(fraction: String): Long {
+        if (fraction.isEmpty()) return 0L
+        return when (fraction.length) {
+            1 -> (fraction.toLongOrNull() ?: 0L) * 100L
+            2 -> (fraction.toLongOrNull() ?: 0L) * 10L
+            3 -> fraction.toLongOrNull() ?: 0L
+            else -> fraction.take(3).toLongOrNull() ?: 0L
+        }
     }
 
     suspend fun getLyrics(
@@ -233,48 +389,65 @@ class SyncedLyricsManager(private val context: Context) {
     ): JSONObject = withContext(Dispatchers.IO) {
         val cleanTitle = cleanSongTitle(title)
         val cleanArtist = artist.replace(Regex("""(?i)\s*-\s*Topic$"""), "").trim()
-        val cacheKey = "${cleanArtist}_${cleanTitle}".replace(Regex("[^a-zA-Z0-9_]"), "_").lowercase()
-        val cacheFile = File(lyricsCacheDir, "$cacheKey.json")
+        val rawKey = "${cleanArtist}_${cleanTitle}".replace(Regex("[^a-zA-Z0-9_]"), "_").lowercase().trim('_')
+        val cacheFile = if (rawKey.isNotEmpty()) File(lyricsCacheDir, "$rawKey.json") else null
 
-        if (cacheFile.exists()) {
+        if (cacheFile != null && cacheFile.exists()) {
             try {
                 val cachedContent = cacheFile.readText()
-                // Self-heal poisoned cache entries written before placeholder filtering.
-                if (cachedContent.contains("NO LYRICS FOUND", ignoreCase = true)) {
+                if (cachedContent.isBlank() || cachedContent.contains("NO LYRICS FOUND", ignoreCase = true)) {
                     cacheFile.delete()
                 } else {
-                    return@withContext JSONObject(cachedContent)
+                    val cachedJson = JSONObject(cachedContent)
+                    if (isValidLyricsPayload(cachedJson)) {
+                        return@withContext cachedJson
+                    } else {
+                        cacheFile.delete()
+                    }
                 }
-            } catch (ignored: Exception) {
+            } catch (_: Exception) {
                 runCatching { cacheFile.delete() }
             }
         }
 
-        // 0. Installed .vinyl / .arch Module lyrics providers (highest priority when enabled)
+        var plainFallback: JSONObject? = null
+
+        // 0. Installed local module lyrics providers (highest priority when enabled)
         if (isProviderEnabled("MODULE")) {
-            runCatching {
+            val mod = try {
                 com.theneotic.vinyltune.data.remote.lyrics.providers.ModuleLyricsProvider.fetch(
                     context = context,
                     title = cleanTitle,
                     artist = cleanArtist,
                     durationSec = durationSec,
                 )
-            }.getOrNull()?.let { mod ->
-                val arr = JSONArray()
-                parseLrcLines(mod.syncedLyrics.orEmpty()).forEach { ln ->
-                    arr.put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (mod != null) {
+                val parsedLines = parseLrcLines(mod.syncedLyrics.orEmpty())
+                val plain = mod.plainLyrics.orEmpty().takeUnless(::isPlaceholderText).orEmpty()
+                if (parsedLines.isNotEmpty() || plain.isNotBlank()) {
+                    val result = JSONObject()
+                        .put("hasSynced", parsedLines.isNotEmpty())
+                        .put("plain", plain)
+                        .put("lines", linesToJsonArray(parsedLines))
+                        .put("trackName", mod.trackName)
+                        .put("artistName", mod.artistName)
+                        .put("provider", mod.providerName)
+                    if (parsedLines.isNotEmpty()) {
+                        writeCacheSafely(cacheFile, result)
+                        return@withContext result
+                    } else if (plainFallback == null) {
+                        plainFallback = result
+                    }
                 }
-                return@withContext JSONObject()
-                    .put("hasSynced", arr.length() > 0)
-                    .put("plain", mod.plainLyrics.orEmpty())
-                    .put("lines", arr)
-                    .put("trackName", mod.trackName)
-                    .put("artistName", mod.artistName)
-                    .put("provider", mod.providerName)
             }
         }
 
-        // 1. Preferred Multi-Provider Query (ArchiveTune Registry)
+        // 1. Multi-Provider Registry (fast synced -> secondary synced -> plain)
         try {
             val providerMatch = LyricsProviderRegistry.fetchFirstAvailableLyrics(
                 context = context,
@@ -286,28 +459,29 @@ class SyncedLyricsManager(private val context: Context) {
 
             if (providerMatch != null) {
                 val (providerName, rawLyrics) = providerMatch
-                val parsed = parseLrcLines(rawLyrics)
-                val parsedLines = JSONArray().apply {
-                    parsed.forEach { ln ->
-                        put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+                if (!isPlaceholderText(rawLyrics)) {
+                    val parsed = parseLrcLines(rawLyrics)
+                    val parsedLines = linesToJsonArray(parsed)
+                    val result = JSONObject().apply {
+                        put("hasSynced", parsedLines.length() > 0)
+                        put("plain", if (parsedLines.length() == 0) rawLyrics else "")
+                        put("lines", parsedLines)
+                        put("trackName", title)
+                        put("artistName", artist)
+                        put("provider", providerName)
+                    }
+
+                    if (parsedLines.length() > 0) {
+                        writeCacheSafely(cacheFile, result)
+                        GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics from $providerName for: $title ($artist)")
+                        return@withContext result
+                    } else if (plainFallback == null) {
+                        plainFallback = result
                     }
                 }
-
-                val result = JSONObject().apply {
-                    put("hasSynced", parsedLines.length() > 0)
-                    put("plain", if (parsedLines.length() == 0) rawLyrics else "")
-                    put("lines", parsedLines)
-                    put("trackName", title)
-                    put("artistName", artist)
-                    put("provider", providerName)
-                }
-
-                if (parsedLines.length() > 0 || rawLyrics.isNotBlank()) {
-                    cacheFile.writeText(result.toString())
-                }
-                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched lyrics from $providerName for: $title ($artist)")
-                return@withContext result
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "Lyrics", "Provider registry lookup error: ${e.message}")
         }
@@ -321,7 +495,7 @@ class SyncedLyricsManager(private val context: Context) {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
+                .header("User-Agent", USER_AGENT)
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -329,8 +503,8 @@ class SyncedLyricsManager(private val context: Context) {
 
                 if (response.isSuccessful && body.isNotBlank()) {
                     val json = JSONObject(body)
-                    val syncedLyricsRaw = json.optString("syncedLyrics", "")
-                    val plainLyrics = json.optString("plainLyrics", "")
+                    val syncedLyricsRaw = json.optString("syncedLyrics", "").takeUnless(::isPlaceholderText).orEmpty()
+                    val plainLyrics = json.optString("plainLyrics", "").takeUnless(::isPlaceholderText).orEmpty()
                     val parsedLines = parseLrc(syncedLyricsRaw)
 
                     if (parsedLines.length() > 0 || plainLyrics.isNotBlank()) {
@@ -343,12 +517,18 @@ class SyncedLyricsManager(private val context: Context) {
                             put("provider", "LrcLib")
                         }
 
-                        cacheFile.writeText(result.toString())
-                        GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via LrcLib: $title ($artist)")
-                        return@withContext result
+                        if (parsedLines.length() > 0) {
+                            writeCacheSafely(cacheFile, result)
+                            GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via LrcLib: $title ($artist)")
+                            return@withContext result
+                        } else if (plainFallback == null) {
+                            plainFallback = result
+                        }
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib direct get failed: ${e.message}")
         }
@@ -357,41 +537,59 @@ class SyncedLyricsManager(private val context: Context) {
         try {
             val searchResults = searchOnlineLyrics("$cleanTitle $cleanArtist")
                 .filterNot { it.trackName.contains("NO LYRICS FOUND", ignoreCase = true) }
-            val bestCandidate = if (durationSec > 0) {
+            val bestSynced = if (durationSec > 0) {
                 searchResults
-                    .filter { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
-                    .minByOrNull { kotlin.math.abs(it.durationSec - durationSec) }
-                    ?: searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
-                    ?: searchResults.firstOrNull { !it.plainLyrics.isNullOrBlank() }
+                    .filter { it.isSynced && !it.syncedLyrics.isNullOrBlank() && !isPlaceholderText(it.syncedLyrics) }
+                    .minByOrNull { abs(it.durationSec - durationSec) }
+                    ?: searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() && !isPlaceholderText(it.syncedLyrics) }
             } else {
-                searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
-                    ?: searchResults.firstOrNull { !it.plainLyrics.isNullOrBlank() }
+                searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() && !isPlaceholderText(it.syncedLyrics) }
             }
 
-            if (bestCandidate != null) {
-                val syncedRaw = bestCandidate.syncedLyrics.orEmpty()
-                val parsedLines = JSONArray().apply {
-                    parseLrcLines(syncedRaw).forEach { ln ->
-                        put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+            if (bestSynced != null) {
+                val parsedLines = linesToJsonArray(parseLrcLines(bestSynced.syncedLyrics.orEmpty()))
+                val plain = bestSynced.plainLyrics.orEmpty().takeUnless(::isPlaceholderText).orEmpty()
+                if (parsedLines.length() > 0 || plain.isNotBlank()) {
+                    val result = JSONObject().apply {
+                        put("hasSynced", parsedLines.length() > 0)
+                        put("plain", plain)
+                        put("lines", parsedLines)
+                        put("trackName", bestSynced.trackName)
+                        put("artistName", bestSynced.artistName)
+                        put("provider", bestSynced.providerName)
+                    }
+                    if (parsedLines.length() > 0) {
+                        writeCacheSafely(cacheFile, result)
+                        GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via fallback: ${bestSynced.trackName}")
+                        return@withContext result
+                    } else if (plainFallback == null) {
+                        plainFallback = result
                     }
                 }
-                val result = JSONObject().apply {
-                    put("hasSynced", parsedLines.length() > 0)
-                    put("plain", bestCandidate.plainLyrics.orEmpty())
-                    put("lines", parsedLines)
-                    put("trackName", bestCandidate.trackName)
-                    put("artistName", bestCandidate.artistName)
-                    put("provider", bestCandidate.providerName)
-                }
-
-                if (parsedLines.length() > 0 || !bestCandidate.plainLyrics.isNullOrBlank()) {
-                    cacheFile.writeText(result.toString())
-                }
-                GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via fallback: ${bestCandidate.trackName}")
-                return@withContext result
             }
+
+            if (plainFallback == null) {
+                val bestPlain = searchResults.firstOrNull { !it.plainLyrics.isNullOrBlank() && !isPlaceholderText(it.plainLyrics) }
+                if (bestPlain != null) {
+                    plainFallback = JSONObject().apply {
+                        put("hasSynced", false)
+                        put("plain", bestPlain.plainLyrics.orEmpty())
+                        put("lines", JSONArray())
+                        put("trackName", bestPlain.trackName)
+                        put("artistName", bestPlain.artistName)
+                        put("provider", bestPlain.providerName)
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             GlobalLog.append(android.util.Log.WARN, "Lyrics", "Lyrics search fallback failed: ${e.message}")
+        }
+
+        if (plainFallback != null) {
+            writeCacheSafely(cacheFile, plainFallback!!)
+            return@withContext plainFallback!!
         }
 
         JSONObject().apply {
@@ -401,29 +599,5 @@ class SyncedLyricsManager(private val context: Context) {
         }
     }
 
-    private fun parseLrc(rawLrc: String): JSONArray {
-        val array = JSONArray()
-        if (rawLrc.isBlank()) return array
-
-        val lines = rawLrc.lines()
-        for (line in lines) {
-            val matcher = lrcPattern.matcher(line.trim())
-            if (matcher.matches()) {
-                val minutes = matcher.group(1)?.toLongOrNull() ?: 0L
-                val seconds = matcher.group(2)?.toLongOrNull() ?: 0L
-                val millisRaw = matcher.group(3) ?: "0"
-                val millis = if (millisRaw.length == 2) millisRaw.toLong() * 10 else millisRaw.toLong()
-                val text = matcher.group(4)?.trim().orEmpty()
-
-                val timeMs = (minutes * 60 + seconds) * 1000 + millis
-
-                val item = JSONObject().apply {
-                    put("timeMs", timeMs)
-                    put("text", text)
-                }
-                array.put(item)
-            }
-        }
-        return array
-    }
+    private fun parseLrc(rawLrc: String): JSONArray = linesToJsonArray(parseLrcLines(rawLrc))
 }

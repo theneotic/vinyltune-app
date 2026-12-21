@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  */
 private const val LYRICS_TIMEOUT_SECONDS = 6L
 
-internal const val LYRICS_AGENT = "BitChord (https://github.com/bitchord)"
+internal const val LYRICS_AGENT = "Vinyltune/11.9.5 (Android; Kotlin)"
 
 val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -26,17 +26,20 @@ private val client by lazy {
     Http.client.newBuilder()
         .callTimeout(LYRICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(LYRICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(LYRICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 }
 
-// PaxSenix's authenticated routes often have to query an upstream catalogue
-// before answering. Keep the fast deadline for the ordinary providers, but
-// match PaxSenix's own client timeout here so valid requests are not discarded
-// while its backend is still resolving a track.
+// Authenticated routes often have to query an upstream catalogue before
+// answering. Keep the fast deadline for the ordinary providers, while giving
+// authenticated backends a slightly longer bounded timeout.
 private val authenticatedClient by lazy {
     client.newBuilder()
         .callTimeout(15, TimeUnit.SECONDS)
         .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 }
 
@@ -47,7 +50,7 @@ internal fun lyricsGet(url: String): String? = runCatching {
         .header("Accept", "application/json")
         .build()
     client.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string() else null
+        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
     }
 }.getOrNull()
 
@@ -60,7 +63,7 @@ internal fun lyricsGetBearer(url: String, bearer: String): String? = runCatching
         .header("Authorization", "Bearer $bearer")
         .build()
     authenticatedClient.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string() else null
+        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
     }
 }.getOrNull()
 
@@ -70,6 +73,7 @@ internal fun lyricsGetBearer(url: String, bearer: String): String? = runCatching
  * `Origin` at all the same way it answers a wrong one, with a 403.
  */
 internal fun lyricsGetAuthorized(url: String, bearer: String): String? = runCatching {
+    if (bearer.isBlank()) return null
     val request = Request.Builder().url(url)
         .header("User-Agent", LYRICS_AGENT)
         .header("Accept", "application/json")
@@ -78,6 +82,6 @@ internal fun lyricsGetAuthorized(url: String, bearer: String): String? = runCatc
         .header("Referer", "https://music.apple.com/")
         .build()
     client.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string() else null
+        if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
     }
 }.getOrNull()
