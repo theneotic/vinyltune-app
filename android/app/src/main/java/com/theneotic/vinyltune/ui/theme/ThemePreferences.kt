@@ -12,8 +12,8 @@ import org.json.JSONObject
 typealias AppearanceProfile = VinyltuneAppearance
 
 enum class BaseDesignLanguage(val displayName: String, val subtitle: String) {
-    MATERIAL_3_EXPRESSIVE("Material 3 Expressive", "Metrolist & ArchiveTune expressive rounded surfaces"),
-    FROSTED_GLASS("Frosted Glass", "BitChord Haze translucent bars & hairline borders"),
+    MATERIAL_3_EXPRESSIVE("Material 3 Expressive", "Expressive rounded tonal surfaces & dynamic color"),
+    FROSTED_GLASS("Frosted Glass", "Translucent frosted bars & crisp hairline borders"),
     FLAT_MINIMAL("Flat / Minimal", "Direct Instruments calm-minimal, zero blur or elevation")
 }
 
@@ -64,10 +64,10 @@ enum class PlayerDesignStyle(val displayName: String, val subtitle: String) {
     MINIMALIST_TEXT("Minimalist Text", "Calm typography-first player with hidden chrome"),
     WAVEFORM_STAGE("Waveform Stage", "Live-animated bar waveform focal deck"),
     LANDSCAPE_SPLIT("Landscape Split", "Dual-pane cover & controls optimized for rotation"),
-    AT_V11_EDITORIAL("ArchiveTune V11 Editorial", "HCT tonal sleeve, pill toolbar & expressive frame"),
-    AT_V9_MORPH_DECK("ArchiveTune V9 Morph", "Bold rounded deck with morphing play/pause weights"),
-    BC_DEFAULT_MESH("BitChord Glass Deck", "Full-bleed art over orbiting mesh & crisp glass controls"),
-    ML_MODERN_EXPRESSIVE("Metrolist Expressive", "M3 rounded card with bold modern typography")
+    AT_V11_EDITORIAL("Editorial Sleeve", "Tonal framed sleeve, pill toolbar & refined typography"),
+    AT_V9_MORPH_DECK("Rounded Morph", "Bold rounded deck with morphing play/pause geometry"),
+    BC_DEFAULT_MESH("Glass Mesh Deck", "Full-bleed art over orbiting mesh & crisp glass controls"),
+    ML_MODERN_EXPRESSIVE("Expressive Material", "M3 rounded card with bold modern typography")
 }
 
 enum class VinylDiscStyle(val displayName: String) {
@@ -94,8 +94,8 @@ enum class BackdropShaderStyle(val displayName: String) {
 enum class ScrubberStyle(val displayName: String) {
     HAIRLINE_SPRING_THIN("Hairline Spring Capsule"),
     WAVY_TURNTABLE("Expressive Wavy Bar"),
-    SQUIGGLY_WAVE("Squiggly Wave (Metrolist)"),
-    METRO_RAIL("Metro Train Rail (Metrolist)"),
+    SQUIGGLY_WAVE("Squiggly Wave"),
+    METRO_RAIL("Segmented Rail"),
     MINIMAL_FLAT("Minimal Precision Line"),
     GLOWING_WAVEFORM("Glowing Waveform Bar")
 }
@@ -116,9 +116,9 @@ enum class MiniPlayerStyle(val displayName: String) {
     EXPANDABLE_DRAWER("Expandable Drawer Pill"),
     EDGE_PEEK("Edge-Peek Tab"),
     FULL_WIDTH_WAVEFORM("Full-Width Waveform"),
-    BC_GLASS_PILL("BitChord Frosted Pill"),
-    AT_CIRCULAR_WAVY("ArchiveTune Circular Ring"),
-    ML_EXPRESSIVE_COOKIE("Metrolist Expressive Pill")
+    BC_GLASS_PILL("Frosted Glass Pill"),
+    AT_CIRCULAR_WAVY("Circular Ring Pill"),
+    ML_EXPRESSIVE_COOKIE("Expressive Pill")
 }
 
 enum class LyricsVisualStyle(val displayName: String) {
@@ -201,9 +201,9 @@ enum class CustomNavTab(val label: String) {
 /** One-tap full style bundles matching each source app (§3.4). */
 enum class UiStylePreset(val title: String, val subtitle: String) {
     VINYLTUNE_SIGNATURE("VinylTune Default", "Direct Instruments calm-minimal, turntable & warm champagne gold"),
-    APPLE_AUDIOPHILE_GLASS("BitChord Look", "Frosted glass, orbiting 4-node mesh, hairline scrubber & motion canvas"),
-    METROLUX_EXPRESSIVE("Metrolist Look", "Material 3 Expressive, dynamic palette, glowing bar & vocal bubbles"),
-    MINIMAL_OLED("ArchiveTune Look", "AMOLED pure black, full-bleed sleeve & compact customizable rail")
+    APPLE_AUDIOPHILE_GLASS("Frosted Glass", "Frosted glass, orbiting 4-node mesh, hairline scrubber & motion canvas"),
+    METROLUX_EXPRESSIVE("Expressive Material", "Material 3 Expressive, dynamic palette, glowing bar & vocal bubbles"),
+    MINIMAL_OLED("Midnight AMOLED", "AMOLED pure black, full-bleed sleeve & compact customizable rail")
 }
 
 val DEFAULT_HOME_SECTION_ORDER: List<HomeSectionId> = listOf(

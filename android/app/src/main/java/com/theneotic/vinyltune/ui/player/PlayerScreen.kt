@@ -541,8 +541,11 @@ fun PlayerScreen(
                         size = 280.dp
                     )
                     PlayerDesignStyle.LYRICS_FOCUS -> {
-                        val activeLine = lyrics.lastOrNull { it.startTimeMs <= currentPositionMs }?.text
+                        val activeIdx = lyrics.indexOfLast { it.startTimeMs <= currentPositionMs }
+                        val prevLine = if (activeIdx > 0) lyrics.getOrNull(activeIdx - 1)?.text else null
+                        val activeLine = lyrics.getOrNull(activeIdx)?.text
                             ?: "Tap Lyrics for full synchronized view"
+                        val nextLine = if (activeIdx >= 0) lyrics.getOrNull(activeIdx + 1)?.text else null
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
@@ -551,6 +554,16 @@ fun PlayerScreen(
                                 .clickable { showLyrics = true }
                                 .padding(horizontal = 16.dp)
                         ) {
+                            if (!prevLine.isNullOrBlank()) {
+                                Text(
+                                    text = prevLine,
+                                    fontSize = (15f * appearance.lyricsFontScale).sp,
+                                    color = Color.White.copy(alpha = 0.36f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(10.dp))
+                            }
                             Text(
                                 text = activeLine,
                                 fontSize = (24f * appearance.lyricsFontScale).sp,
@@ -560,6 +573,16 @@ fun PlayerScreen(
                                 maxLines = 4,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (!nextLine.isNullOrBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = nextLine,
+                                    fontSize = (15f * appearance.lyricsFontScale).sp,
+                                    color = Color.White.copy(alpha = 0.42f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(Modifier.height(14.dp))
                             Text(
                                 text = "Tap for full word-synced lyrics",
@@ -578,7 +601,38 @@ fun PlayerScreen(
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Up Next", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!song.coverUrl.isNullOrBlank()) {
+                                        Image(
+                                            painter = rememberAsyncImagePainter(song.coverUrl),
+                                            contentDescription = song.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("UP NEXT", fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        text = "${queue.size} track${if (queue.size == 1) "" else "s"} in queue",
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.65f)
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                             queue.take(5).forEach { qSong ->
                                 Row(
                                     modifier = Modifier
@@ -734,34 +788,385 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    else -> {
-                        val coverMod = when (activeStage) {
-                            PlayerDesignStyle.COMPACT_MINI_CARD -> Modifier.size(210.dp)
-                            PlayerDesignStyle.LANDSCAPE_SPLIT -> Modifier.size(230.dp)
-                            PlayerDesignStyle.AT_V11_EDITORIAL -> Modifier.fillMaxWidth(0.92f).aspectRatio(1f)
-                            PlayerDesignStyle.AT_V9_MORPH_DECK -> Modifier.fillMaxWidth(0.90f).aspectRatio(1f)
-                            PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> Modifier.fillMaxWidth(0.88f).aspectRatio(1f)
-                            PlayerDesignStyle.APPLE_SLEEVE,
-                            PlayerDesignStyle.MOTION_CANVAS,
-                            PlayerDesignStyle.BC_DEFAULT_MESH -> Modifier.fillMaxWidth().aspectRatio(1f)
-                            else -> if (appearance.fullBleedArtwork) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(285.dp)
+                    PlayerDesignStyle.COMPACT_MINI_CARD -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth(0.88f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp))
+                                .padding(18.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(160.dp)
+                                    .clip(RoundedCornerShape(artworkRadius))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+                                }
+                            }
+                            Text(
+                                text = song.albumTitle ?: "Studio Single",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        val stageShape = when (activeStage) {
-                            PlayerDesignStyle.BC_DEFAULT_MESH,
-                            PlayerDesignStyle.AT_V11_EDITORIAL -> com.theneotic.vinyltune.ui.component.ContinuousCornerShape(10)
-                            PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> RoundedCornerShape(32.dp)
-                            else -> RoundedCornerShape(artworkRadius)
+                    }
+                    PlayerDesignStyle.LANDSCAPE_SPLIT -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(148.dp)
+                                    .clip(RoundedCornerShape(artworkRadius))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = song.albumTitle ?: "NOW PLAYING",
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = song.title,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = song.artistName,
+                                    fontSize = 13.sp,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val snippet = lyrics.lastOrNull { it.startTimeMs <= currentPositionMs }?.text
+                                if (!snippet.isNullOrBlank()) {
+                                    Text(
+                                        text = "“$snippet”",
+                                        fontSize = 11.sp,
+                                        color = Color.White.copy(alpha = 0.55f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
+                    }
+                    PlayerDesignStyle.AT_V11_EDITORIAL -> {
+                        val editorialShape = com.theneotic.vinyltune.ui.component.ContinuousCornerShape(10)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(0.92f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(editorialShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), editorialShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "LYRICS",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.clickable { showLyrics = true }
+                                )
+                                Text("•", fontSize = 10.sp, color = Color.White.copy(alpha = 0.35f))
+                                Text(
+                                    text = "QUEUE",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.clickable { showQueueSheet = true }
+                                )
+                                Text("•", fontSize = 10.sp, color = Color.White.copy(alpha = 0.35f))
+                                Text(
+                                    text = "INFO",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { showNerdStatsDialog = true }
+                                )
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.AT_V9_MORPH_DECK -> {
+                        val morphScale by animateFloatAsState(
+                            targetValue = if (isPlaying) 1.0f else 0.93f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "morphDeckScale"
+                        )
+                        val morphShape = RoundedCornerShape(if (isPlaying) 36.dp else 22.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.90f)
+                                .aspectRatio(1f)
+                                .scale(morphScale)
+                                .clip(morphShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f), morphShape)
+                                .clickable { onPlayPause() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!song.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(song.coverUrl),
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(14.dp)
+                                    .clip(RoundedCornerShape(if (isPlaying) 14.dp else 24.dp))
+                                    .background(Color.Black.copy(alpha = 0.58f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(if (isPlaying) 14.dp else 24.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.BC_DEFAULT_MESH -> {
+                        val glassShape = com.theneotic.vinyltune.ui.component.ContinuousCornerShape(10)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.96f)
+                                .aspectRatio(1f)
+                                .clip(glassShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.2.dp, Color.White.copy(alpha = 0.26f), glassShape)
+                                .padding(10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(glassShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent, Color.Black.copy(alpha = 0.22f))
+                                            )
+                                        )
+                                )
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth(0.90f)
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .border(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(32.dp))
+                                .padding(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!song.coverUrl.isNullOrBlank()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(song.coverUrl),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                                }
+                            }
+                            Text(
+                                text = (song.albumTitle ?: "EXPRESSIVE MASTER").uppercase(),
+                                fontSize = 10.sp,
+                                letterSpacing = 1.6.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    PlayerDesignStyle.MOTION_CANVAS -> {
+                        val canvasShape = RoundedCornerShape(artworkRadius.coerceAtLeast(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.94f)
+                                .fillMaxHeight(0.94f)
+                                .clip(canvasShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f), canvasShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!canvasVideoUrl.isNullOrBlank() && appearance.animatedCanvasEnabled) {
+                                LoopingCanvasVideo(videoUrl = canvasVideoUrl!!, modifier = Modifier.fillMaxSize())
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text("LIVE CANVAS", fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            } else if (!song.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(song.coverUrl),
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+                            }
+                        }
+                    }
+                    PlayerDesignStyle.APPLE_SLEEVE -> {
+                        val sleeveShape = RoundedCornerShape(artworkRadius.coerceAtLeast(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.94f)
+                                .clip(sleeveShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!song.coverUrl.isNullOrBlank()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(song.coverUrl),
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                        )
+                                    )
+                            )
+                        }
+                    }
+                    PlayerDesignStyle.CLASSIC_COVER -> {
+                        val coverMod = if (appearance.fullBleedArtwork) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(276.dp)
+                        val stageShape = RoundedCornerShape(artworkRadius)
                         Box(
                             modifier = coverMod
                                 .clip(stageShape)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), stageShape),
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), stageShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (activeStage == PlayerDesignStyle.MOTION_CANVAS && !canvasVideoUrl.isNullOrBlank() && appearance.animatedCanvasEnabled) {
-                                LoopingCanvasVideo(videoUrl = canvasVideoUrl!!, modifier = Modifier.fillMaxSize())
-                            } else if (!song.coverUrl.isNullOrBlank()) {
+                            if (!song.coverUrl.isNullOrBlank()) {
                                 Image(
                                     painter = rememberAsyncImagePainter(song.coverUrl),
                                     contentDescription = song.title,
@@ -913,7 +1318,30 @@ fun PlayerScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Live inline current-lyric line above progress bar
+            if (appearance.showLyricsButton &&
+                appearance.playerDesignStyle != PlayerDesignStyle.LYRICS_FOCUS &&
+                lyrics.isNotEmpty()
+            ) {
+                val inlineLine = lyrics.lastOrNull { it.startTimeMs <= currentPositionMs }?.text
+                if (!inlineLine.isNullOrBlank()) {
+                    Text(
+                        text = inlineLine,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showLyrics = true }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
 
             // Seek Bar & Time Indicators with Central Format Pill (Studio-configurable)
             Column(modifier = Modifier.fillMaxWidth()) {

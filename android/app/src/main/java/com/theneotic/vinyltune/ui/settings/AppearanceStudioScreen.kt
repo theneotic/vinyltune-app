@@ -444,7 +444,7 @@ fun AppearanceStudioScreen(
                                     onSelect = { onAppearanceChanged(appearance.copy(backdropShaderStyle = it)) }
                                 )
                                 StudioSliderRow(
-                                    label = "Glass & Background Blur (${(appearance.blurStrength * 100).roundToInt()}%)",
+                                    label = "Glass Blur Intensity (${(appearance.blurStrength * 100).roundToInt()}%)",
                                     value = appearance.blurStrength,
                                     range = 0f..1f,
                                     onValueChange = { onAppearanceChanged(appearance.copy(blurStrength = it)) }
@@ -694,7 +694,7 @@ fun AppearanceStudioScreen(
                                 StudioSwitchRow("Discord Rich Presence", null, appearance.enableDiscordRpc) {
                                     onAppearanceChanged(appearance.copy(enableDiscordRpc = it))
                                 }
-                                StudioSwitchRow("Listen Together (Metroserver)", null, appearance.enableListenTogether) {
+                                StudioSwitchRow("Listen Together (Sync Rooms)", null, appearance.enableListenTogether) {
                                     onAppearanceChanged(appearance.copy(enableListenTogether = it))
                                 }
                                 StudioSwitchRow("Google Cast", null, appearance.enableGoogleCast) {
@@ -810,6 +810,14 @@ fun AppearanceStudioScreen(
                             StudioGroupCard("Shaders, Haptics & Refresh Rate") {
                                 StudioSwitchRow("Liquid Glass & Refraction Shaders", "AGSL lens pill and specular borders", appearance.liquidGlassEnabled) {
                                     onAppearanceChanged(appearance.copy(liquidGlassEnabled = it))
+                                }
+                                if (appearance.liquidGlassEnabled) {
+                                    StudioSliderRow(
+                                        label = "Glass Blur Intensity (${(appearance.blurStrength * 100).roundToInt()}%)",
+                                        value = appearance.blurStrength,
+                                        range = 0f..1f,
+                                        onValueChange = { onAppearanceChanged(appearance.copy(blurStrength = it)) }
+                                    )
                                 }
                                 StudioSwitchRow("120Hz High Frame-Rate Animations", null, appearance.highRefreshRate120Hz) {
                                     onAppearanceChanged(appearance.copy(highRefreshRate120Hz = it))
