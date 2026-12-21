@@ -57,6 +57,19 @@ class VinyltuneMediaNotificationProvider(
     ): Boolean = delegate.handleCustomCommand(session, action, extras)
 
     private fun decorate(mediaNotification: MediaNotification): MediaNotification {
+        val notification = mediaNotification.notification
+        // Opt into Android 16 Live Updates / Promoted Ongoing status-bar capsules
+        // (Realme Mini Capsule / Live Alerts, ColorOS, OxygenOS, One UI Now Bar, HyperOS).
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            runCatching {
+                notification.extras.putBoolean("android.requestPromotedOngoing", true)
+            }
+        }
+        // Standard OEM media capsule hints for ongoing playback visibility
+        runCatching {
+            notification.extras.putBoolean("oplus.fluid.media", true)
+            notification.extras.putBoolean("realme.capsule.media", true)
+        }
         latestNotification = mediaNotification
         return mediaNotification
     }
