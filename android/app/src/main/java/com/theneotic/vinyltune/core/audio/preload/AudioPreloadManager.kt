@@ -23,43 +23,64 @@ class AudioPreloadManager(
     private val preloadedCache = ConcurrentHashMap<String, File>()
     private val preloadCacheDir = File(context.cacheDir, "audio_preload").apply { mkdirs() }
 
+    private fun sanitizeId(songId: String): String =
+        songId.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(120)
+
     fun preloadTrack(songId: String, audioUrl: String) {
-        if (preloadedCache.containsKey(songId)) return
+        val safeId = sanitizeId(songId)
+        if (safeId.isBlank() || preloadedCache.containsKey(safeId)) return
 
         scope.launch {
             try {
-                val targetFile = File(preloadCacheDir, "$songId.part")
-                if (targetFile.exists() && targetFile.length() > 512 * 1024) {
-                    preloadedCache[songId] = targetFile
+                // Only cache full verified tracks — never hand truncated .part chunks to ExoPlayer.
+                val targetFile = File(preloadCacheDir, "$safeId.audio")
+                val tempFile = File(preloadCacheDir, "$safeId.tmp")
+                if (targetFile.exists() && targetFile.length() > 0) {
+                    preloadedCache[safeId] = targetFile
                     return@launch
                 }
 
-                // Pre-buffer first 1MB of the upcoming song
                 val request = Request.Builder()
                     .url(audioUrl)
-                    .header("Range", "bytes=0-1048576")
                     .build()
 
                 okHttpClient.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
+                        val expectedLength = response.body?.contentLength() ?: -1L
+                        if (expectedLength > 25L * 1024L * 1024L) {
+                            return@use // skip preloading huge lossless files blindly
+                        }
                         response.body?.byteStream()?.use { input ->
-                            targetFile.outputStream().use { output ->
+                            tempFile.outputStream().use { output ->
                                 input.copyTo(output)
                             }
                         }
-                        preloadedCache[songId] = targetFile
-                        Timber.d("AudioPreloadManager: Preloaded first 1MB for track: $songId")
+                        if (tempFile.exists() && tempFile.length() > 0 &&
+                            (expectedLength <= 0L || tempFile.length() == expectedLength)
+                        ) {
+                            if (tempFile.renameTo(targetFile)) {
+                                preloadedCache[safeId] = targetFile
+                                Timber.d("AudioPreloadManager: Preloaded complete track: $safeId (${targetFile.length()} bytes)")
+                            }
+                        } else {
+                            tempFile.delete()
+                        }
                     }
                 }
             } catch (e: Exception) {
-                Timber.w(e, "AudioPreloadManager: Preload failed for $songId")
+                Timber.w(e, "AudioPreloadManager: Preload failed for $safeId")
             }
         }
     }
 
     fun getPreloadedFile(songId: String): File? {
-        val file = preloadedCache[songId]
-        return if (file != null && file.exists()) file else null
+        val safeId = sanitizeId(songId)
+        val file = preloadedCache[safeId]
+        return if (file != null && file.exists() && file.length() > 0) file else null
+    }
+
+    fun release() {
+        scope.cancel()
     }
 
     fun clearPreloads() {

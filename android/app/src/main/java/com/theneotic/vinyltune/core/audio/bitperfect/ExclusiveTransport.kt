@@ -18,8 +18,15 @@ import java.nio.ByteBuffer
 
 /** JNI over `exclusive_output.cpp`. Handles are opaque ids, never pointers. */
 internal object ExclusiveNative {
+    @Volatile
+    var isAvailable: Boolean = false
+        private set
+
     init {
-        System.loadLibrary("bitchord_exclusive")
+        isAvailable = runCatching {
+            System.loadLibrary("bitchord_exclusive")
+            true
+        }.getOrDefault(false)
     }
 
     external fun open(rate: Int, channels: Int, bits: Int, device: Int): Long

@@ -19,9 +19,12 @@ import kotlin.math.sin
  */
 class GaplessCrossfadeProcessor : BaseAudioProcessor() {
 
+    @Volatile
     var crossfadeDurationMs: Int = 4000
         private set
+    @Volatile
     private var isTransitioning: Boolean = false
+    @Volatile
     private var transitionProgress: Float = 0f
 
     fun setCrossfadeSeconds(seconds: Int) {
@@ -60,10 +63,11 @@ class GaplessCrossfadeProcessor : BaseAudioProcessor() {
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != androidx.media3.common.C.ENCODING_PCM_16BIT) {
-            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        return when (inputAudioFormat.encoding) {
+            androidx.media3.common.C.ENCODING_PCM_16BIT,
+            androidx.media3.common.C.ENCODING_PCM_FLOAT -> inputAudioFormat
+            else -> AudioProcessor.AudioFormat.NOT_SET
         }
-        return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -73,14 +77,23 @@ class GaplessCrossfadeProcessor : BaseAudioProcessor() {
 
         if (!isTransitioning || crossfadeDurationMs == 0) {
             buffer.put(inputBuffer)
+            buffer.flip()
             return
         }
 
         val (outGain, _) = calculateGainCurve(transitionProgress)
-        while (inputBuffer.hasRemaining()) {
-            val sample = inputBuffer.short
-            val scaled = (sample * outGain).toInt().coerceIn(-32768, 32767)
-            buffer.putShort(scaled.toShort())
+        if (inputAudioFormat.encoding == androidx.media3.common.C.ENCODING_PCM_FLOAT) {
+            while (inputBuffer.remaining() >= 4) {
+                val sample = inputBuffer.float
+                buffer.putFloat((sample * outGain).coerceIn(-1.0f, 1.0f))
+            }
+        } else {
+            while (inputBuffer.remaining() >= 2) {
+                val sample = inputBuffer.short
+                val scaled = (sample * outGain).toInt().coerceIn(-32768, 32767)
+                buffer.putShort(scaled.toShort())
+            }
         }
+        buffer.flip()
     }
 }
