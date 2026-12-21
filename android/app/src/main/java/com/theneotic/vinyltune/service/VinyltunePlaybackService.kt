@@ -651,13 +651,15 @@ class VinyltunePlaybackService : MediaSessionService() {
                     val now = System.currentTimeMillis()
                     withContext(Dispatchers.IO) {
                         runCatching {
-                            db.songDao().recordPlayEvent(songId, 10_000L, now)
-                            val event = com.theneotic.vinyltune.core.database.entity.PlaybackEventEntity(
-                                songId = songId,
-                                playedAt = now,
-                                playTimeMs = 10_000L
-                            )
-                            db.playbackEventDao().insertEvent(event)
+                            if (db.songDao().getSongById(songId) != null) {
+                                db.songDao().recordPlayEvent(songId, 10_000L, now)
+                                val event = com.theneotic.vinyltune.core.database.entity.PlaybackEventEntity(
+                                    songId = songId,
+                                    playedAt = now,
+                                    playTimeMs = 10_000L
+                                )
+                                db.playbackEventDao().insertEvent(event)
+                            }
                         }.onFailure { Timber.w(it, "Stats tracking write failed") }
                     }
                 }
