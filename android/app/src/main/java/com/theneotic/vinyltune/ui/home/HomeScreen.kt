@@ -95,18 +95,18 @@ fun HomeScreen(
 
     val curatedHits = remember {
         listOf(
-            SongEntity("PsO6ZnUZI0g", "Stronger", "kanye", "Kanye West", "Graduation", coverUrl = "https://i.ytimg.com/vi/PsO6ZnUZI0g/hqdefault.jpg"),
-            SongEntity("4NRXx6U8ABQ", "Blinding Lights", "weeknd", "The Weeknd", "After Hours", coverUrl = "https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg"),
-            SongEntity("5NV6Rdv1a3I", "Get Lucky", "daftpunk", "Daft Punk ft. Pharrell", "Random Access Memories", coverUrl = "https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg"),
-            SongEntity("T6eK-2OQtew", "Not Like Us", "kendrick", "Kendrick Lamar", "Not Like Us", coverUrl = "https://i.ytimg.com/vi/T6eK-2OQtew/hqdefault.jpg"),
-            SongEntity("d5gf9dXbPi0", "BIRDS OF A FEATHER", "billie", "Billie Eilish", "HIT ME HARD AND SOFT", coverUrl = "https://i.ytimg.com/vi/d5gf9dXbPi0/hqdefault.jpg"),
-            SongEntity("ic8j13piAhQ", "Cruel Summer", "taylor", "Taylor Swift", "Lover", coverUrl = "https://i.ytimg.com/vi/ic8j13piAhQ/hqdefault.jpg"),
-            SongEntity("bpOSxM0rNPM", "Do I Wanna Know?", "arctic", "Arctic Monkeys", "AM", coverUrl = "https://i.ytimg.com/vi/bpOSxM0rNPM/hqdefault.jpg"),
-            SongEntity("fJ9rUzIMcZQ", "Bohemian Rhapsody", "queen", "Queen", "A Night at the Opera", coverUrl = "https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg"),
-            SongEntity("Y3ywic_-zYs", "Dreams", "fleetwood", "Fleetwood Mac", "Rumours", coverUrl = "https://i.ytimg.com/vi/Y3ywic_-zYs/hqdefault.jpg"),
-            SongEntity("_FrOQC-zEog", "Comfortably Numb", "pinkfloyd", "Pink Floyd", "The Wall", coverUrl = "https://i.ytimg.com/vi/_FrOQC-zEog/hqdefault.jpg"),
-            SongEntity("Zi_XLOBDo_Y", "Billie Jean", "mj", "Michael Jackson", "Thriller", coverUrl = "https://i.ytimg.com/vi/Zi_XLOBDo_Y/hqdefault.jpg"),
-            SongEntity("TUVcZfQe-Kw", "Levitating", "dualipa", "Dua Lipa", "Future Nostalgia", coverUrl = "https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg"),
+            SongEntity("PsO6ZnUZI0g", "Stronger", "kanye", "Kanye West", "Graduation", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/PsO6ZnUZI0g/hqdefault.jpg")),
+            SongEntity("4NRXx6U8ABQ", "Blinding Lights", "weeknd", "The Weeknd", "After Hours", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg")),
+            SongEntity("5NV6Rdv1a3I", "Get Lucky", "daftpunk", "Daft Punk ft. Pharrell", "Random Access Memories", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg")),
+            SongEntity("T6eK-2OQtew", "Not Like Us", "kendrick", "Kendrick Lamar", "Not Like Us", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/T6eK-2OQtew/hqdefault.jpg")),
+            SongEntity("d5gf9dXbPi0", "BIRDS OF A FEATHER", "billie", "Billie Eilish", "HIT ME HARD AND SOFT", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/d5gf9dXbPi0/hqdefault.jpg")),
+            SongEntity("ic8j13piAhQ", "Cruel Summer", "taylor", "Taylor Swift", "Lover", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/ic8j13piAhQ/hqdefault.jpg")),
+            SongEntity("bpOSxM0rNPM", "Do I Wanna Know?", "arctic", "Arctic Monkeys", "AM", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/bpOSxM0rNPM/hqdefault.jpg")),
+            SongEntity("fJ9rUzIMcZQ", "Bohemian Rhapsody", "queen", "Queen", "A Night at the Opera", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg")),
+            SongEntity("Y3ywic_-zYs", "Dreams", "fleetwood", "Fleetwood Mac", "Rumours", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/Y3ywic_-zYs/hqdefault.jpg")),
+            SongEntity("_FrOQC-zEog", "Comfortably Numb", "pinkfloyd", "Pink Floyd", "The Wall", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/_FrOQC-zEog/hqdefault.jpg")),
+            SongEntity("Zi_XLOBDo_Y", "Billie Jean", "mj", "Michael Jackson", "Thriller", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/Zi_XLOBDo_Y/hqdefault.jpg")),
+            SongEntity("TUVcZfQe-Kw", "Levitating", "dualipa", "Dua Lipa", "Future Nostalgia", coverUrl = highResArtworkUrl("https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg")),
         )
     }
 

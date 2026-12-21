@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -72,7 +73,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,6 +110,7 @@ import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.core.database.entity.YouTubeAccountEntity
 import com.theneotic.vinyltune.data.appicon.VinyltuneAppIcon
+import com.theneotic.vinyltune.data.model.youTubeThumbnailFallback
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -176,6 +180,79 @@ internal fun songSubtitle(song: SongEntity): String {
     }
 }
 
+private val GOOGLE_WH_SIZE_REGEX = Regex("""=w\d+-h\d+(?:-[^/?#&]+)*""")
+private val GOOGLE_S_SIZE_REGEX = Regex("""=s\d+(?:-[^/?#&]+)*""")
+private val YT_IMG_THUMB_REGEX = Regex(
+    """^(https?://(?:i\.ytimg\.com|img\.youtube\.com)/vi(?:_webp)?/[^/]+/)(?:default|mqdefault|hqdefault|sddefault)(\.(?:jpg|webp))(\?.*)?$""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * Upgrades Google/YouTube Music/YouTube artwork URLs from tiny thumbnails
+ * (e.g. `=w120-h120`, `=s120`, `hqdefault.jpg`) to crisp 1080p / `maxresdefault`.
+ */
+fun highResArtworkUrl(url: String?): String? {
+    if (url.isNullOrBlank()) return url
+    val trimmed = url.trim()
+    if (trimmed.contains("googleusercontent.com", ignoreCase = true) ||
+        trimmed.contains("ggpht.com", ignoreCase = true)
+    ) {
+        return when {
+            GOOGLE_WH_SIZE_REGEX.containsMatchIn(trimmed) ->
+                trimmed.replace(GOOGLE_WH_SIZE_REGEX, "=w1080-h1080-l90-rj")
+            GOOGLE_S_SIZE_REGEX.containsMatchIn(trimmed) ->
+                trimmed.replace(GOOGLE_S_SIZE_REGEX, "=s1080")
+            else -> trimmed
+        }
+    }
+    if (GOOGLE_WH_SIZE_REGEX.containsMatchIn(trimmed)) {
+        return trimmed.replace(GOOGLE_WH_SIZE_REGEX, "=w1080-h1080-l90-rj")
+    }
+    if (GOOGLE_S_SIZE_REGEX.containsMatchIn(trimmed)) {
+        return trimmed.replace(GOOGLE_S_SIZE_REGEX, "=s1080")
+    }
+    val ytMatch = YT_IMG_THUMB_REGEX.find(trimmed)
+    if (ytMatch != null) {
+        return "${ytMatch.groupValues[1]}maxresdefault${ytMatch.groupValues[2]}"
+    }
+    return trimmed
+}
+
+/**
+ * Renders artwork at full display resolution using [highResArtworkUrl], with automatic
+ * fallback to `hqdefault` if YouTube returns 404 for `maxresdefault`.
+ */
+@Composable
+internal fun HighResArtworkImage(
+    url: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val context = LocalContext.current
+    val upgraded = remember(url) { highResArtworkUrl(url) }
+    var activeUrl by remember(upgraded) { mutableStateOf(upgraded) }
+    val imageRequest = remember(activeUrl) {
+        ImageRequest.Builder(context)
+            .data(activeUrl)
+            .crossfade(true)
+            .build()
+    }
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        onError = {
+            val current = activeUrl ?: return@AsyncImage
+            val fallback = youTubeThumbnailFallback(current) ?: url?.takeIf { it != current }
+            if (fallback != null) {
+                activeUrl = fallback
+            }
+        },
+        modifier = modifier,
+    )
+}
+
 @Composable
 internal fun HomeTopHeaderBar(
     isPlaying: Boolean,
@@ -212,6 +289,7 @@ internal fun HomeTopHeaderBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -265,8 +343,8 @@ internal fun HomeTopHeaderBar(
             }
             TranslucentHeaderIconButton(onClick = onOpenAccountSync) {
                 if (!activeAccount?.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = activeAccount?.avatarUrl,
+                    HighResArtworkImage(
+                        url = activeAccount?.avatarUrl,
                         contentDescription = "Account",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -503,13 +581,6 @@ private fun QuickPickHeroCard(
     isActivelyPlaying: Boolean,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val imageRequest = remember(song.coverUrl) {
-        ImageRequest.Builder(context)
-            .data(song.coverUrl)
-            .crossfade(true)
-            .build()
-    }
     val morphProgress by animateFloatAsState(
         targetValue = if (isActivelyPlaying) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
@@ -537,8 +608,8 @@ private fun QuickPickHeroCard(
             .clickable(onClick = onClick),
     ) {
         if (!song.coverUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = imageRequest,
+            HighResArtworkImage(
+                url = song.coverUrl,
                 contentDescription = song.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -718,8 +789,8 @@ private fun HomeSongRow(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             if (!song.coverUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = song.coverUrl,
+                HighResArtworkImage(
+                    url = song.coverUrl,
                     contentDescription = song.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -973,8 +1044,8 @@ private fun SpeedDialSquareTile(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (!song.coverUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = song.coverUrl,
+                HighResArtworkImage(
+                    url = song.coverUrl,
                     contentDescription = song.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -1166,8 +1237,8 @@ private fun KeepListeningCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
                     if (!song.coverUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = song.coverUrl,
+                        HighResArtworkImage(
+                            url = song.coverUrl,
                             contentDescription = song.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -1238,8 +1309,8 @@ internal fun AccountPlaylistsCard(
                 title = activeAccount?.name?.ifBlank { "Library" } ?: "Library",
                 thumbnail = {
                     if (!activeAccount?.avatarUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = activeAccount?.avatarUrl,
+                        HighResArtworkImage(
+                            url = activeAccount?.avatarUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -1292,8 +1363,8 @@ internal fun AccountPlaylistsCard(
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         ) {
                             if (!pl.coverUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = pl.coverUrl,
+                                HighResArtworkImage(
+                                    url = pl.coverUrl,
                                     contentDescription = pl.name,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
@@ -1399,8 +1470,8 @@ private fun ArtistDiscoveryDeckCard(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                     ) {
                         if (!leadThumb.isNullOrBlank()) {
-                            AsyncImage(
-                                model = leadThumb,
+                            HighResArtworkImage(
+                                url = leadThumb,
                                 contentDescription = artistName,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -1449,8 +1520,8 @@ private fun ArtistDiscoveryDeckCard(
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 ) {
                                     if (!song.coverUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = song.coverUrl,
+                                        HighResArtworkImage(
+                                            url = song.coverUrl,
                                             contentDescription = song.title,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize(),

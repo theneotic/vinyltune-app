@@ -421,8 +421,11 @@ fun VinyltuneApp(
 
     VinyltuneTheme(appearance = appearance, dynamicColor = dynamicTrackColor) {
         Box(modifier = Modifier.fillMaxSize()) {
+            val isEdgeToEdgeHome =
+                !showSettings && !showDownloadsScreen && selectedPlaylistForDetail == null && currentTab == AppTab.HOME
             Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
                         if (!isPlayerExpanded) {
                             Column(
@@ -490,6 +493,7 @@ fun VinyltuneApp(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues)
+                            .then(if (isEdgeToEdgeHome) Modifier else Modifier.statusBarsPadding())
                     ) {
                         when {
                             showSettings -> {
