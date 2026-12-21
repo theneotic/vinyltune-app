@@ -1,5 +1,7 @@
 package com.theneotic.vinyltune.data.remote.auth
 
+import android.util.Log
+import com.theneotic.vinyltune.core.logcat.GlobalLog
 import com.theneotic.vinyltune.data.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -52,14 +54,36 @@ object SpotifyPathfinder {
     private val nuanceMutex = Mutex()
     private var cachedNuance: CachedNuance? = null
 
+    /** Last error encountered by a Pathfinder or TOTP request, for diagnostics and UI display. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    fun clearLastError() {
+        lastError = null
+    }
+
     data class TokenResult(val accessToken: String, val expiresAtMs: Long)
 
     suspend fun fetchTotpAccessToken(spDc: String, spKey: String = ""): TokenResult? =
         withContext(Dispatchers.IO) {
-            if (spDc.isBlank()) return@withContext null
+            if (spDc.isBlank()) {
+                lastError = "Missing sp_dc cookie — please reconnect Spotify"
+                return@withContext null
+            }
             runCatching {
-                val nuance = fetchNuance() ?: return@runCatching null
-                val serverTime = fetchServerTime() ?: return@runCatching null
+                val nuance = fetchNuance() ?: run {
+                    val msg = "Unable to fetch Spotify TOTP secret config"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@runCatching null
+                }
+                val serverTime = fetchServerTime() ?: run {
+                    val msg = "Unable to fetch Spotify server time"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@runCatching null
+                }
                 val totp = generateTotp(nuance.secret, serverTime)
                 val url = "$TOKEN_URL?reason=transport&productType=web-player&totp=$totp&totpServer=$totp&totpVer=${nuance.version}"
                 val cookie = if (spKey.isNotBlank()) "sp_dc=$spDc; sp_key=$spKey" else "sp_dc=$spDc"
@@ -71,20 +95,42 @@ object SpotifyPathfinder {
                     .header("Cookie", cookie)
                     .build()
 
-                val body = client.newCall(req).execute().use { res ->
-                    if (!res.isSuccessful) return@runCatching null
-                    res.body?.string().orEmpty()
+                val (code, body) = client.newCall(req).execute().use { res ->
+                    res.code to res.body?.string().orEmpty()
+                }
+                if (code !in 200..299) {
+                    val snippet = body.take(180).replace("\n", " ").trim()
+                    val msg = if (code == 401 || code == 403) {
+                        "Token expired — please reconnect (HTTP $code)"
+                    } else {
+                        "TOTP token HTTP $code${if (snippet.isNotBlank()) ": $snippet" else ""}"
+                    }
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@runCatching null
                 }
                 val json = JSONObject(body)
                 val isAnon = json.optBoolean("isAnonymous", true)
                 val token = json.optString("accessToken", "")
                 val expires = json.optLong("accessTokenExpirationTimestampMs", System.currentTimeMillis() + 3_500_000L)
-                if (isAnon || token.isBlank()) null else TokenResult(token, expires)
+                if (isAnon || token.isBlank()) {
+                    val msg = "Token expired — please reconnect (anonymous session)"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    null
+                } else {
+                    lastError = null
+                    TokenResult(token, expires)
+                }
+            }.onFailure { e ->
+                val msg = "TOTP token error: ${e.message ?: e.javaClass.simpleName}"
+                lastError = msg
+                GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
             }.getOrNull()
         }
 
-    suspend fun fetchProfile(bearer: String): JSONObject? = withContext(Dispatchers.IO) {
-        val data = gqlQuery(bearer, "profileAttributes", JSONObject()) ?: return@withContext null
+    suspend fun fetchProfile(bearer: String, clientToken: String? = null): JSONObject? = withContext(Dispatchers.IO) {
+        val data = gqlQuery(bearer, "profileAttributes", JSONObject(), clientToken) ?: return@withContext null
         val profile = data.optJSONObject("me")?.optJSONObject("profile") ?: return@withContext null
         val name = profile.optString("name", profile.optString("username", "Spotify Listener"))
         val avatar = profile.optJSONObject("avatar")?.optJSONArray("sources")
@@ -95,7 +141,7 @@ object SpotifyPathfinder {
         }
     }
 
-    suspend fun fetchPlaylists(bearer: String, limit: Int = 50, offset: Int = 0): JSONArray? = withContext(Dispatchers.IO) {
+    suspend fun fetchPlaylists(bearer: String, limit: Int = 50, offset: Int = 0, clientToken: String? = null): JSONArray? = withContext(Dispatchers.IO) {
         val vars = JSONObject().apply {
             put("filters", JSONArray().put("Playlists"))
             put("order", JSONObject.NULL)
@@ -115,9 +161,14 @@ object SpotifyPathfinder {
             put("folderUri", JSONObject.NULL)
             put("includeFoldersWhenFlattening", false)
         }
-        val data = gqlQuery(bearer, "libraryV3", vars) ?: return@withContext null
+        val data = gqlQuery(bearer, "libraryV3", vars, clientToken) ?: return@withContext null
         val items = data.optJSONObject("me")?.optJSONObject("libraryV3")?.optJSONArray("items")
-            ?: return@withContext null
+            ?: run {
+                val msg = "GQL error (libraryV3): missing me.libraryV3.items"
+                lastError = msg
+                GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                return@withContext null
+            }
 
         val result = JSONArray()
         for (i in 0 until items.length()) {
@@ -147,10 +198,13 @@ object SpotifyPathfinder {
                 }
             )
         }
+        if (result.length() == 0) {
+            GlobalLog.append(Log.INFO, "SpotifyPathfinder", "libraryV3 returned 0 playlists (raw items=${items.length()})")
+        }
         result
     }
 
-    suspend fun fetchPlaylistTracks(bearer: String, playlistId: String, limit: Int = 100, offset: Int = 0): JSONArray? =
+    suspend fun fetchPlaylistTracks(bearer: String, playlistId: String, limit: Int = 100, offset: Int = 0, clientToken: String? = null): JSONArray? =
         withContext(Dispatchers.IO) {
             val vars = JSONObject().apply {
                 put("uri", "spotify:playlist:$playlistId")
@@ -158,11 +212,16 @@ object SpotifyPathfinder {
                 put("limit", limit)
                 put("enableWatchFeedEntrypoint", false)
             }
-            val data = gqlQuery(bearer, "fetchPlaylist", vars) ?: return@withContext null
+            val data = gqlQuery(bearer, "fetchPlaylist", vars, clientToken) ?: return@withContext null
             val items = data.optJSONObject("playlistV2")
                 ?.optJSONObject("content")
                 ?.optJSONArray("items")
-                ?: return@withContext null
+                ?: run {
+                    val msg = "GQL error (fetchPlaylist): missing playlistV2.content.items"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@withContext null
+                }
 
             val tracks = JSONArray()
             for (i in 0 until items.length()) {
@@ -174,18 +233,23 @@ object SpotifyPathfinder {
             tracks
         }
 
-    suspend fun fetchLikedTracks(bearer: String, limit: Int = 50, offset: Int = 0): JSONArray? =
+    suspend fun fetchLikedTracks(bearer: String, limit: Int = 50, offset: Int = 0, clientToken: String? = null): JSONArray? =
         withContext(Dispatchers.IO) {
             val vars = JSONObject().apply {
                 put("offset", offset)
                 put("limit", limit)
             }
-            val data = gqlQuery(bearer, "fetchLibraryTracks", vars) ?: return@withContext null
+            val data = gqlQuery(bearer, "fetchLibraryTracks", vars, clientToken) ?: return@withContext null
             val items = data.optJSONObject("me")
                 ?.optJSONObject("library")
                 ?.optJSONObject("tracks")
                 ?.optJSONArray("items")
-                ?: return@withContext null
+                ?: run {
+                    val msg = "GQL error (fetchLibraryTracks): missing me.library.tracks.items"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@withContext null
+                }
 
             val tracks = JSONArray()
             for (i in 0 until items.length()) {
@@ -252,8 +316,16 @@ object SpotifyPathfinder {
         return ""
     }
 
-    private fun gqlQuery(bearer: String, operationName: String, variables: JSONObject): JSONObject? {
-        val hash = hashes[operationName] ?: return null
+    private fun gqlQuery(
+        bearer: String,
+        operationName: String,
+        variables: JSONObject,
+        clientToken: String? = null,
+    ): JSONObject? {
+        val hash = hashes[operationName] ?: run {
+            lastError = "Unknown GQL operation: $operationName"
+            return null
+        }
         val payload = JSONObject().apply {
             put("operationName", operationName)
             put("variables", variables)
@@ -265,7 +337,7 @@ object SpotifyPathfinder {
                 )
             )
         }
-        val req = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url(GQL_URL)
             .post(payload.toString().toRequestBody(JSON_MEDIA))
             .header("Authorization", "Bearer $bearer")
@@ -274,14 +346,52 @@ object SpotifyPathfinder {
             .header("Origin", "https://open.spotify.com")
             .header("Referer", "https://open.spotify.com/")
             .header("Accept", "application/json")
-            .build()
+
+        if (!clientToken.isNullOrBlank()) {
+            reqBuilder.header("client-token", clientToken)
+        }
+
+        val req = reqBuilder.build()
 
         return runCatching {
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null
                 val body = res.body?.string().orEmpty()
-                JSONObject(body).optJSONObject("data")
+                if (!res.isSuccessful) {
+                    val snippet = body.take(180).replace("\n", " ").trim()
+                    val msg = when (res.code) {
+                        401 -> "Token expired — please reconnect (HTTP 401)"
+                        403 -> "Spotify denied access (HTTP 403) — please reconnect"
+                        429 -> "Spotify rate limit (HTTP 429) — try again shortly"
+                        else -> "GQL $operationName HTTP ${res.code}${if (snippet.isNotBlank()) ": $snippet" else ""}"
+                    }
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@use null
+                }
+                val root = runCatching { JSONObject(body) }.getOrNull() ?: run {
+                    val msg = "GQL $operationName returned invalid JSON"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
+                    return@use null
+                }
+                val errors = root.optJSONArray("errors")
+                if (errors != null && errors.length() > 0) {
+                    val firstErr = errors.optJSONObject(0)?.optString("message").orEmpty().ifBlank { "Unknown GraphQL error" }
+                    val msg = "GQL error: $firstErr"
+                    lastError = msg
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", "GQL $operationName error: $firstErr")
+                }
+                val data = root.optJSONObject("data")
+                if (data == null && lastError.isNullOrBlank()) {
+                    lastError = "GQL $operationName returned empty data"
+                    GlobalLog.append(Log.WARN, "SpotifyPathfinder", lastError!!)
+                }
+                data
             }
+        }.onFailure { e ->
+            val msg = "GQL $operationName error: ${e.message ?: e.javaClass.simpleName}"
+            lastError = msg
+            GlobalLog.append(Log.WARN, "SpotifyPathfinder", msg)
         }.getOrNull()
     }
 

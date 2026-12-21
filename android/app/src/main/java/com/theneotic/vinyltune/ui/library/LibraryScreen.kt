@@ -101,6 +101,7 @@ import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager
+import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
 import com.theneotic.vinyltune.ui.home.ScallopMorphShape
 import com.theneotic.vinyltune.ui.theme.LibraryDefaultView
 import com.theneotic.vinyltune.ui.theme.LocalAppearance
@@ -185,19 +186,94 @@ fun LibraryScreen(
     var spotifyLoggedIn by remember { mutableStateOf(spotifyAuth.isLoggedIn()) }
     var spotifyPlaylists by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var isLoadingSpotify by remember { mutableStateOf(false) }
+    var spotifyError by remember { mutableStateOf<String?>(null) }
+
+    val ytSyncManager = remember { YouTubeSyncManager(context, db) }
+    var ytConnected by remember { mutableStateOf(false) }
+    var isSyncingYouTube by remember { mutableStateOf(false) }
+    var youtubeError by remember { mutableStateOf<String?>(null) }
+
+    var totalLibraryTracks by remember { mutableIntStateOf(likedSongs.size) }
+    var totalListeningTimeMs by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(playlists.size, likedSongs.size, downloadCount) {
+        withContext(Dispatchers.IO) {
+            val libCount = runCatching { db.songDao().getLibrarySongs().size }.getOrDefault(likedSongs.size)
+            val playMs = runCatching { db.statsDao().getTotalPlayTimeMs() ?: 0L }.getOrDefault(0L)
+            val hasYt = runCatching { db.youtubeAccountDao().getActiveAccount() != null }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                totalLibraryTracks = maxOf(libCount, likedSongs.size)
+                totalListeningTimeMs = playMs
+                ytConnected = hasYt
+            }
+        }
+    }
 
     fun loadSpotifyPlaylists() {
-        if (!spotifyAuth.isLoggedIn()) return
+        val loggedIn = spotifyAuth.isLoggedIn()
+        spotifyLoggedIn = loggedIn
+        if (!loggedIn) {
+            spotifyError = null
+            return
+        }
         isLoadingSpotify = true
+        spotifyError = null
         scope.launch(Dispatchers.IO) {
+            var caughtError: String? = null
             val loaded = runCatching {
                 val arr = spotifyAuth.fetchSpotifyPlaylists()
                 (0 until arr.length()).map { arr.getJSONObject(it) }
+            }.onFailure { err ->
+                caughtError = err.message ?: err.javaClass.simpleName
             }.getOrDefault(emptyList())
+            val resolvedError = if (loaded.isEmpty()) {
+                caughtError ?: spotifyAuth.lastError
+            } else {
+                null
+            }
             withContext(Dispatchers.Main) {
                 spotifyPlaylists = loaded
                 spotifyLoggedIn = spotifyAuth.isLoggedIn()
+                spotifyError = resolvedError
                 isLoadingSpotify = false
+            }
+        }
+    }
+
+    fun syncYouTubeLibrary() {
+        if (isSyncingYouTube) return
+        isSyncingYouTube = true
+        youtubeError = null
+        actionFeedbackText = "Syncing YouTube Music library…"
+        scope.launch(Dispatchers.IO) {
+            val account = runCatching { db.youtubeAccountDao().getActiveAccount() }.getOrNull()
+            val cookies = account?.cookie.orEmpty()
+            if (account == null || cookies.isBlank()) {
+                withContext(Dispatchers.Main) {
+                    isSyncingYouTube = false
+                    ytConnected = false
+                    val msg = "YouTube Music not connected — sign in via Settings › Account"
+                    youtubeError = msg
+                    actionFeedbackText = msg
+                }
+                return@launch
+            }
+            val res = ytSyncManager.syncLibrary(
+                cookies = cookies,
+                visitorData = account.visitorData,
+                dataSyncId = account.dataSyncId,
+            )
+            withContext(Dispatchers.Main) {
+                isSyncingYouTube = false
+                res.onSuccess { summary ->
+                    val warnSuffix = if (summary.warnings.isNotEmpty()) " (${summary.warnings.joinToString("; ")})" else ""
+                    youtubeError = summary.warnings.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                    actionFeedbackText = "Synced ${summary.likedSongsSynced} likes & ${summary.playlistsSynced} playlists$warnSuffix"
+                }.onFailure { err ->
+                    val msg = err.message ?: ytSyncManager.lastError ?: "YouTube sync failed"
+                    youtubeError = msg
+                    actionFeedbackText = "YouTube sync failed: $msg"
+                }
             }
         }
     }
@@ -483,12 +559,24 @@ fun LibraryScreen(
                     )
                 }
 
+                item(key = "lib_compact_stats") {
+                    LibraryStatsSummaryRow(
+                        totalTracks = totalLibraryTracks,
+                        totalLikes = likedSongs.size,
+                        downloadCount = downloadCount,
+                        totalPlayTimeMs = totalListeningTimeMs,
+                    )
+                }
+
                 item(key = "lib_folder_links") {
                     BitChordFolderLinkList(
                         downloadCount = downloadCount,
                         likedCount = likedSongs.size,
                         showSpotify = appearance.enableSpotifyIntegration,
                         spotifyConnected = spotifyLoggedIn,
+                        ytConnected = ytConnected,
+                        ytSyncing = isSyncingYouTube,
+                        ytError = youtubeError,
                         onDownloads = onOpenDownloads,
                         onScanLocal = {
                             onScanLocalFiles()
@@ -496,6 +584,7 @@ fun LibraryScreen(
                         },
                         onLiked = { selectedFilter = "Liked Songs" },
                         onSpotify = { selectedFilter = "Spotify" },
+                        onSyncYouTube = { syncYouTubeLibrary() },
                     )
                 }
             }
@@ -659,8 +748,14 @@ fun LibraryScreen(
                                                     db.songDao().upsertSongsPreservingUserState(songEntities)
                                                     db.playlistDao().addSongsToPlaylist(crossRefs)
                                                 }
+                                                val importError = if (songEntities.isEmpty()) spotifyAuth.lastError else null
                                                 withContext(Dispatchers.Main) {
-                                                    actionFeedbackText = "Imported Spotify Liked Songs (${songEntities.size} tracks)"
+                                                    if (!importError.isNullOrBlank()) {
+                                                        spotifyError = importError
+                                                        actionFeedbackText = "Import failed: $importError"
+                                                    } else {
+                                                        actionFeedbackText = "Imported Spotify Liked Songs (${songEntities.size} tracks)"
+                                                    }
                                                 }
                                             }
                                         }
@@ -674,8 +769,13 @@ fun LibraryScreen(
                             }
                         }
                         if (spotifyPlaylists.isEmpty()) {
+                            val activeError = spotifyError ?: spotifyAuth.lastError
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                color = if (!activeError.isNullOrBlank()) {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
                                 shape = LibraryCardExtraLarge,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -683,14 +783,33 @@ fun LibraryScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.padding(24.dp),
                                 ) {
-                                    Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                                    Icon(
+                                        Icons.Rounded.CloudSync,
+                                        contentDescription = null,
+                                        tint = if (!activeError.isNullOrBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(36.dp),
+                                    )
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = if (spotifyLoggedIn) "No Spotify playlists found yet" else "Connect Spotify in Settings › Account Sync",
+                                        text = when {
+                                            !spotifyLoggedIn -> "Connect Spotify in Settings › Account Sync"
+                                            !activeError.isNullOrBlank() -> activeError
+                                            else -> "No Spotify playlists found yet"
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (!activeError.isNullOrBlank()) {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                     )
+                                    if (spotifyLoggedIn && !activeError.isNullOrBlank()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        TextButton(onClick = { loadSpotifyPlaylists() }) {
+                                            Text(if (isLoadingSpotify) "Retrying…" else "Retry")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -749,8 +868,14 @@ fun LibraryScreen(
                                     db.songDao().upsertSongsPreservingUserState(songEntities)
                                     db.playlistDao().addSongsToPlaylist(crossRefs)
                                 }
+                                val importError = if (songEntities.isEmpty()) spotifyAuth.lastError else null
                                 withContext(Dispatchers.Main) {
-                                    actionFeedbackText = "Imported \"$name\" (${songEntities.size} tracks)"
+                                    if (!importError.isNullOrBlank()) {
+                                        spotifyError = importError
+                                        actionFeedbackText = "Import failed: $importError"
+                                    } else {
+                                        actionFeedbackText = "Imported \"$name\" (${songEntities.size} tracks)"
+                                    }
                                 }
                             }
                         },
@@ -1076,15 +1201,99 @@ private fun LibraryQuickAccessBento(
 }
 
 @Composable
+private fun LibraryStatsSummaryRow(
+    totalTracks: Int,
+    totalLikes: Int,
+    downloadCount: Int,
+    totalPlayTimeMs: Long,
+) {
+    val timeLabel = remember(totalPlayTimeMs) {
+        val totalMinutes = (totalPlayTimeMs / 60_000L).coerceAtLeast(0L)
+        val hours = totalMinutes / 60L
+        val mins = totalMinutes % 60L
+        when {
+            hours > 0L && mins > 0L -> "${hours}h ${mins}m"
+            hours > 0L -> "${hours}h"
+            totalMinutes > 0L -> "${totalMinutes}m"
+            else -> "0m"
+        }
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            LibraryStatCell(value = "$totalTracks", label = "Tracks", modifier = Modifier.weight(1f))
+            LibraryStatDivider()
+            LibraryStatCell(value = "$totalLikes", label = "Likes", modifier = Modifier.weight(1f))
+            LibraryStatDivider()
+            LibraryStatCell(value = "$downloadCount", label = "Offline", modifier = Modifier.weight(1f))
+            LibraryStatDivider()
+            LibraryStatCell(value = timeLabel, label = "Listened", modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LibraryStatCell(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier,
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LibraryStatDivider() {
+    Box(
+        modifier = Modifier
+            .width(0.75.dp)
+            .height(24.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+    )
+}
+
+@Composable
 private fun BitChordFolderLinkList(
     downloadCount: Int,
     likedCount: Int,
     showSpotify: Boolean,
     spotifyConnected: Boolean,
+    ytConnected: Boolean,
+    ytSyncing: Boolean,
+    ytError: String?,
     onDownloads: () -> Unit,
     onScanLocal: () -> Unit,
     onLiked: () -> Unit,
     onSpotify: () -> Unit,
+    onSyncYouTube: () -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1099,6 +1308,19 @@ private fun BitChordFolderLinkList(
             FolderLinkRow(Icons.Rounded.FolderOpen, "Local Music", "Scan device storage", onScanLocal)
             HorizontalDivider(modifier = Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             FolderLinkRow(Icons.Rounded.Favorite, "Liked Songs", "$likedCount saved", onLiked)
+            HorizontalDivider(modifier = Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            FolderLinkRow(
+                icon = Icons.Rounded.CloudSync,
+                title = "YouTube Music",
+                subtitle = when {
+                    ytSyncing -> "Syncing…"
+                    !ytError.isNullOrBlank() -> "Error · Tap to retry"
+                    ytConnected -> "Connected · Tap to sync"
+                    else -> "Sign in via Settings"
+                },
+                onClick = onSyncYouTube,
+                subtitleColor = if (!ytError.isNullOrBlank()) MaterialTheme.colorScheme.error else null,
+            )
             if (showSpotify) {
                 HorizontalDivider(modifier = Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FolderLinkRow(
@@ -1118,6 +1340,7 @@ private fun FolderLinkRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    subtitleColor: Color? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1129,7 +1352,7 @@ private fun FolderLinkRow(
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
 }

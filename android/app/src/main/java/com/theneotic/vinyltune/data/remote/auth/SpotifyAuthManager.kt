@@ -65,7 +65,51 @@ class SpotifyAuthManager(private val context: Context) {
 
     private val scope = CoroutineScope(Dispatchers.Main)
 
-    fun isLoggedIn(): Boolean = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
+    /** Last error encountered by any Spotify auth or import call, for UI display. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    fun clearLastError() {
+        lastError = null
+        SpotifyPathfinder.clearLastError()
+    }
+
+    private fun getSharedSpDc(): String {
+        val fromPrefs = prefs.getString(KEY_SP_DC, "").orEmpty().trim()
+        if (fromPrefs.isNotBlank()) return fromPrefs
+        val fromSettings = runCatching {
+            com.theneotic.vinyltune.data.settings.AppSettings.spotifySpdcToken.value.trim()
+        }.getOrDefault("")
+        if (fromSettings.isNotBlank()) {
+            prefs.edit()
+                .putBoolean(KEY_IS_LOGGED_IN, true)
+                .putString(KEY_SP_DC, fromSettings)
+                .apply()
+        }
+        return fromSettings
+    }
+
+    private fun persistSpDc(spDc: String, spKey: String = "") {
+        val clean = spDc.trim()
+        if (clean.isBlank()) return
+        prefs.edit()
+            .putBoolean(KEY_IS_LOGGED_IN, true)
+            .putString(KEY_SP_DC, clean)
+            .putString(KEY_SP_KEY, spKey)
+            .apply()
+        runCatching {
+            com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.init(context)
+            com.theneotic.vinyltune.data.settings.AppSettings.setSpotifySpdcToken(clean)
+            com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.invalidate()
+        }
+    }
+
+    private fun optionalClientToken(): String? = runCatching {
+        com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.clientToken()
+    }.getOrNull()
+
+    fun isLoggedIn(): Boolean = prefs.getBoolean(KEY_IS_LOGGED_IN, false) || getSharedSpDc().isNotBlank()
 
     fun getAccountInfo(): JSONObject {
         return JSONObject().apply {
@@ -73,13 +117,20 @@ class SpotifyAuthManager(private val context: Context) {
             put("accountName", prefs.getString(KEY_ACCOUNT_NAME, "Spotify Listener") ?: "Spotify Listener")
             put("accountAvatar", prefs.getString(KEY_ACCOUNT_AVATAR, "") ?: "")
             put("hasToken", !prefs.getString(KEY_ACCESS_TOKEN, "").isNullOrBlank())
+            put("lastError", lastError ?: "")
             val cachedPlaylistsRaw = prefs.getString(KEY_CACHED_PLAYLISTS, "[]") ?: "[]"
             put("playlists", JSONArray(cachedPlaylistsRaw))
         }
     }
 
     fun logout() {
+        lastError = null
+        SpotifyPathfinder.clearLastError()
         prefs.edit().clear().apply()
+        runCatching {
+            com.theneotic.vinyltune.data.settings.AppSettings.setSpotifySpdcToken("")
+            com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.invalidate()
+        }
         try {
             val cookieManager = CookieManager.getInstance()
             val cookies = cookieManager.getCookie("https://open.spotify.com")
@@ -177,19 +228,27 @@ class SpotifyAuthManager(private val context: Context) {
             }
 
             fun extractCookies(url: String?) {
-                if (captured || url == null) return
-                val cookieString = cookieManager.getCookie(url) ?: return
+                if (captured) return
+                val candidateUrls = listOfNotNull(
+                    url,
+                    "https://open.spotify.com",
+                    "https://accounts.spotify.com",
+                ).distinct()
 
                 var spDc: String? = null
                 var spKey: String? = null
 
-                val cookiePairs = cookieString.split(";")
-                for (pair in cookiePairs) {
-                    val parts = pair.trim().split("=", limit = 2)
-                    if (parts.size == 2) {
-                        if (parts[0] == "sp_dc") spDc = parts[1]
-                        if (parts[0] == "sp_key") spKey = parts[1]
+                for (target in candidateUrls) {
+                    val cookieString = cookieManager.getCookie(target) ?: continue
+                    val cookiePairs = cookieString.split(";")
+                    for (pair in cookiePairs) {
+                        val parts = pair.trim().split("=", limit = 2)
+                        if (parts.size == 2) {
+                            if (parts[0] == "sp_dc" && parts[1].isNotBlank()) spDc = parts[1]
+                            if (parts[0] == "sp_key" && parts[1].isNotBlank()) spKey = parts[1]
+                        }
                     }
+                    if (!spDc.isNullOrBlank()) break
                 }
 
                 if (!spDc.isNullOrBlank()) {
@@ -197,11 +256,7 @@ class SpotifyAuthManager(private val context: Context) {
                     cookieManager.flush()
                     GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Captured sp_dc cookie! Authenticating Spotify token...")
 
-                    prefs.edit()
-                        .putBoolean(KEY_IS_LOGGED_IN, true)
-                        .putString(KEY_SP_DC, spDc)
-                        .putString(KEY_SP_KEY, spKey ?: "")
-                        .apply()
+                    persistSpDc(spDc, spKey ?: "")
 
                     scope.launch(Dispatchers.IO) {
                         try {
@@ -209,7 +264,9 @@ class SpotifyAuthManager(private val context: Context) {
                             fetchSpotifyUserProfile()
                             fetchSpotifyPlaylists()
                         } catch (e: Exception) {
-                            GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Token fetch fallback: ${e.message}")
+                            val msg = "Post-login sync error: ${e.message ?: e.javaClass.simpleName}"
+                            lastError = msg
+                            GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", msg)
                         }
 
                         withContext(Dispatchers.Main) {
@@ -264,11 +321,7 @@ class SpotifyAuthManager(private val context: Context) {
     suspend fun fetchSpotifyToken(spDc: String, spKey: String = ""): String {
         return withContext(Dispatchers.IO) {
             if (spDc.isNotBlank()) {
-                runCatching {
-                    com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.init(context)
-                    com.theneotic.vinyltune.data.settings.AppSettings.setSpotifySpdcToken(spDc)
-                    com.theneotic.vinyltune.data.remote.canvas.SpotifyToken.invalidate()
-                }
+                persistSpDc(spDc, spKey)
             }
 
             // Primary: TOTP-authenticated internal token endpoint (nuances.json + /api/server-time)
@@ -280,6 +333,7 @@ class SpotifyAuthManager(private val context: Context) {
                     .putString(KEY_ACCESS_TOKEN, totpResult.accessToken)
                     .putLong(KEY_ACCESS_TOKEN_EXPIRES, totpResult.expiresAtMs)
                     .apply()
+                lastError = null
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify access token via TOTP.")
                 return@withContext totpResult.accessToken
             }
@@ -294,6 +348,7 @@ class SpotifyAuthManager(private val context: Context) {
                     .putString(KEY_ACCESS_TOKEN, harvestedToken)
                     .putLong(KEY_ACCESS_TOKEN_EXPIRES, System.currentTimeMillis() + 3_500_000L)
                     .apply()
+                lastError = null
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify access token via WebView harvest.")
                 return@withContext harvestedToken
             }
@@ -307,7 +362,11 @@ class SpotifyAuthManager(private val context: Context) {
                 .header("Cookie", cookieHeader)
                 .build()
 
-            val body = httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val (code, body) = runCatching {
+                httpClient.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
+            }.getOrElse { e ->
+                -1 to (e.message ?: "network error")
+            }
             val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
 
             val accessToken = json.optString("accessToken", "")
@@ -318,9 +377,14 @@ class SpotifyAuthManager(private val context: Context) {
                     .putString(KEY_ACCESS_TOKEN, accessToken)
                     .putLong(KEY_ACCESS_TOKEN_EXPIRES, expiresAt)
                     .apply()
+                lastError = null
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Refreshed Spotify Web Player Access Token.")
             } else {
-                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Unable to mint Spotify access token; verify sp_dc login.")
+                val detail = SpotifyPathfinder.lastError
+                    ?: if (code == 401 || code == 403) "Token expired — please reconnect (HTTP $code)"
+                    else "Unable to mint Spotify token (HTTP $code)"
+                lastError = detail
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Unable to mint Spotify access token: $detail")
             }
             accessToken
         }
@@ -332,9 +396,14 @@ class SpotifyAuthManager(private val context: Context) {
         if (!forceRefresh && cached.isNotBlank() && (expiresAt == 0L || System.currentTimeMillis() < expiresAt - 30_000L)) {
             return cached
         }
-        val spDc = prefs.getString(KEY_SP_DC, "").orEmpty()
+        val spDc = getSharedSpDc()
         val spKey = prefs.getString(KEY_SP_KEY, "").orEmpty()
-        return if (spDc.isNotBlank()) fetchSpotifyToken(spDc, spKey) else cached
+        return if (spDc.isNotBlank()) {
+            fetchSpotifyToken(spDc, spKey)
+        } else {
+            lastError = "Not connected — please sign in to Spotify"
+            cached
+        }
     }
 
     suspend fun fetchSpotifyUserProfile(): JSONObject {
@@ -382,28 +451,45 @@ class SpotifyAuthManager(private val context: Context) {
 
     suspend fun fetchSpotifyPlaylists(): JSONArray {
         return withContext(Dispatchers.IO) {
+            clearLastError()
             var token = getValidToken()
             if (token.isBlank()) {
-                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "No Spotify token available to fetch playlists.")
+                val msg = lastError ?: "Token expired — please reconnect Spotify"
+                lastError = msg
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "No Spotify token available to fetch playlists: $msg")
                 return@withContext JSONArray()
             }
 
             // Primary: GraphQL Pathfinder libraryV3 (supports web-player tokens reliably)
-            val gqlPlaylists = SpotifyPathfinder.fetchPlaylists(token)
+            val clientToken = optionalClientToken()
+            var gqlPlaylists = SpotifyPathfinder.fetchPlaylists(token, clientToken = clientToken)
+            if (gqlPlaylists == null && SpotifyPathfinder.lastError?.contains("401") == true) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    SpotifyPathfinder.clearLastError()
+                    gqlPlaylists = SpotifyPathfinder.fetchPlaylists(token, clientToken = optionalClientToken())
+                }
+            }
             if (gqlPlaylists != null && gqlPlaylists.length() > 0) {
+                lastError = null
                 prefs.edit().putString(KEY_CACHED_PLAYLISTS, gqlPlaylists.toString()).apply()
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Loaded ${gqlPlaylists.length()} Spotify playlists via GraphQL.")
                 return@withContext gqlPlaylists
             }
+            val gqlError = SpotifyPathfinder.lastError
 
             fun doFetch(bearer: String): Pair<Int, String> {
-                val req = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url("https://api.spotify.com/v1/me/playlists?limit=50")
                     .header("User-Agent", USER_AGENT)
                     .header("Authorization", "Bearer $bearer")
-                    .build()
-                return httpClient.newCall(req).execute().use { res ->
-                    res.code to res.body?.string().orEmpty()
+                optionalClientToken()?.let { reqBuilder.header("client-token", it) }
+                return runCatching {
+                    httpClient.newCall(reqBuilder.build()).execute().use { res ->
+                        res.code to res.body?.string().orEmpty()
+                    }
+                }.getOrElse { e ->
+                    -1 to (e.message ?: "network error")
                 }
             }
 
@@ -417,7 +503,15 @@ class SpotifyAuthManager(private val context: Context) {
                 }
             }
             if (code !in 200..299 || body.isBlank()) {
-                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlists HTTP $code")
+                val restError = when (code) {
+                    401 -> "Token expired — please reconnect (HTTP 401)"
+                    403 -> "Spotify denied access (HTTP 403) — please reconnect"
+                    429 -> "Spotify rate limit (HTTP 429) — try again shortly"
+                    -1 -> "Network error: $body"
+                    else -> "HTTP $code"
+                }
+                lastError = gqlError?.let { "$it · REST $restError" } ?: restError
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlists failed: $lastError")
                 return@withContext JSONArray()
             }
             val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
@@ -443,6 +537,11 @@ class SpotifyAuthManager(private val context: Context) {
                 result.put(playlistObj)
             }
 
+            if (result.length() > 0) {
+                lastError = null
+            } else if (!gqlError.isNullOrBlank()) {
+                lastError = gqlError
+            }
             prefs.edit().putString(KEY_CACHED_PLAYLISTS, result.toString()).apply()
             GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Loaded ${result.length()} Spotify user playlists.")
             result
@@ -451,24 +550,41 @@ class SpotifyAuthManager(private val context: Context) {
 
     suspend fun getPlaylistTracks(playlistId: String): JSONArray {
         return withContext(Dispatchers.IO) {
+            clearLastError()
             if (playlistId.isBlank()) return@withContext JSONArray()
             var token = getValidToken()
-            if (token.isBlank()) return@withContext JSONArray()
-
-            // Primary: GraphQL Pathfinder fetchPlaylist
-            val gqlTracks = SpotifyPathfinder.fetchPlaylistTracks(token, playlistId)
-            if (gqlTracks != null && gqlTracks.length() > 0) {
-                return@withContext gqlTracks
+            if (token.isBlank()) {
+                lastError = lastError ?: "Token expired — please reconnect Spotify"
+                return@withContext JSONArray()
             }
 
+            // Primary: GraphQL Pathfinder fetchPlaylist
+            var gqlTracks = SpotifyPathfinder.fetchPlaylistTracks(token, playlistId, clientToken = optionalClientToken())
+            if (gqlTracks == null && SpotifyPathfinder.lastError?.contains("401") == true) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    SpotifyPathfinder.clearLastError()
+                    gqlTracks = SpotifyPathfinder.fetchPlaylistTracks(token, playlistId, clientToken = optionalClientToken())
+                }
+            }
+            if (gqlTracks != null && gqlTracks.length() > 0) {
+                lastError = null
+                return@withContext gqlTracks
+            }
+            val gqlError = SpotifyPathfinder.lastError
+
             fun doFetch(bearer: String): Pair<Int, String> {
-                val req = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url("https://api.spotify.com/v1/playlists/$playlistId/tracks?limit=100")
                     .header("User-Agent", USER_AGENT)
                     .header("Authorization", "Bearer $bearer")
-                    .build()
-                return httpClient.newCall(req).execute().use { res ->
-                    res.code to res.body?.string().orEmpty()
+                optionalClientToken()?.let { reqBuilder.header("client-token", it) }
+                return runCatching {
+                    httpClient.newCall(reqBuilder.build()).execute().use { res ->
+                        res.code to res.body?.string().orEmpty()
+                    }
+                }.getOrElse { e ->
+                    -1 to (e.message ?: "network error")
                 }
             }
 
@@ -482,7 +598,14 @@ class SpotifyAuthManager(private val context: Context) {
                 }
             }
             if (code !in 200..299 || body.isBlank()) {
-                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlist tracks HTTP $code for $playlistId")
+                val restError = when (code) {
+                    401 -> "Token expired — please reconnect (HTTP 401)"
+                    429 -> "Spotify rate limit (HTTP 429)"
+                    -1 -> "Network error: $body"
+                    else -> "HTTP $code"
+                }
+                lastError = gqlError?.let { "$it · REST $restError" } ?: restError
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify playlist tracks failed for $playlistId: $lastError")
                 return@withContext JSONArray()
             }
             val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
@@ -515,30 +638,48 @@ class SpotifyAuthManager(private val context: Context) {
                 }
                 tracks.put(trackObj)
             }
+            if (tracks.length() > 0) lastError = null else if (!gqlError.isNullOrBlank()) lastError = gqlError
             tracks
         }
     }
 
     suspend fun fetchLikedSongs(): JSONArray {
         return withContext(Dispatchers.IO) {
+            clearLastError()
             var token = getValidToken()
-            if (token.isBlank()) return@withContext JSONArray()
+            if (token.isBlank()) {
+                lastError = lastError ?: "Token expired — please reconnect Spotify"
+                return@withContext JSONArray()
+            }
 
             // Primary: GraphQL Pathfinder fetchLibraryTracks
-            val gqlTracks = SpotifyPathfinder.fetchLikedTracks(token)
+            var gqlTracks = SpotifyPathfinder.fetchLikedTracks(token, clientToken = optionalClientToken())
+            if (gqlTracks == null && SpotifyPathfinder.lastError?.contains("401") == true) {
+                token = getValidToken(forceRefresh = true)
+                if (token.isNotBlank()) {
+                    SpotifyPathfinder.clearLastError()
+                    gqlTracks = SpotifyPathfinder.fetchLikedTracks(token, clientToken = optionalClientToken())
+                }
+            }
             if (gqlTracks != null && gqlTracks.length() > 0) {
+                lastError = null
                 GlobalLog.append(android.util.Log.INFO, "SpotifyAuth", "Loaded ${gqlTracks.length()} Spotify liked songs via GraphQL.")
                 return@withContext gqlTracks
             }
+            val gqlError = SpotifyPathfinder.lastError
 
             fun doFetch(bearer: String): Pair<Int, String> {
-                val req = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url("https://api.spotify.com/v1/me/tracks?limit=50")
                     .header("User-Agent", USER_AGENT)
                     .header("Authorization", "Bearer $bearer")
-                    .build()
-                return httpClient.newCall(req).execute().use { res ->
-                    res.code to res.body?.string().orEmpty()
+                optionalClientToken()?.let { reqBuilder.header("client-token", it) }
+                return runCatching {
+                    httpClient.newCall(reqBuilder.build()).execute().use { res ->
+                        res.code to res.body?.string().orEmpty()
+                    }
+                }.getOrElse { e ->
+                    -1 to (e.message ?: "network error")
                 }
             }
 
@@ -552,7 +693,14 @@ class SpotifyAuthManager(private val context: Context) {
                 }
             }
             if (code !in 200..299 || body.isBlank()) {
-                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify liked songs HTTP $code")
+                val restError = when (code) {
+                    401 -> "Token expired — please reconnect (HTTP 401)"
+                    429 -> "Spotify rate limit (HTTP 429)"
+                    -1 -> "Network error: $body"
+                    else -> "HTTP $code"
+                }
+                lastError = gqlError?.let { "$it · REST $restError" } ?: restError
+                GlobalLog.append(android.util.Log.WARN, "SpotifyAuth", "Spotify liked songs failed: $lastError")
                 return@withContext JSONArray()
             }
             val json = runCatching { JSONObject(body) }.getOrNull() ?: JSONObject()
@@ -585,6 +733,7 @@ class SpotifyAuthManager(private val context: Context) {
                 }
                 tracks.put(trackObj)
             }
+            if (tracks.length() > 0) lastError = null else if (!gqlError.isNullOrBlank()) lastError = gqlError
             tracks
         }
     }
