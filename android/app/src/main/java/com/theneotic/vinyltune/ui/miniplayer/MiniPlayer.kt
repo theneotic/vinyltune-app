@@ -84,8 +84,8 @@ fun MiniPlayer(
     }
     val outerHorizontalPad = when (appearance.miniPlayerStyle) {
         MiniPlayerStyle.FULL_WIDTH_WAVEFORM -> 4.dp
-        MiniPlayerStyle.BC_GLASS_PILL -> 18.dp
-        else -> 14.dp
+        MiniPlayerStyle.BC_GLASS_PILL -> 12.dp
+        else -> 12.dp
     }
     val edgeBiasPad = if (appearance.miniPlayerStyle == MiniPlayerStyle.EDGE_PEEK) 52.dp else 0.dp
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -214,21 +214,37 @@ fun MiniPlayer(
         ) {
             val isGlassMini = appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS ||
                 appearance.miniPlayerStyle == MiniPlayerStyle.BC_GLASS_PILL
+            val isLightMini = appearance.themeMode == ThemeMode.LIGHT
             Surface(
                 shape = if (isGlassMini) com.theneotic.vinyltune.ui.component.ContinuousCornerShape(50) else RoundedCornerShape(miniCorner),
                 color = when {
                     appearance.miniPlayerStyle == MiniPlayerStyle.ML_EXPRESSIVE_COOKIE ->
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
                     isGlassMini ->
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+                        MaterialTheme.colorScheme.surface.copy(alpha = if (isLightMini) 0.76f else 0.62f)
                     else ->
                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
                 },
                 tonalElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN || appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) 0.dp else 6.dp,
                 shadowElevation = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN || appearance.baseDesignLanguage == BaseDesignLanguage.FLAT_MINIMAL) 0.dp else 4.dp,
                 border = if (appearance.miniPlayerStyle == MiniPlayerStyle.MINIMAL_CLEAN) null else androidx.compose.foundation.BorderStroke(
-                    width = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) 0.8.dp else 1.dp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = if (appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS) 0.28f else 0.16f)
+                    width = if (isGlassMini) 0.75.dp else 1.dp,
+                    brush = if (isGlassMini) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isLightMini) 0.72f else 0.36f),
+                                Color.White.copy(alpha = if (isLightMini) 0.18f else 0.08f),
+                                Color.White.copy(alpha = if (isLightMini) 0.42f else 0.20f),
+                            )
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                            )
+                        )
+                    }
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

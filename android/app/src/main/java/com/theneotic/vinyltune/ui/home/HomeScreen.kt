@@ -159,11 +159,24 @@ fun HomeScreen(
         }
     }
 
+    val lazyListState = rememberLazyListState()
+    val quickPicksListState = rememberLazyListState()
+    val forgottenFavoritesListState = rememberLazyListState()
+    val trendingListState = rememberLazyListState()
+
+    var moodJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun onMoodSelected(chip: String) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val nextMood = if (selectedMood == chip) null else chip
         selectedMood = nextMood
-        scope.launch { loadHomeFeed(nextMood) }
+        moodJob?.cancel()
+        moodJob = scope.launch {
+            loadHomeFeed(nextMood)
+            runCatching { quickPicksListState.scrollToItem(0) }
+            runCatching { trendingListState.scrollToItem(0) }
+            runCatching { lazyListState.animateScrollToItem(0) }
+        }
     }
 
     if (selectedMood != null) {
@@ -173,11 +186,6 @@ fun HomeScreen(
             if (prev != null) scope.launch { loadHomeFeed(null) }
         }
     }
-
-    val lazyListState = rememberLazyListState()
-    val quickPicksListState = rememberLazyListState()
-    val forgottenFavoritesListState = rememberLazyListState()
-    val trendingListState = rememberLazyListState()
 
     val displayQuickPicks = remember(songs, remoteQuickPicks, selectedMood) {
         if (selectedMood != null && remoteQuickPicks.isNotEmpty()) {
@@ -322,14 +330,26 @@ fun HomeScreen(
                         )
                     }
 
-                    // 2. Category / Mood Filter Chips
+                    // 2. Category / Mood Filter Chips + live loading bar
                     if (appearance.showHomeMoodsGenres) {
                         item(key = "home_category_chips", contentType = "category_chips") {
-                            HomeCategoryChips(
-                                chips = moodChips,
-                                selectedChip = selectedMood,
-                                onChipSelected = ::onMoodSelected,
-                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HomeCategoryChips(
+                                    chips = moodChips,
+                                    selectedChip = selectedMood,
+                                    onChipSelected = ::onMoodSelected,
+                                )
+                                if (isRefreshing && selectedMood != null) {
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp, vertical = 2.dp)
+                                            .height(2.5.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    )
+                                }
+                            }
                         }
                     }
 

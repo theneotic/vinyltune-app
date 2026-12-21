@@ -768,11 +768,12 @@ private fun HomeSongRow(
             onClick = onClick,
             modifier = Modifier.size(32.dp),
         ) {
+            val rowPlaying = isActive && isPlaying
             Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.MoreVert,
-                contentDescription = "Options",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                imageVector = if (rowPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (rowPlaying) "Pause" else "Play",
+                tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -1033,15 +1034,17 @@ private fun SpeedDialSquareTile(
                 }
             }
 
-            Icon(
-                imageVector = Icons.Rounded.Bookmark,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(7.dp)
-                    .size(20.dp),
-            )
+            if (song.isLiked) {
+                Icon(
+                    imageVector = Icons.Rounded.Bookmark,
+                    contentDescription = "Saved",
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(7.dp)
+                        .size(20.dp),
+                )
+            }
         }
     }
 }

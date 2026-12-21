@@ -616,7 +616,7 @@ data class VinyltuneAppearance(
                 libraryDefaultView = enumOr(j.optString("libraryDefaultView"), LibraryDefaultView.GRID),
                 libraryGridColumns = j.optInt("libraryGridColumns", 2).coerceIn(1, 4),
                 libraryGridPinchEnabled = j.optBoolean("libraryGridPinchEnabled", true),
-                miniPlayerStyle = enumOr(j.optString("miniPlayerStyle"), MiniPlayerStyle.FLOATING_TURNTABLE),
+                miniPlayerStyle = enumOr(j.optString("miniPlayerStyle"), MiniPlayerStyle.BC_GLASS_PILL),
                 showHomeQuickPicks = j.optBoolean("showHomeQuickPicks", true),
                 showHomeRecentPlays = j.optBoolean("showHomeRecentPlays", true),
                 showHomeTopPicksCanvas = j.optBoolean("showHomeTopPicksCanvas", true),

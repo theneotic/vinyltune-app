@@ -74,8 +74,8 @@ fun FloatingNavigationToolbar(
 
     val barBgColors = when {
         isGlass -> listOf(
-            MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.78f else 0.72f),
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.68f else 0.58f)
+            MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.74f else 0.58f),
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.62f else 0.46f)
         )
         isLight -> listOf(
             MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
@@ -91,13 +91,32 @@ fun FloatingNavigationToolbar(
         )
     }
 
+    val specularBorderBrush = remember(isGlass, isLight) {
+        if (isGlass) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isLight) 0.72f else 0.36f),
+                    Color.White.copy(alpha = if (isLight) 0.18f else 0.08f),
+                    Color.White.copy(alpha = if (isLight) 0.42f else 0.20f),
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isLight) 0.4f else 0.16f),
+                    Color.White.copy(alpha = 0.06f),
+                )
+            )
+        }
+    }
+
     val containerShape = when {
         isCompact -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         isConnected -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
         else -> CircleShape
     }
-    val horizontalPad = if (isCompact) 0.dp else if (isConnected) 14.dp else 20.dp
-    val verticalPad = if (isCompact) 0.dp else if (isConnected) 4.dp else 12.dp
+    val horizontalPad = if (isCompact) 0.dp else if (isConnected) 12.dp else 12.dp
+    val verticalPad = if (isCompact) 0.dp else if (isConnected) 4.dp else 8.dp
     val barBorderColor = if (isGlass) {
         Color.White.copy(alpha = if (isLight) 0.55f else 0.22f)
     } else {
@@ -106,6 +125,7 @@ fun FloatingNavigationToolbar(
 
     val mainTabs = if (isSplit) tabsToShow.filter { it != AppTab.SEARCH } else tabsToShow
     val showSplitSearch = isSplit && tabsToShow.contains(AppTab.SEARCH)
+    val selectedIndex = mainTabs.indexOf(currentTab).coerceAtLeast(0)
 
     Row(
         modifier = modifier
@@ -114,86 +134,120 @@ fun FloatingNavigationToolbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (showSplitSearch) 10.dp else 0.dp)
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .clip(containerShape)
                 .background(Brush.verticalGradient(colors = barBgColors))
                 .border(
-                    width = if (isGlass) 0.8.dp else 1.dp,
-                    color = barBorderColor,
+                    width = if (isGlass) 0.75.dp else 1.dp,
+                    brush = if (isGlass) specularBorderBrush else Brush.linearGradient(listOf(barBorderColor, barBorderColor)),
                     shape = containerShape
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
-            mainTabs.forEach { tab ->
-                val isSelected = tab == currentTab
-
-                val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected && !appearance.reduceAnimation) 1.12f else 1.0f,
-                    animationSpec = spring(
-                        dampingRatio = if (isGlass) 0.72f else Spring.DampingRatioMediumBouncy,
-                        stiffness = if (isGlass) 320f else Spring.StiffnessMedium
-                    ),
-                    label = "tabScale"
+            if (isGlass && mainTabs.isNotEmpty()) {
+                val slotWidth = maxWidth / mainTabs.size
+                val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = slotWidth * selectedIndex,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
+                    label = "liquidGlassPillOffset"
                 )
-
-                val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "tabColor"
-                )
-
-                val pillBackground by animateColorAsState(
-                    targetValue = when {
-                        isSelected && isGlass -> primaryColor.copy(alpha = 0.18f)
-                        isSelected -> MaterialTheme.colorScheme.primaryContainer
-                        else -> Color.Transparent
-                    },
-                    label = "tabPillBg"
-                )
-
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .align(Alignment.CenterStart)
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .height(52.dp)
                         .clip(CircleShape)
-                        .background(pillBackground)
-                        .then(
-                            if (isSelected && isGlass) {
-                                Modifier.border(0.6.dp, primaryColor.copy(alpha = 0.45f), CircleShape)
-                            } else Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (isLight) 0.65f else 0.18f),
+                                    primaryColor.copy(alpha = if (isLight) 0.14f else 0.20f),
+                                )
+                            )
                         )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            if (appearance.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        .border(
+                            width = 0.6.dp,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (isLight) 0.85f else 0.42f),
+                                    primaryColor.copy(alpha = 0.35f),
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                mainTabs.forEach { tab ->
+                    val isSelected = tab == currentTab
+
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected && !appearance.reduceAnimation) 1.10f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = if (isGlass) 0.72f else Spring.DampingRatioMediumBouncy,
+                            stiffness = if (isGlass) 320f else Spring.StiffnessMedium
+                        ),
+                        label = "tabScale"
+                    )
+
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "tabColor"
+                    )
+
+                    val pillBackground by animateColorAsState(
+                        targetValue = when {
+                            isGlass -> Color.Transparent // handled by sliding Liquid Glass pill above
+                            isSelected -> MaterialTheme.colorScheme.primaryContainer
+                            else -> Color.Transparent
+                        },
+                        label = "tabPillBg"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(pillBackground)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (appearance.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                onTabSelected(tab)
                             }
-                            onTabSelected(tab)
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.scale(iconScale)
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.title,
-                            tint = contentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = tab.title,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = contentColor
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.scale(iconScale)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.title,
+                                tint = contentColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = tab.title,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = contentColor
+                            )
+                        }
                     }
                 }
             }
