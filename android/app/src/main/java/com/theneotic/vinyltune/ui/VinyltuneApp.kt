@@ -1,6 +1,8 @@
 package com.theneotic.vinyltune.ui
 
 import android.app.Activity
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -11,8 +13,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.database.dao.ArtistStatResult
 import com.theneotic.vinyltune.core.database.entity.DownloadEntity
@@ -22,6 +29,7 @@ import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.core.database.entity.YouTubeAccountEntity
 import com.theneotic.vinyltune.core.download.VinyltuneDownloadManager
 import com.theneotic.vinyltune.core.recognition.AcousticMusicRecognitionEngine
+import com.theneotic.vinyltune.data.model.Song
 import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
 import com.theneotic.vinyltune.data.remote.lyrics.LyricsLine
 import com.theneotic.vinyltune.data.remote.lyrics.SyncedLyricsManager
@@ -47,6 +55,14 @@ import com.theneotic.vinyltune.ui.theme.ColorExtractor
 import com.theneotic.vinyltune.ui.theme.ThemeRepository
 import com.theneotic.vinyltune.ui.theme.VinyltuneAppearance
 import com.theneotic.vinyltune.ui.theme.VinyltuneTheme
+import com.theneotic.vinyltune.vinyl.model.SurfaceStyle
+import com.theneotic.vinyltune.vinyl.palette.AlbumVinylPalette
+import com.theneotic.vinyltune.vinyl.palette.VinylPaletteColors
+import com.theneotic.vinyltune.vinyl.theme.VinylModeManager
+import com.theneotic.vinyltune.vinyl.ui.CrateDiggingView
+import com.theneotic.vinyltune.vinyl.ui.DualDeckDjScreen
+import com.theneotic.vinyltune.vinyl.ui.VinylCustomizationSheet
+import com.theneotic.vinyltune.vinyl.ui.VinylMiniPlayer
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -65,6 +81,15 @@ fun VinyltuneApp(
 
     // State: Persistent Theme & Appearance
     var appearance by remember { mutableStateOf(ThemeRepository.loadAppearance(context)) }
+
+    // State: Dual-Experience Vinyl Mode
+    val experience by VinylModeManager.experience.collectAsState()
+    val deckConfig by VinylModeManager.deck.collectAsState()
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var showVinylStudio by remember { mutableStateOf(false) }
+    var currentCoverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var vinylPalette by remember { mutableStateOf(VinylPaletteColors()) }
 
     // State: App Icon & Pack Customization
     val iconManager = remember { VinyltuneAppIconManager(context) }
@@ -88,6 +113,7 @@ fun VinyltuneApp(
 
     BackHandler {
         when {
+            showVinylStudio -> showVinylStudio = false
             showIconPackSheet -> showIconPackSheet = false
             isPlayerExpanded -> isPlayerExpanded = false
             selectedPlaylistForDetail != null -> selectedPlaylistForDetail = null
@@ -147,6 +173,26 @@ fun VinyltuneApp(
         } else {
             dynamicTrackColor = null
         }
+    }
+
+    // Extract Vinyl palette bitmap from current track cover for mini-player & studio
+    LaunchedEffect(currentSong?.coverUrl) {
+        val url = currentSong?.coverUrl
+        if (url.isNullOrBlank()) {
+            currentCoverBitmap = null
+            vinylPalette = VinylPaletteColors()
+            return@LaunchedEffect
+        }
+        val bmp = runCatching {
+            val loader = SingletonImageLoader.get(context)
+            val req = ImageRequest.Builder(context)
+                .data(url)
+                .allowHardware(false)
+                .build()
+            loader.execute(req).image?.toBitmap()
+        }.getOrNull()
+        currentCoverBitmap = bmp
+        vinylPalette = AlbumVinylPalette.extract(bmp)
     }
 
     // Synchronized lyrics auto-fetching on track change
@@ -301,6 +347,7 @@ fun VinyltuneApp(
         currentSong?.let { song ->
             val newLiked = !song.isLiked
             currentSong = song.copy(isLiked = newLiked)
+            songs = songs.map { if (it.songId == song.songId) it.copy(isLiked = newLiked) else it }
             coroutineScope.launch {
                 database.songDao().updateLikedStatus(song.songId, newLiked)
                 likedSongs = database.songDao().getLikedSongs()
@@ -382,26 +429,44 @@ fun VinyltuneApp(
                                     .fillMaxWidth()
                                     .navigationBarsPadding()
                             ) {
-                                // 1. Sliding Floating Miniplayer (Dismissable via swipe-down)
+                                // 1. Sliding Floating Miniplayer (Modern Glass vs Spinning Vinyl Disc)
                                 if (currentSong != null && !isMiniPlayerDismissed) {
-                                    MiniPlayer(
-                                        currentSong = currentSong,
-                                        isPlaying = isPlaying,
-                                        progressFraction = progressFraction,
-                                        onPlayPause = togglePlayPause,
-                                        onSkipNext = skipNext,
-                                        onSkipPrevious = skipPrevious,
-                                        onToggleFavorite = toggleFavorite,
-                                        onExpandPlayer = { isPlayerExpanded = true },
-                                        onDismiss = {
-                                            isMiniPlayerDismissed = true
-                                            val service = VinyltunePlaybackService.instance
-                                            service?.exoPlayer?.stop()
-                                            service?.exoPlayer?.clearMediaItems()
-                                            isPlaying = false
-                                            currentSong = null
+                                    AnimatedContent(
+                                        targetState = experience.miniPlayerStyle,
+                                        label = "miniPlayerStyle",
+                                    ) { miniStyle ->
+                                        if (miniStyle == SurfaceStyle.VINYL) {
+                                            VinylMiniPlayer(
+                                                title = currentSong?.title.orEmpty(),
+                                                artist = currentSong?.artistName.orEmpty(),
+                                                isPlaying = isPlaying,
+                                                progress = progressFraction,
+                                                palette = vinylPalette,
+                                                onOpenPlayer = { isPlayerExpanded = true },
+                                                onTogglePlay = togglePlayPause,
+                                                onNext = skipNext,
+                                            )
+                                        } else {
+                                            MiniPlayer(
+                                                currentSong = currentSong,
+                                                isPlaying = isPlaying,
+                                                progressFraction = progressFraction,
+                                                onPlayPause = togglePlayPause,
+                                                onSkipNext = skipNext,
+                                                onSkipPrevious = skipPrevious,
+                                                onToggleFavorite = toggleFavorite,
+                                                onExpandPlayer = { isPlayerExpanded = true },
+                                                onDismiss = {
+                                                    isMiniPlayerDismissed = true
+                                                    val service = VinyltunePlaybackService.instance
+                                                    service?.exoPlayer?.stop()
+                                                    service?.exoPlayer?.clearMediaItems()
+                                                    isPlaying = false
+                                                    currentSong = null
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
 
                                 // 2. Floating Navigation Toolbar with Tabs (Hidden on Settings & Downloads)
@@ -444,17 +509,40 @@ fun VinyltuneApp(
                                 )
                             }
                             showDownloadsScreen -> {
+                                androidx.activity.compose.BackHandler { showDownloadsScreen = false }
                                 DownloadsScreen(
                                     downloadManager = downloadManager,
                                     downloads = downloads,
-                                    onPlayTrack = { title, _, _ ->
-                                        val match = songs.find { it.title.equals(title, true) }
-                                        if (match != null) playTrack(match)
+                                    onPlayTrack = { title, artist, _ ->
+                                        val match = songs.find {
+                                            it.title.equals(title, true) && it.artistName.equals(artist, true)
+                                        } ?: songs.find { it.title.equals(title, true) }
+                                        if (match != null) {
+                                            playTrack(match)
+                                        } else {
+                                            downloads.find {
+                                                it.title.equals(title, true) && it.artistName.equals(artist, true)
+                                            }?.let { dl ->
+                                                playTrack(
+                                                    SongEntity(
+                                                        songId = dl.songId,
+                                                        title = dl.title,
+                                                        artistId = null,
+                                                        artistName = dl.artistName,
+                                                        albumTitle = dl.albumTitle,
+                                                        coverUrl = dl.coverUrl,
+                                                        audioUrl = dl.audioUrl,
+                                                        localFilePath = dl.localFilePath,
+                                                    )
+                                                )
+                                            }
+                                        }
                                     },
                                     onBack = { showDownloadsScreen = false }
                                 )
                             }
                             selectedPlaylistForDetail != null -> {
+                                androidx.activity.compose.BackHandler { selectedPlaylistForDetail = null }
                                 PlaylistDetailView(
                                     playlist = selectedPlaylistForDetail!!,
                                     database = database,
@@ -476,7 +564,7 @@ fun VinyltuneApp(
                                             onPlaylistSelected = { pl ->
                                                 selectedPlaylistForDetail = pl
                                             },
-                                            onOpenSearch = { currentTab = AppTab.EXPLORE },
+                                            onOpenSearch = { currentTab = AppTab.SEARCH },
                                             onOpenAccountSync = { showAccountSync = true },
                                             onOpenSettings = { showSettings = true },
                                             activeIcon = activeIcon,
@@ -495,38 +583,64 @@ fun VinyltuneApp(
                                         )
                                     }
                                     AppTab.LIBRARY -> {
-                                        LibraryScreen(
-                                            playlists = playlists,
-                                            likedSongs = likedSongs,
-                                            downloadCount = downloads.size,
-                                            onOpenDownloads = { showDownloadsScreen = true },
-                                            onSongSelected = playTrack,
-                                            onPlayQueue = playQueue,
-                                            onCreatePlaylist = { name, desc ->
-                                                coroutineScope.launch {
-                                                    val newPl = PlaylistEntity(
-                                                        playlistId = "pl_${System.currentTimeMillis()}",
-                                                        name = name,
-                                                        description = desc
+                                        if (experience.homeAndLibraryStyle == SurfaceStyle.VINYL) {
+                                            val crateSongs = remember(songs) {
+                                                songs.map { entity ->
+                                                    Song(
+                                                        videoId = entity.songId,
+                                                        title = entity.title,
+                                                        artist = entity.artistName,
+                                                        thumbnailUrl = entity.coverUrl,
+                                                        albumName = entity.albumTitle,
                                                     )
-                                                    database.playlistDao().upsertPlaylist(newPl)
-                                                    playlists = database.playlistDao().getPlaylists()
                                                 }
-                                            },
-                                            onScanLocalFiles = {
-                                                coroutineScope.launch {
-                                                    val scanner = com.theneotic.vinyltune.data.local.scanner.LocalSongScanner(context, database)
-                                                    scanner.scanLocalMedia()
-                                                    songs = database.songDao().getLibrarySongs()
-                                                }
-                                                Unit
                                             }
-                                        )
+                                            CrateDiggingView(
+                                                songs = crateSongs,
+                                                onPlaySong = { selected ->
+                                                    val match = songs.find { it.songId == selected.videoId }
+                                                    if (match != null) {
+                                                        playTrack(match)
+                                                    }
+                                                },
+                                                onOpenStudio = { showVinylStudio = true },
+                                            )
+                                        } else {
+                                            LibraryScreen(
+                                                playlists = playlists,
+                                                likedSongs = likedSongs,
+                                                downloadCount = downloads.size,
+                                                onOpenDownloads = { showDownloadsScreen = true },
+                                                onSongSelected = playTrack,
+                                                onPlayQueue = playQueue,
+                                                onCreatePlaylist = { name, desc ->
+                                                    coroutineScope.launch {
+                                                        val newPl = PlaylistEntity(
+                                                            playlistId = "pl_${System.currentTimeMillis()}",
+                                                            name = name,
+                                                            description = desc
+                                                        )
+                                                        database.playlistDao().upsertPlaylist(newPl)
+                                                        playlists = database.playlistDao().getPlaylists()
+                                                    }
+                                                },
+                                                onScanLocalFiles = {
+                                                    coroutineScope.launch {
+                                                        val scanner = com.theneotic.vinyltune.data.local.scanner.LocalSongScanner(context, database)
+                                                        scanner.scanLocalMedia()
+                                                        songs = database.songDao().getLibrarySongs()
+                                                    }
+                                                    Unit
+                                                }
+                                            )
+                                        }
                                     }
                                     AppTab.SEARCH -> {
-                                        ExploreScreen(
-                                            songs = songs,
+                                        com.theneotic.vinyltune.ui.explore.VinyltuneSearchTab(
+                                            localSongs = songs,
                                             activeAccount = activeAccount,
+                                            currentSong = currentSong,
+                                            isPlaying = isPlaying,
                                             onSongSelected = playTrack,
                                             onPlayQueue = playQueue
                                         )
@@ -547,49 +661,70 @@ fun VinyltuneApp(
                     }
                 }
 
-                // 3. Immersive Full-Screen Player (100% overlay with smooth slide transition, ZERO bottom tabs)
+                // 3. Immersive Full-Screen Player (or Landscape Dual-Deck DJ Mode)
                 AnimatedVisibility(
                     visible = isPlayerExpanded,
                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
                 ) {
-                    PlayerScreen(
-                        song = currentSong,
-                        isPlaying = isPlaying,
-                        currentPositionMs = currentPositionMs,
-                        durationMs = durationMs,
-                        lyrics = lyrics,
-                        queue = songs,
-                        isAutoMixEnabled = isAutoMixEnabled,
-                        onToggleAutoMix = {
-                            isAutoMixEnabled = !isAutoMixEnabled
-                            VinyltunePlaybackService.instance?.isAutoMixEnabled = isAutoMixEnabled
-                        },
-                        onSelectTrack = playTrack,
-                        onPlayPause = togglePlayPause,
-                        onSeekTo = { targetMs ->
-                            val service = VinyltunePlaybackService.instance
-                            service?.exoPlayer?.seekTo(targetMs)
-                            currentPositionMs = targetMs
-                        },
-                        onSkipNext = skipNext,
-                        onSkipPrevious = skipPrevious,
-                        onToggleFavorite = toggleFavorite,
-                        onDownloadOffline = {
-                            currentSong?.let { s ->
-                                downloadManager.startDownload(
-                                    songId = s.songId,
-                                    audioUrl = s.audioUrl.orEmpty(),
-                                    title = s.title,
-                                    artistName = s.artistName,
-                                    albumTitle = s.albumTitle,
-                                    coverUrl = s.coverUrl
-                                )
-                            }
-                        },
-                        onDismiss = { isPlayerExpanded = false },
-                        onLyricsUpdated = { newLyrics -> lyrics = newLyrics }
-                    )
+                    if (isLandscape && experience.enableLandscapeDualDeck) {
+                        val currentIndex = songs.indexOfFirst { it.songId == currentSong?.songId }
+                        val nextSong = if (songs.isNotEmpty() && currentIndex >= 0) {
+                            songs[(currentIndex + 1) % songs.size]
+                        } else {
+                            songs.firstOrNull()
+                        }
+                        DualDeckDjScreen(
+                            deckATitle = currentSong?.title ?: "Ready to Spin",
+                            deckAArtist = currentSong?.artistName ?: "Vinyltune",
+                            deckBTitle = nextSong?.title ?: "Up Next",
+                            deckBArtist = nextSong?.artistName ?: "Queue Deck B",
+                            isPlaying = isPlaying,
+                            progress = progressFraction,
+                            onTogglePlay = togglePlayPause,
+                            onCrossfadeChanged = { _ -> Unit },
+                            onNextTrack = skipNext,
+                            onClose = { isPlayerExpanded = false },
+                        )
+                    } else {
+                        PlayerScreen(
+                            song = currentSong,
+                            isPlaying = isPlaying,
+                            currentPositionMs = currentPositionMs,
+                            durationMs = durationMs,
+                            lyrics = lyrics,
+                            queue = songs,
+                            isAutoMixEnabled = isAutoMixEnabled,
+                            onToggleAutoMix = {
+                                isAutoMixEnabled = !isAutoMixEnabled
+                                VinyltunePlaybackService.instance?.isAutoMixEnabled = isAutoMixEnabled
+                            },
+                            onSelectTrack = playTrack,
+                            onPlayPause = togglePlayPause,
+                            onSeekTo = { targetMs ->
+                                val service = VinyltunePlaybackService.instance
+                                service?.exoPlayer?.seekTo(targetMs)
+                                currentPositionMs = targetMs
+                            },
+                            onSkipNext = skipNext,
+                            onSkipPrevious = skipPrevious,
+                            onToggleFavorite = toggleFavorite,
+                            onDownloadOffline = {
+                                currentSong?.let { s ->
+                                    downloadManager.startDownload(
+                                        songId = s.songId,
+                                        audioUrl = s.audioUrl.orEmpty(),
+                                        title = s.title,
+                                        artistName = s.artistName,
+                                        albumTitle = s.albumTitle,
+                                        coverUrl = s.coverUrl
+                                    )
+                                }
+                            },
+                            onDismiss = { isPlayerExpanded = false },
+                            onLyricsUpdated = { newLyrics -> lyrics = newLyrics }
+                        )
+                    }
                 }
 
                 // 4. Cloud Sync / YouTube Account Login Dialog
@@ -613,6 +748,17 @@ fun VinyltuneApp(
                 if (showIconPackSheet) {
                     IconPackSheet(
                         onDismiss = { showIconPackSheet = false }
+                    )
+                }
+
+                // 5b. Global Vinyl Studio Customization Sheet
+                if (showVinylStudio) {
+                    VinylCustomizationSheet(
+                        palette = vinylPalette,
+                        title = currentSong?.title ?: "Vinyltune",
+                        artist = currentSong?.artistName ?: "Studio",
+                        artworkBitmap = currentCoverBitmap,
+                        onDismiss = { showVinylStudio = false },
                     )
                 }
 

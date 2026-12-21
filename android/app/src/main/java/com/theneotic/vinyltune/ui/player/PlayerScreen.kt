@@ -1,6 +1,7 @@
 package com.theneotic.vinyltune.ui.player
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.AudioManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
@@ -35,7 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.SingletonImageLoader
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.canvas.CanvasArtworkRepository
@@ -53,6 +58,13 @@ import com.theneotic.vinyltune.ui.component.VinylTurntable
 import com.theneotic.vinyltune.ui.component.WavySliderExpressive
 import com.theneotic.vinyltune.ui.component.rememberArtworkColors
 import com.theneotic.vinyltune.ui.theme.*
+import com.theneotic.vinyltune.vinyl.model.SurfaceStyle
+import com.theneotic.vinyltune.vinyl.palette.AlbumVinylPalette
+import com.theneotic.vinyltune.vinyl.palette.VinylPaletteColors
+import com.theneotic.vinyltune.vinyl.theme.VinylModeManager
+import com.theneotic.vinyltune.vinyl.ui.CustomVinylTurntable
+import com.theneotic.vinyltune.vinyl.ui.VinylCustomizationSheet
+import com.theneotic.vinyltune.vinyl.ui.VinylModeToggleSwitch
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,8 +95,14 @@ fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val appearance = LocalAppearance.current
+    val experience by VinylModeManager.experience.collectAsState()
+    val deckConfig by VinylModeManager.deck.collectAsState()
     val artworkRadius = if (appearance.customCornerRadiusDp > 0) appearance.customCornerRadiusDp.dp else appearance.artworkShape.radius
     val nerdStatsSnapshot by NerdStats.current.collectAsState()
+
+    var showVinylStudio by remember { mutableStateOf(false) }
+    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var vinylPalette by remember { mutableStateOf(VinylPaletteColors()) }
 
     var showLyrics by remember { mutableStateOf(false) }
     var showDspRack by remember { mutableStateOf(false) }
@@ -103,6 +121,7 @@ fun PlayerScreen(
     var isMoreMenuOpen by remember { mutableStateOf(false) }
 
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var playbackPitch by remember { mutableFloatStateOf(1.0f) }
     var speedLabel by remember { mutableStateOf("45 RPM") }
     var isShuffleActive by remember {
         mutableStateOf(VinyltunePlaybackService.instance?.isShuffleEnabled() ?: false)
@@ -141,7 +160,27 @@ fun PlayerScreen(
         } catch (_: Exception) {}
     }
 
+    LaunchedEffect(song.coverUrl) {
+        val url = song.coverUrl
+        if (url.isNullOrBlank()) {
+            coverBitmap = null
+            vinylPalette = VinylPaletteColors()
+            return@LaunchedEffect
+        }
+        val bmp = runCatching {
+            val loader = SingletonImageLoader.get(context)
+            val req = ImageRequest.Builder(context)
+                .data(url)
+                .allowHardware(false)
+                .build()
+            loader.execute(req).image?.toBitmap()
+        }.getOrNull()
+        coverBitmap = bmp
+        vinylPalette = AlbumVinylPalette.extract(bmp)
+    }
+
     if (showAod) {
+        androidx.activity.compose.BackHandler { showAod = false }
         AodPlayerScreen(
             title = song.title,
             artist = song.artistName,
@@ -152,6 +191,7 @@ fun PlayerScreen(
     }
 
     if (showLyrics) {
+        androidx.activity.compose.BackHandler { showLyrics = false }
         LyricsSheet(
             lyrics = lyrics,
             currentPositionMs = currentPositionMs,
@@ -453,28 +493,48 @@ fun PlayerScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = { showTurntableMode = !showTurntableMode },
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = if (showTurntableMode) Icons.Rounded.Album else Icons.Rounded.GraphicEq,
-                        contentDescription = "Toggle Turntable",
-                        tint = if (showTurntableMode) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                VinylModeToggleSwitch(
+                    onOpenStudio = { showVinylStudio = true },
+                    compact = true,
+                )
             }
 
-            // Upper Center: All 11 selectable Now-Playing Stage Layouts (§3.2)
+            // Upper Center: Dual-Experience Stage (Vinyl Deck vs Modern Now-Playing Stage)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val activeStage = if (showTurntableMode) PlayerDesignStyle.VINYL_TURNTABLE else appearance.playerDesignStyle
-                when (activeStage) {
+                AnimatedContent(
+                    targetState = experience.playerStyle,
+                    label = "playerStyleTransition",
+                ) { style ->
+                    if (style == SurfaceStyle.VINYL) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CustomVinylTurntable(
+                                config = deckConfig,
+                                palette = vinylPalette,
+                                isPlaying = isPlaying,
+                                progress = if (progressFraction.isNaN()) 0f else progressFraction.coerceIn(0f, 1f),
+                                title = song.title,
+                                artist = song.artistName,
+                                artworkBitmap = coverBitmap,
+                                playCount = song.playCount,
+                                graphicsTier = experience.graphicsTier,
+                                onTogglePlay = onPlayPause,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val activeStage = if (showTurntableMode) PlayerDesignStyle.VINYL_TURNTABLE else appearance.playerDesignStyle
+                            when (activeStage) {
                     PlayerDesignStyle.VINYL_TURNTABLE -> VinylTurntable(
                         coverUrl = song.coverUrl,
                         isPlaying = isPlaying,
@@ -716,6 +776,9 @@ fun PlayerScreen(
                                     modifier = Modifier.size(80.dp)
                                 )
                             }
+                        }
+                    }
+                }
                         }
                     }
                 }
@@ -1342,6 +1405,107 @@ fun PlayerScreen(
             LyricsOffsetSheet(
                 hazeState = offsetHazeState,
                 onDismiss = { showLyricsOffset = false }
+            )
+        }
+
+        if (showSpeedMenu) {
+            AlertDialog(
+                onDismissRequest = { showSpeedMenu = false },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Speed & Pitch", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Speed: ${"%.2f".format(playbackSpeed)}x ($speedLabel)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Slider(
+                            value = playbackSpeed,
+                            onValueChange = { newSpeed ->
+                                playbackSpeed = newSpeed
+                                speedLabel = when {
+                                    kotlin.math.abs(newSpeed - 0.74f) < 0.05f -> "33 RPM"
+                                    kotlin.math.abs(newSpeed - 1.0f) < 0.03f -> "45 RPM"
+                                    kotlin.math.abs(newSpeed - 1.73f) < 0.06f -> "78 RPM"
+                                    else -> "${"%.2f".format(newSpeed)}x"
+                                }
+                                VinyltunePlaybackService.instance?.setPlaybackSpeedAndPitch(playbackSpeed, playbackPitch)
+                            },
+                            valueRange = 0.5f..2.0f,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(0.75f to "33", 1.0f to "45", 1.25f to "1.25x", 1.5f to "1.5x").forEach { (preset, label) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        playbackSpeed = preset
+                                        speedLabel = when (preset) {
+                                            0.75f -> "33 RPM"
+                                            1.0f -> "45 RPM"
+                                            else -> label
+                                        }
+                                        VinyltunePlaybackService.instance?.setPlaybackSpeedAndPitch(playbackSpeed, playbackPitch)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                ) {
+                                    Text(label, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Pitch (independent): ${"%.2f".format(playbackPitch)}x",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Slider(
+                            value = playbackPitch,
+                            onValueChange = { newPitch ->
+                                playbackPitch = newPitch
+                                VinyltunePlaybackService.instance?.setPlaybackSpeedAndPitch(playbackSpeed, playbackPitch)
+                            },
+                            valueRange = 0.5f..2.0f,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSpeedMenu = false }) {
+                        Text("Done", color = MaterialTheme.colorScheme.primary)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        playbackSpeed = 1.0f
+                        playbackPitch = 1.0f
+                        speedLabel = "45 RPM"
+                        VinyltunePlaybackService.instance?.setPlaybackSpeedAndPitch(1.0f, 1.0f)
+                    }) {
+                        Text("Reset")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(20.dp),
+            )
+        }
+
+        if (showVinylStudio) {
+            VinylCustomizationSheet(
+                palette = vinylPalette,
+                title = song.title,
+                artist = song.artistName,
+                artworkBitmap = coverBitmap,
+                onDismiss = { showVinylStudio = false },
             )
         }
 

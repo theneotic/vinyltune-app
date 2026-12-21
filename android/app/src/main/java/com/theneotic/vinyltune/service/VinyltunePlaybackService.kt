@@ -27,6 +27,7 @@ import com.theneotic.vinyltune.core.audio.bluetooth.BluetoothAudioTracker
 import com.theneotic.vinyltune.core.audio.crossfade.GaplessCrossfadeProcessor
 import com.theneotic.vinyltune.data.Http
 import com.theneotic.vinyltune.core.audio.dsp.EbuR128LoudnessProcessor
+import com.theneotic.vinyltune.core.audio.dsp.VinylAnalogProcessor
 import com.theneotic.vinyltune.core.audio.equalizer.HardwareEqualizerManager
 import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.audio.preload.AudioPreloadManager
@@ -36,9 +37,11 @@ import com.theneotic.vinyltune.data.remote.scrobbler.ListenBrainzManager
 import com.theneotic.vinyltune.data.remote.scrobbler.OfflineScrobbleManager
 import com.theneotic.vinyltune.data.remote.sponsorblock.SponsorBlockRepository
 import com.theneotic.vinyltune.data.remote.sponsorblock.SponsorSegment
+import com.theneotic.vinyltune.vinyl.theme.VinylModeManager
 import kotlinx.coroutines.*
 import timber.log.Timber
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class VinyltunePlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -61,6 +64,7 @@ class VinyltunePlaybackService : MediaSessionService() {
     private val equalizerProcessor = EqualizerProcessor()
     private val transitionFilterProcessor = TransitionFilterProcessor()
     private val loudnessProcessor = EbuR128LoudnessProcessor()
+    private val vinylAnalogProcessor = VinylAnalogProcessor()
     private val crossfadeProcessor = GaplessCrossfadeProcessor()
     private val pauseOnMuteController = PauseOnMuteController()
     private var bluetoothAudioTracker: BluetoothAudioTracker? = null
@@ -72,6 +76,7 @@ class VinyltunePlaybackService : MediaSessionService() {
     val onlineRepo: OnlineMusicRepository by lazy { OnlineMusicRepository(this) }
     var onTrackChangedListener: ((MediaItem) -> Unit)? = null
     var isAutoMixEnabled: Boolean = true
+    @Volatile
     private var isExtendingQueue: Boolean = false
 
     // Thread-safe snapshots mirrored on the main thread for Glance widgets / background readers.
@@ -88,6 +93,7 @@ class VinyltunePlaybackService : MediaSessionService() {
         const val ACTION_PLAY_PAUSE = "com.theneotic.vinyltune.ACTION_PLAY_PAUSE"
         const val ACTION_NEXT = "com.theneotic.vinyltune.ACTION_NEXT"
         const val ACTION_PREVIOUS = "com.theneotic.vinyltune.ACTION_PREVIOUS"
+        @Volatile
         var instance: VinyltunePlaybackService? = null
             private set
     }
@@ -95,7 +101,7 @@ class VinyltunePlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
-                if (::exoPlayer.isInitialized) {
+                if (::exoPlayer.isInitialized && exoPlayer.mediaItemCount > 0) {
                     if (exoPlayer.isPlaying) pause() else resume()
                 }
             }
@@ -117,8 +123,13 @@ class VinyltunePlaybackService : MediaSessionService() {
         super.onCreate()
         instance = this
         createNotificationChannel()
-        // Immediately satisfy Android 12-16 startForegroundService() contract.
-        runCatching { startForegroundNotification() }
+
+        vinylAnalogProcessor.enabled = VinylModeManager.experience.value.enableVinylAnalogDsp
+        serviceScope.launch {
+            VinylModeManager.experience.collect { config ->
+                vinylAnalogProcessor.enabled = config.enableVinylAnalogDsp
+            }
+        }
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -146,10 +157,13 @@ class VinyltunePlaybackService : MediaSessionService() {
                     ?: dataSpec.key
                     ?: uriStr.substringAfterLast("/")
 
-                // Check offline downloads first
+                // Check offline downloads first across any completed audio container extension
                 val downloadDir = java.io.File(getExternalFilesDir(null), "vinyl_downloads")
-                val potentialDownloadedFile = java.io.File(downloadDir, "${videoId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.m4a")
-                if (potentialDownloadedFile.exists() && potentialDownloadedFile.length() > 0) {
+                val safeVid = videoId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                val potentialDownloadedFile = listOf("m4a", "webm", "opus", "flac", "mp3")
+                    .map { ext -> java.io.File(downloadDir, "$safeVid.$ext") }
+                    .firstOrNull { it.exists() && it.length() > 0 }
+                if (potentialDownloadedFile != null) {
                     return@Factory dataSpec.buildUpon().setUri(android.net.Uri.fromFile(potentialDownloadedFile)).build()
                 }
 
@@ -212,7 +226,8 @@ class VinyltunePlaybackService : MediaSessionService() {
                             spatialAudioProcessor,
                             equalizerProcessor,
                             transitionFilterProcessor,
-                            loudnessProcessor
+                            loudnessProcessor,
+                            vinylAnalogProcessor
                         )
                     )
                     .build()
@@ -265,6 +280,11 @@ class VinyltunePlaybackService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 snapshotIsPlaying = isPlaying
+                serviceScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        com.theneotic.vinyltune.ui.widgets.refreshAllWidgets(applicationContext)
+                    }
+                }
                 if (isPlaying) {
                     startSponsorBlockWatcher()
                     startStatsTracking()
@@ -282,6 +302,11 @@ class VinyltunePlaybackService : MediaSessionService() {
                     snapshotTitle = currentTitle
                     snapshotArtist = currentArtist
                     onTrackChangedListener?.invoke(mediaItem)
+                    serviceScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            com.theneotic.vinyltune.ui.widgets.refreshAllWidgets(applicationContext)
+                        }
+                    }
 
                     val songId = mediaItem.mediaId
                     if (!songId.isNullOrBlank()) {
@@ -291,7 +316,9 @@ class VinyltunePlaybackService : MediaSessionService() {
                             } catch (_: Exception) {}
                         }
                     }
-                    discordClient.updatePresence(currentTitle, currentArtist, currentCoverUrl, System.currentTimeMillis() / 1000)
+                    runCatching {
+                        discordClient.updatePresence(currentTitle, currentArtist, currentCoverUrl, System.currentTimeMillis() / 1000)
+                    }
                     serviceScope.launch(Dispatchers.IO) {
                         try {
                             lastFmManager.updateNowPlaying(currentArtist, currentTitle)
@@ -308,14 +335,16 @@ class VinyltunePlaybackService : MediaSessionService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     val durationMs = exoPlayer.duration.takeIf { it > 0 } ?: 180000L
+                    val titleSnap = snapshotTitle
+                    val artistSnap = snapshotArtist
                     val endedId = exoPlayer.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }
-                        ?: "${currentTitle}_${currentArtist}"
+                        ?: "${titleSnap}_${artistSnap}"
                     serviceScope.launch(Dispatchers.IO) {
                         try {
                             scrobbleManager.onTrackPlaybackProgress(
                                 songId = endedId,
-                                title = currentTitle,
-                                artist = currentArtist,
+                                title = titleSnap,
+                                artist = artistSnap,
                                 durationMs = durationMs,
                                 currentPlayMs = durationMs
                             )
@@ -341,6 +370,7 @@ class VinyltunePlaybackService : MediaSessionService() {
     fun getSpatialAudioProcessor(): SpatialAudioProcessor = spatialAudioProcessor
     fun getTransitionFilterProcessor(): TransitionFilterProcessor = transitionFilterProcessor
     fun getLoudnessProcessor(): EbuR128LoudnessProcessor = loudnessProcessor
+    fun getVinylAnalogProcessor(): VinylAnalogProcessor = vinylAnalogProcessor
     fun getPauseOnMuteController(): PauseOnMuteController = pauseOnMuteController
     fun getBluetoothAudioTracker(): BluetoothAudioTracker? = bluetoothAudioTracker
     internal fun getBluetoothA2dpMonitor(): BluetoothA2dpMonitor? = bluetoothA2dpMonitor
@@ -357,8 +387,13 @@ class VinyltunePlaybackService : MediaSessionService() {
         if (equalizerManager == null && ::exoPlayer.isInitialized) {
             val sessionId = exoPlayer.audioSessionId
             if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
-                equalizerManager = HardwareEqualizerManager(sessionId)
-                equalizerManager?.applyVintageVinylPreset()
+                runCatching {
+                    equalizerManager = HardwareEqualizerManager(sessionId)
+                    equalizerManager?.applyVintageVinylPreset()
+                }.onFailure {
+                    Timber.w(it, "HardwareEqualizerManager unavailable for session $sessionId")
+                    equalizerManager = null
+                }
             }
         }
         return equalizerManager
@@ -379,64 +414,12 @@ class VinyltunePlaybackService : MediaSessionService() {
         }
     }
 
+    @Volatile
     private var currentTitle: String = "Vinyltune"
+    @Volatile
     private var currentArtist: String = "Turntable Ready"
+    @Volatile
     private var currentCoverUrl: String? = null
-
-    private fun startForegroundNotification() {
-        try {
-            val contentIntent = android.app.PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, com.theneotic.vinyltune.MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                },
-                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-            )
-
-            val playPauseActionIntent = Intent(this, VinyltunePlaybackService::class.java).apply {
-                action = ACTION_PLAY_PAUSE
-            }
-            val playPausePendingIntent = android.app.PendingIntent.getService(
-                this,
-                1,
-                playPauseActionIntent,
-                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-            )
-
-            val isPlaying = ::exoPlayer.isInitialized && exoPlayer.isPlaying
-            val playPauseIcon = if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-            val playPauseTitle = if (isPlaying) "Pause" else "Play"
-
-            val notificationBuilder = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(currentTitle)
-                .setContentText(currentArtist)
-                .setSmallIcon(R.drawable.ic_vinyl)
-                .setContentIntent(contentIntent)
-                .setOngoing(isPlaying)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .addAction(playPauseIcon, playPauseTitle, playPausePendingIntent)
-                .setStyle(
-                    androidx.media.app.NotificationCompat.MediaStyle()
-                        .setShowActionsInCompactView(0)
-                )
-
-            val notification = notificationBuilder.build()
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "Foreground notification start deferred or not permitted in current state")
-        }
-    }
 
     fun playAudioUrl(
         url: String,
@@ -497,7 +480,6 @@ class VinyltunePlaybackService : MediaSessionService() {
 
         exoPlayer.setMediaItems(mediaItems, safeIndex, 0L)
         exoPlayer.prepare()
-        startForegroundNotification()
         if (playWhenReady) {
             exoPlayer.play()
         }
@@ -510,7 +492,9 @@ class VinyltunePlaybackService : MediaSessionService() {
                 } catch (_: Exception) {}
             }
         }
-        discordClient.updatePresence(target.title, target.artistName, target.coverUrl, System.currentTimeMillis() / 1000)
+        runCatching {
+            discordClient.updatePresence(target.title, target.artistName, target.coverUrl, System.currentTimeMillis() / 1000)
+        }
         serviceScope.launch(Dispatchers.IO) {
             try {
                 lastFmManager.updateNowPlaying(target.artistName, target.title)
@@ -614,7 +598,9 @@ class VinyltunePlaybackService : MediaSessionService() {
         }
 
         // Broadcast to Discord Presence
-        discordClient.updatePresence(title, artist, coverUrl, System.currentTimeMillis() / 1000)
+        runCatching {
+            discordClient.updatePresence(title, artist, coverUrl, System.currentTimeMillis() / 1000)
+        }
 
         // Broadcast to Last.fm & ListenBrainz Now Playing
         serviceScope.launch(Dispatchers.IO) {
@@ -681,12 +667,10 @@ class VinyltunePlaybackService : MediaSessionService() {
 
     fun pause() {
         exoPlayer.pause()
-        startForegroundNotification()
     }
 
     fun resume() {
         exoPlayer.play()
-        startForegroundNotification()
     }
 
     fun seekTo(positionMs: Long) {
@@ -712,12 +696,17 @@ class VinyltunePlaybackService : MediaSessionService() {
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        exoPlayer.playbackParameters = PlaybackParameters(speed.coerceIn(0.5f, 2.0f), 1.0f)
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        val currentPitch = exoPlayer.playbackParameters.pitch
+        vinylAnalogProcessor.playbackSpeed = clamped
+        exoPlayer.playbackParameters = PlaybackParameters(clamped, currentPitch)
     }
 
     fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) {
+        val clampedSpeed = speed.coerceIn(0.5f, 2.5f)
+        vinylAnalogProcessor.playbackSpeed = clampedSpeed
         exoPlayer.playbackParameters = PlaybackParameters(
-            speed.coerceIn(0.5f, 2.5f),
+            clampedSpeed,
             pitch.coerceIn(0.5f, 2.0f)
         )
     }
@@ -784,6 +773,9 @@ class VinyltunePlaybackService : MediaSessionService() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         sleepTimerTargetMs = 0L
+        if (::exoPlayer.isInitialized) {
+            exoPlayer.volume = 1.0f
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -793,13 +785,16 @@ class VinyltunePlaybackService : MediaSessionService() {
     override fun onDestroy() {
         instance = null
         sponsorWatcherJob?.cancel()
+        statsTrackingJob?.cancel()
         cancelSleepTimer()
         serviceScope.cancel()
+        runCatching { preloadManager.release() }
         runCatching { bluetoothAudioTracker?.stop() }
         bluetoothAudioTracker = null
         runCatching { bluetoothA2dpMonitor?.close() }
         bluetoothA2dpMonitor = null
         equalizerManager?.release()
+        equalizerManager = null
         discordClient.clearPresence()
         discordClient.disconnect()
         mediaSession?.run {

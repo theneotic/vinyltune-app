@@ -24,13 +24,20 @@ import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
 import com.theneotic.vinyltune.service.AodDreamService
 import com.theneotic.vinyltune.service.FloatingMusicRecognitionService
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import com.theneotic.vinyltune.ui.aod.AodPlayerScreen
 import com.theneotic.vinyltune.ui.VinyltuneApp
+import com.theneotic.vinyltune.vinyl.theme.VinylModeManager
 import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
 
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+    private val showAodOverlay = mutableStateOf(false)
 
     companion object {
         private const val PERMISSION_REQ_CODE = 4401
@@ -58,13 +65,50 @@ class MainActivity : AppCompatActivity() {
         val syncManager = YouTubeSyncManager(this, database)
         val recognitionEngine = AcousticMusicRecognitionEngine(this, database)
 
+        // Show seamlessly over the lockscreen like a native media player without requiring Dream Settings.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+
         setContent {
-            VinyltuneApp(
-                database = database,
-                downloadManager = downloadManager,
-                syncManager = syncManager,
-                recognitionEngine = recognitionEngine
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                VinyltuneApp(
+                    database = database,
+                    downloadManager = downloadManager,
+                    syncManager = syncManager,
+                    recognitionEngine = recognitionEngine
+                )
+                if (showAodOverlay.value) {
+                    val svc = VinyltunePlaybackService.instance
+                    AodPlayerScreen(
+                        title = svc?.snapshotTitle ?: "Vinyltune",
+                        artist = svc?.snapshotArtist ?: "Ready to play",
+                        isPlaying = svc?.snapshotIsPlaying ?: false,
+                        onDismissAod = { showAodOverlay.value = false },
+                        onPlayPause = {
+                            val s = VinyltunePlaybackService.instance
+                            if (s != null) {
+                                if (s.snapshotIsPlaying) s.pause() else s.resume()
+                            }
+                        },
+                        onSkipPrevious = {
+                            val s = VinyltunePlaybackService.instance
+                            if (s != null && s.exoPlayer.hasPreviousMediaItem()) {
+                                s.exoPlayer.seekToPreviousMediaItem()
+                            }
+                        },
+                        onSkipNext = {
+                            val s = VinyltunePlaybackService.instance
+                            if (s != null && s.exoPlayer.hasNextMediaItem()) {
+                                s.exoPlayer.seekToNextMediaItem()
+                            }
+                        },
+                    )
+                }
+            }
         }
 
         requestAppPermissions()
@@ -105,26 +149,22 @@ class MainActivity : AppCompatActivity() {
                 intent.action == ACTION_OPEN_AOD
         if (shouldOpenAod) {
             intent.removeExtra(ACTION_OPEN_AOD)
-            val aodEnabled = getSharedPreferences(RUNTIME_PREFS, Context.MODE_PRIVATE)
-                .getBoolean("aod_enabled", true)
-            if (!aodEnabled) {
-                Toast.makeText(this, "Enable Turntable AOD in Appearance Studio", Toast.LENGTH_SHORT).show()
-            } else {
-                val started = runCatching {
-                    startService(Intent(this, AodDreamService::class.java)) != null
-                }.getOrDefault(false)
-                if (!started) {
-                    val openedSettings = runCatching {
-                        startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
-                    }.isSuccess
-                    val message = if (openedSettings) {
-                        "Select VinylTune Turntable AOD as your screen saver"
-                    } else {
-                        "Open Turntable AOD from the full-screen player"
-                    }
-                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-                }
-            }
+            // Launch lockscreen AOD overlay immediately without manual Dream Settings.
+            showAodOverlay.value = true
+        }
+
+        val dataUri = intent.data
+        if (dataUri != null &&
+            dataUri.scheme.equals("vinyltune", ignoreCase = true) &&
+            dataUri.host.equals("deck", ignoreCase = true)
+        ) {
+            val imported = VinylModeManager.importDeckUri(dataUri.toString())
+            Toast.makeText(
+                this,
+                if (imported) "Custom Vinyl Deck imported" else "Invalid Vinyl Deck link",
+                Toast.LENGTH_SHORT
+            ).show()
+            intent.data = null
         }
     }
 

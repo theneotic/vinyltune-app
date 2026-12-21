@@ -319,7 +319,7 @@ fun QueueSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                itemsIndexed(queue) { index, song ->
+                itemsIndexed(queue, key = { index, song -> "q_${index}_${song.songId}" }) { index, song ->
                     val isCurrent = song.songId == currentSong?.songId
 
                     Surface(
@@ -426,15 +426,68 @@ fun QueueSheet(
                                 leadingIcon = { Icon(Icons.Rounded.PlaylistPlay, contentDescription = null) },
                                 onClick = {
                                     activeItemMenuIndex = null
+                                    val currentIdx = currentSong?.let { cur -> queue.indexOfFirst { it.songId == cur.songId } } ?: -1
+                                    val rawTarget = if (currentIdx >= 0) currentIdx + 1 else 0
+                                    val targetIndex = (if (index < rawTarget) rawTarget - 1 else rawTarget)
+                                        .coerceIn(0, (queue.size - 1).coerceAtLeast(0))
+                                    if (index != targetIndex) {
+                                        if (onReorderQueue != null) {
+                                            onReorderQueue(index, targetIndex)
+                                        } else {
+                                            service?.exoPlayer
+                                                ?.takeIf { index in 0 until it.mediaItemCount && targetIndex in 0 until it.mediaItemCount }
+                                                ?.moveMediaItem(index, targetIndex)
+                                        }
+                                    }
                                     Toast.makeText(context, "Playing next in rotation", Toast.LENGTH_SHORT).show()
                                 }
                             )
+                            if (!isLocked && index > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Up") },
+                                    leadingIcon = { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null) },
+                                    onClick = {
+                                        activeItemMenuIndex = null
+                                        val target = index - 1
+                                        if (onReorderQueue != null) {
+                                            onReorderQueue(index, target)
+                                        } else {
+                                            service?.exoPlayer
+                                                ?.takeIf { index in 0 until it.mediaItemCount && target in 0 until it.mediaItemCount }
+                                                ?.moveMediaItem(index, target)
+                                        }
+                                    }
+                                )
+                            }
+                            if (!isLocked && index < queue.lastIndex) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Down") },
+                                    leadingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null) },
+                                    onClick = {
+                                        activeItemMenuIndex = null
+                                        val target = index + 1
+                                        if (onReorderQueue != null) {
+                                            onReorderQueue(index, target)
+                                        } else {
+                                            service?.exoPlayer
+                                                ?.takeIf { index in 0 until it.mediaItemCount && target in 0 until it.mediaItemCount }
+                                                ?.moveMediaItem(index, target)
+                                        }
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Remove from Queue") },
                                 leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                                 onClick = {
                                     activeItemMenuIndex = null
-                                    onRemoveFromQueue?.invoke(index)
+                                    if (onRemoveFromQueue != null) {
+                                        onRemoveFromQueue(index)
+                                    } else {
+                                        service?.exoPlayer
+                                            ?.takeIf { index in 0 until it.mediaItemCount }
+                                            ?.removeMediaItem(index)
+                                    }
                                 }
                             )
                         }
