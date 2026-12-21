@@ -2417,6 +2417,25 @@ private fun StorageSubPage(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 14.dp))
 
+                    var showDialog by remember { mutableStateOf(false) }
+                    Button(
+                        onClick = { showDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Open Full Storage Manager (Locations, Limits & Breakdown)", fontSize = 12.sp)
+                    }
+                    if (showDialog) {
+                        StorageSettingsDialog(
+                            onDismiss = {
+                                showDialog = false
+                                onRefreshUsage()
+                            },
+                            storageManager = storageManager
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 14.dp))
+
                     Text("Automatic Cache Quota Limit", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                     Text("Auto-purges oldest playback audio cache when limit reached", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(10.dp))
