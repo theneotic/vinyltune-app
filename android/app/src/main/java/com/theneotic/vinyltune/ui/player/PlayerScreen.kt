@@ -1,8 +1,12 @@
 package com.theneotic.vinyltune.ui.player
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import coil3.SingletonImageLoader
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
@@ -45,6 +50,7 @@ import com.theneotic.vinyltune.core.audio.offload.AudioOutputResolver
 import com.theneotic.vinyltune.core.database.entity.SongEntity
 import com.theneotic.vinyltune.data.remote.canvas.CanvasArtworkRepository
 import com.theneotic.vinyltune.data.remote.lyrics.LyricsLine
+import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import com.theneotic.vinyltune.domain.model.NerdStats
 import com.theneotic.vinyltune.service.VinyltunePlaybackService
 import com.theneotic.vinyltune.ui.aod.AodPlayerScreen
@@ -65,7 +71,9 @@ import com.theneotic.vinyltune.vinyl.theme.VinylModeManager
 import com.theneotic.vinyltune.vinyl.ui.CustomVinylTurntable
 import com.theneotic.vinyltune.vinyl.ui.VinylCustomizationSheet
 import com.theneotic.vinyltune.vinyl.ui.VinylModeToggleSwitch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +128,14 @@ fun PlayerScreen(
     }
     var isMoreMenuOpen by remember { mutableStateOf(false) }
 
+    var isVideoMode by remember { mutableStateOf(false) }
+    var resolvedVideoId by remember { mutableStateOf<String?>(null) }
+    var isResolvingVideo by remember { mutableStateOf(false) }
+    var videoErrorMessage by remember { mutableStateOf<String?>(null) }
+    var videoStartSec by remember { mutableIntStateOf(0) }
+    val onlineMusicRepo = remember(context) { OnlineMusicRepository(context) }
+    val youtubeIdRegex = remember { Regex("^[A-Za-z0-9_-]{11}$") }
+
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var playbackPitch by remember { mutableFloatStateOf(1.0f) }
     var speedLabel by remember { mutableStateOf("45 RPM") }
@@ -154,10 +170,56 @@ fun PlayerScreen(
     var canvasVideoUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(song.songId) {
+        isVideoMode = false
+        resolvedVideoId = null
+        isResolvingVideo = false
+        videoErrorMessage = null
+        videoStartSec = 0
         try {
             val canvas = canvasRepo.resolveCanvas(song.title, song.artistName)
             canvasVideoUrl = canvas?.videoUrl
         } catch (_: Exception) {}
+    }
+
+    LaunchedEffect(isVideoMode, song.songId) {
+        if (!isVideoMode) {
+            isResolvingVideo = false
+            videoErrorMessage = null
+            return@LaunchedEffect
+        }
+        videoStartSec = (currentPositionMs / 1000L).toInt().coerceAtLeast(0)
+        isResolvingVideo = true
+        videoErrorMessage = null
+        resolvedVideoId = null
+
+        val directId = song.songId.takeIf { youtubeIdRegex.matches(it) }
+        val foundId = if (directId != null) {
+            directId
+        } else {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val query = "${song.title} ${song.artistName} official music video".trim()
+                    onlineMusicRepo.searchOnline(query)
+                        .firstOrNull { youtubeIdRegex.matches(it.songId) }
+                        ?.songId
+                }
+            }.getOrNull()
+        }
+
+        if (foundId != null) {
+            VinyltunePlaybackService.instance?.exoPlayer?.pause()
+            resolvedVideoId = foundId
+        } else {
+            videoErrorMessage = "Official music video unavailable for this track."
+        }
+        isResolvingVideo = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isVideoMode = false
+            resolvedVideoId = null
+        }
     }
 
     LaunchedEffect(song.coverUrl) {
@@ -245,7 +307,10 @@ fun PlayerScreen(
             SwipeAction.LIKE -> onToggleFavorite()
             SwipeAction.LYRICS -> if (appearance.showLyricsButton) showLyrics = true
             SwipeAction.QUEUE -> if (appearance.showQueueButton) showQueueSheet = true
-            SwipeAction.CLOSE -> onDismiss()
+            SwipeAction.CLOSE -> {
+                isVideoMode = false
+                onDismiss()
+            }
             SwipeAction.VOLUME_UP -> {
                 val target = (currentVolume + 1).coerceIn(streamMinVolume, streamMaxVolume)
                 currentVolume = target
@@ -467,7 +532,13 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                IconButton(
+                    onClick = {
+                        isVideoMode = false
+                        onDismiss()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "Collapse",
@@ -499,13 +570,99 @@ fun PlayerScreen(
                 )
             }
 
-            // Upper Center: Dual-Experience Stage (Vinyl Deck vs Modern Now-Playing Stage)
+            // Upper Center: Dual-Experience Stage (Video Mode vs Vinyl Deck vs Modern Now-Playing Stage)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                if (isVideoMode) {
+                    val videoShape = RoundedCornerShape(artworkRadius.coerceAtLeast(18.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(videoShape)
+                            .background(Color.Black)
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), videoShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            isResolvingVideo -> {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                    Text(
+                                        text = "Loading music video...",
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.78f)
+                                    )
+                                }
+                            }
+                            resolvedVideoId != null -> {
+                                EmbeddedYouTubeVideoPlayer(
+                                    videoId = resolvedVideoId!!,
+                                    startSec = videoStartSec,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            else -> {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VideocamOff,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Text(
+                                        text = videoErrorMessage ?: "Video unavailable for this track.",
+                                        fontSize = 13.sp,
+                                        color = Color.White.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Compact pill toggle to switch right back to audio mode
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.72f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                .clickable { isVideoMode = false }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = "Switch to audio",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "AUDIO",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = Color.White
+                            )
+                        }
+                    }
+                } else {
                 AnimatedContent(
                     targetState = experience.playerStyle,
                     label = "playerStyleTransition",
@@ -1187,6 +1344,7 @@ fun PlayerScreen(
                         }
                     }
                 }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1240,6 +1398,25 @@ fun PlayerScreen(
                             onDismissRequest = { isMoreMenuOpen = false },
                             modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                         ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (isVideoMode) "Switch to audio" else "Convert to video",
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (isVideoMode) Icons.Rounded.MusicNote else Icons.Rounded.OndemandVideo,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {
+                                    isMoreMenuOpen = false
+                                    isVideoMode = !isVideoMode
+                                }
+                            )
                             if (appearance.aodEnabled) {
                                 DropdownMenuItem(
                                     text = { Text("AOD Ambient Display", color = MaterialTheme.colorScheme.onSurface) },
@@ -1327,19 +1504,31 @@ fun PlayerScreen(
             ) {
                 val inlineLine = lyrics.lastOrNull { it.startTimeMs <= currentPositionMs }?.text
                 if (!inlineLine.isNullOrBlank()) {
-                    Text(
-                        text = inlineLine,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showLyrics = true }
-                            .padding(vertical = 4.dp)
-                    )
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = inlineLine,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Open lyrics",
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -1953,4 +2142,50 @@ fun PlayerScreen(
             )
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun EmbeddedYouTubeVideoPlayer(
+    videoId: String,
+    startSec: Int,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val embedUrl = remember(videoId, startSec) {
+        "https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&start=$startSec&playsinline=1&rel=0"
+    }
+    val webView = remember(context, videoId) {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            webChromeClient = WebChromeClient()
+            webViewClient = WebViewClient()
+        }
+    }
+
+    LaunchedEffect(webView, embedUrl) {
+        webView.loadUrl(embedUrl)
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                webView.loadUrl("about:blank")
+                webView.clearHistory()
+                webView.removeAllViews()
+                webView.destroy()
+            }
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = modifier
+    )
 }
