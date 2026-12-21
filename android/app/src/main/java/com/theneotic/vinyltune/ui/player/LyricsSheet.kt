@@ -84,8 +84,10 @@ fun LyricsSheet(
         mutableFloatStateOf((appearance.lyricsLineSpacingDp / 10f).coerceIn(1.0f, 2.2f))
     }
 
-    val activeIndex = remember(currentPositionMs, lyrics) {
-        val idx = lyrics.indexOfLast { it.startTimeMs <= currentPositionMs }
+    val lyricsOffsetMs by com.theneotic.vinyltune.data.settings.AppSettings.lyricsOffsetMs.collectAsState()
+    val effectiveLyricsPosMs = (currentPositionMs + lyricsOffsetMs).coerceAtLeast(0L)
+    val activeIndex = remember(effectiveLyricsPosMs, lyrics) {
+        val idx = lyrics.indexOfLast { it.startTimeMs <= effectiveLyricsPosMs }
         if (idx >= 0) idx else 0
     }
 
@@ -396,7 +398,7 @@ fun LyricsSheet(
                         verticalArrangement = Arrangement.spacedBy((16 * lineSpacingMultiplier).dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        itemsIndexed(lyrics) { index, line ->
+                        itemsIndexed(lyrics, key = { index, line -> "${index}_${line.startTimeMs}" }) { index, line ->
                             val isActive = index == activeIndex
 
                             val isVocalLane = appearance.lyricsVisualStyle == LyricsVisualStyle.VOCAL_BUBBLE_LANES

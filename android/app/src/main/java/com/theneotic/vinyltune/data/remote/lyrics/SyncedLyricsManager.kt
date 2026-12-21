@@ -130,40 +130,41 @@ class SyncedLyricsManager(private val context: Context) {
                     .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
                     .build()
 
-                val response = httpClient.newCall(request).execute()
-                val body = response.body?.string().orEmpty()
-                if (response.isSuccessful && body.isNotBlank()) {
-                    val array = JSONArray(body)
-                    for (i in 0 until array.length().coerceAtMost(10)) {
-                        val item = array.getJSONObject(i)
-                        val synced = item.optString("syncedLyrics", "")
-                        val plain = item.optString("plainLyrics", "")
-                        val hasWordSync = item.optBoolean("hasWordSync", false)
-                        val rawText = synced.ifBlank { plain }
-                        val cleanLines = rawText.lines()
-                            .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
-                            .filter { it.isNotBlank() }
-                        val preview = cleanLines.take(8).joinToString("\n")
+                httpClient.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (response.isSuccessful && body.isNotBlank()) {
+                        val array = JSONArray(body)
+                        for (i in 0 until array.length().coerceAtMost(10)) {
+                            val item = array.getJSONObject(i)
+                            val synced = item.optString("syncedLyrics", "")
+                            val plain = item.optString("plainLyrics", "")
+                            val hasWordSync = item.optBoolean("hasWordSync", false)
+                            val rawText = synced.ifBlank { plain }
+                            val cleanLines = rawText.lines()
+                                .map { it.replace(Regex("""\[\d{2}:\d{2}\.\d{2,3}\]"""), "").trim() }
+                                .filter { it.isNotBlank() }
+                            val preview = cleanLines.take(8).joinToString("\n")
 
-                        results.add(
-                            LyricsSearchResult(
-                                id = item.optString("id", i.toString()),
-                                providerName = if (hasWordSync) "BetterLyrics" else "LrcLib",
-                                trackName = item.optString("trackName", item.optString("name", "Unknown")),
-                                artistName = item.optString("artistName", "Unknown"),
-                                albumName = item.optString("albumName").takeIf { it.isNotBlank() },
-                                durationSec = item.optInt("duration", 0),
-                                isSynced = synced.isNotBlank(),
-                                isLineSynced = synced.isNotBlank(),
-                                isWordSynced = hasWordSync,
-                                lineCount = cleanLines.size,
-                                characterCount = cleanLines.sumOf { it.length },
+                            results.add(
+                                LyricsSearchResult(
+                                    id = item.optString("id", i.toString()),
+                                    providerName = if (hasWordSync) "BetterLyrics" else "LrcLib",
+                                    trackName = item.optString("trackName", item.optString("name", "Unknown")),
+                                    artistName = item.optString("artistName", "Unknown"),
+                                    albumName = item.optString("albumName").takeIf { it.isNotBlank() },
+                                    durationSec = item.optInt("duration", 0),
+                                    isSynced = synced.isNotBlank(),
+                                    isLineSynced = synced.isNotBlank(),
+                                    isWordSynced = hasWordSync,
+                                    lineCount = cleanLines.size,
+                                    characterCount = cleanLines.sumOf { it.length },
                                 preview = preview,
                                 syncedLyrics = synced.ifBlank { null },
                                 plainLyrics = plain.ifBlank { null }
                             )
                         )
                     }
+                }
                 }
             } catch (e: Exception) {
                 GlobalLog.append(android.util.Log.WARN, "Lyrics", "LrcLib fallback error: ${e.message}")
@@ -238,8 +239,15 @@ class SyncedLyricsManager(private val context: Context) {
         if (cacheFile.exists()) {
             try {
                 val cachedContent = cacheFile.readText()
-                return@withContext JSONObject(cachedContent)
-            } catch (ignored: Exception) {}
+                // Self-heal poisoned cache entries written before placeholder filtering.
+                if (cachedContent.contains("NO LYRICS FOUND", ignoreCase = true)) {
+                    cacheFile.delete()
+                } else {
+                    return@withContext JSONObject(cachedContent)
+                }
+            } catch (ignored: Exception) {
+                runCatching { cacheFile.delete() }
+            }
         }
 
         // 0. Installed .vinyl / .arch Module lyrics providers (highest priority when enabled)
@@ -278,7 +286,12 @@ class SyncedLyricsManager(private val context: Context) {
 
             if (providerMatch != null) {
                 val (providerName, rawLyrics) = providerMatch
-                val parsedLines = parseLrc(rawLyrics)
+                val parsed = parseLrcLines(rawLyrics)
+                val parsedLines = JSONArray().apply {
+                    parsed.forEach { ln ->
+                        put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+                    }
+                }
 
                 val result = JSONObject().apply {
                     put("hasSynced", parsedLines.length() > 0)
@@ -289,7 +302,9 @@ class SyncedLyricsManager(private val context: Context) {
                     put("provider", providerName)
                 }
 
-                cacheFile.writeText(result.toString())
+                if (parsedLines.length() > 0 || rawLyrics.isNotBlank()) {
+                    cacheFile.writeText(result.toString())
+                }
                 GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched lyrics from $providerName for: $title ($artist)")
                 return@withContext result
             }
@@ -309,28 +324,29 @@ class SyncedLyricsManager(private val context: Context) {
                 .header("User-Agent", "Vinyltune/11.9.5 (Android; Kotlin)")
                 .build()
 
-            val response = httpClient.newCall(request).execute()
-            val body = response.body?.string().orEmpty()
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
 
-            if (response.isSuccessful && body.isNotBlank()) {
-                val json = JSONObject(body)
-                val syncedLyricsRaw = json.optString("syncedLyrics", "")
-                val plainLyrics = json.optString("plainLyrics", "")
-                val parsedLines = parseLrc(syncedLyricsRaw)
+                if (response.isSuccessful && body.isNotBlank()) {
+                    val json = JSONObject(body)
+                    val syncedLyricsRaw = json.optString("syncedLyrics", "")
+                    val plainLyrics = json.optString("plainLyrics", "")
+                    val parsedLines = parseLrc(syncedLyricsRaw)
 
-                if (parsedLines.length() > 0 || plainLyrics.isNotBlank()) {
-                    val result = JSONObject().apply {
-                        put("hasSynced", parsedLines.length() > 0)
-                        put("plain", plainLyrics)
-                        put("lines", parsedLines)
-                        put("trackName", json.optString("trackName", title))
-                        put("artistName", json.optString("artistName", artist))
-                        put("provider", "LrcLib")
+                    if (parsedLines.length() > 0 || plainLyrics.isNotBlank()) {
+                        val result = JSONObject().apply {
+                            put("hasSynced", parsedLines.length() > 0)
+                            put("plain", plainLyrics)
+                            put("lines", parsedLines)
+                            put("trackName", json.optString("trackName", title))
+                            put("artistName", json.optString("artistName", artist))
+                            put("provider", "LrcLib")
+                        }
+
+                        cacheFile.writeText(result.toString())
+                        GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via LrcLib: $title ($artist)")
+                        return@withContext result
                     }
-
-                    cacheFile.writeText(result.toString())
-                    GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via LrcLib: $title ($artist)")
-                    return@withContext result
                 }
             }
         } catch (e: Exception) {
@@ -340,19 +356,25 @@ class SyncedLyricsManager(private val context: Context) {
         // 3. Fallback: Search online with duration matching
         try {
             val searchResults = searchOnlineLyrics("$cleanTitle $cleanArtist")
+                .filterNot { it.trackName.contains("NO LYRICS FOUND", ignoreCase = true) }
             val bestCandidate = if (durationSec > 0) {
                 searchResults
-                    .filter { it.isSynced && it.syncedLyrics != null }
+                    .filter { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
                     .minByOrNull { kotlin.math.abs(it.durationSec - durationSec) }
-                    ?: searchResults.firstOrNull { it.isSynced && it.syncedLyrics != null }
-                    ?: searchResults.firstOrNull()
+                    ?: searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
+                    ?: searchResults.firstOrNull { !it.plainLyrics.isNullOrBlank() }
             } else {
-                searchResults.firstOrNull { it.isSynced && it.syncedLyrics != null } ?: searchResults.firstOrNull()
+                searchResults.firstOrNull { it.isSynced && !it.syncedLyrics.isNullOrBlank() }
+                    ?: searchResults.firstOrNull { !it.plainLyrics.isNullOrBlank() }
             }
 
             if (bestCandidate != null) {
                 val syncedRaw = bestCandidate.syncedLyrics.orEmpty()
-                val parsedLines = parseLrc(syncedRaw)
+                val parsedLines = JSONArray().apply {
+                    parseLrcLines(syncedRaw).forEach { ln ->
+                        put(JSONObject().put("timeMs", ln.startTimeMs).put("text", ln.text))
+                    }
+                }
                 val result = JSONObject().apply {
                     put("hasSynced", parsedLines.length() > 0)
                     put("plain", bestCandidate.plainLyrics.orEmpty())
@@ -362,7 +384,9 @@ class SyncedLyricsManager(private val context: Context) {
                     put("provider", bestCandidate.providerName)
                 }
 
-                cacheFile.writeText(result.toString())
+                if (parsedLines.length() > 0 || !bestCandidate.plainLyrics.isNullOrBlank()) {
+                    cacheFile.writeText(result.toString())
+                }
                 GlobalLog.append(android.util.Log.INFO, "Lyrics", "Fetched synced lyrics via fallback: ${bestCandidate.trackName}")
                 return@withContext result
             }
