@@ -613,8 +613,64 @@ fun LibraryScreen(
                                 text = "Spotify Playlists",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             )
-                            TextButton(onClick = { loadSpotifyPlaylists() }) {
-                                Text(if (isLoadingSpotify) "Syncing…" else "Refresh")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (spotifyLoggedIn) {
+                                    TextButton(
+                                        onClick = {
+                                            actionFeedbackText = "Importing Spotify Liked Songs…"
+                                            scope.launch(Dispatchers.IO) {
+                                                val tracksArr = runCatching { spotifyAuth.fetchLikedSongs() }.getOrNull() ?: org.json.JSONArray()
+                                                val playlistId = "spotify_liked_songs"
+                                                val songEntities = mutableListOf<SongEntity>()
+                                                val crossRefs = mutableListOf<com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef>()
+                                                for (i in 0 until tracksArr.length()) {
+                                                    val t = tracksArr.optJSONObject(i) ?: continue
+                                                    val tid = "spotify_${t.optString("id", "${playlistId}_$i")}"
+                                                    songEntities.add(
+                                                        SongEntity(
+                                                            songId = tid,
+                                                            title = t.optString("title", "Unknown Track"),
+                                                            artistId = null,
+                                                            artistName = t.optString("artist", "Unknown Artist"),
+                                                            albumTitle = t.optString("album").takeIf { it.isNotBlank() },
+                                                            durationMs = t.optLong("durationMs", 0L),
+                                                            coverUrl = t.optString("coverUrl").takeIf { it.isNotBlank() },
+                                                            audioUrl = t.optString("previewUrl").takeIf { it.isNotBlank() },
+                                                            inLibrary = true,
+                                                            isLiked = true,
+                                                        )
+                                                    )
+                                                    crossRefs.add(
+                                                        com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef(
+                                                            playlistId = playlistId,
+                                                            songId = tid,
+                                                            position = i,
+                                                        )
+                                                    )
+                                                }
+                                                db.playlistDao().upsertPlaylist(
+                                                    PlaylistEntity(
+                                                        playlistId = playlistId,
+                                                        name = "Spotify Liked Songs",
+                                                        description = "Imported Liked Songs (${songEntities.size} tracks)",
+                                                    )
+                                                )
+                                                if (songEntities.isNotEmpty()) {
+                                                    db.songDao().upsertSongsPreservingUserState(songEntities)
+                                                    db.playlistDao().addSongsToPlaylist(crossRefs)
+                                                }
+                                                withContext(Dispatchers.Main) {
+                                                    actionFeedbackText = "Imported Spotify Liked Songs (${songEntities.size} tracks)"
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Text("Import Liked")
+                                    }
+                                }
+                                TextButton(onClick = { loadSpotifyPlaylists() }) {
+                                    Text(if (isLoadingSpotify) "Syncing…" else "Refresh")
+                                }
                             }
                         }
                         if (spotifyPlaylists.isEmpty()) {
