@@ -115,38 +115,16 @@ fun MiniPlayer(
         label = "playScale"
     )
 
+    val isGlassMini = appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS ||
+        appearance.miniPlayerStyle == MiniPlayerStyle.BC_GLASS_PILL
+    val isLightMini = appearance.themeMode == ThemeMode.LIGHT
+    val miniShape = if (isGlassMini) com.theneotic.vinyltune.ui.component.ContinuousCornerShape(50) else RoundedCornerShape(miniCorner)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = outerHorizontalPad + edgeBiasPad, end = outerHorizontalPad, top = 4.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (isGlowEnabled) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(68.dp)
-                    .drawWithCache {
-                        val w = size.width
-                        val h = size.height
-                        val leftGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.35f), primaryColor.copy(alpha = 0.10f), Color.Transparent),
-                            center = Offset(w * 0.2f, h * 0.5f),
-                            radius = w * 0.5f
-                        )
-                        val rightGlow = Brush.radialGradient(
-                            colors = listOf(primaryColor.copy(alpha = 0.25f), Color.Transparent),
-                            center = Offset(w * 0.8f, h * 0.5f),
-                            radius = w * 0.5f
-                        )
-                        onDrawBehind {
-                            drawRect(leftGlow)
-                            drawRect(rightGlow)
-                        }
-                    }
-            )
-        }
-
         Box(
             modifier = Modifier
                 .offset {
@@ -212,11 +190,8 @@ fun MiniPlayer(
                     )
                 }
         ) {
-            val isGlassMini = appearance.baseDesignLanguage == BaseDesignLanguage.FROSTED_GLASS ||
-                appearance.miniPlayerStyle == MiniPlayerStyle.BC_GLASS_PILL
-            val isLightMini = appearance.themeMode == ThemeMode.LIGHT
             Surface(
-                shape = if (isGlassMini) com.theneotic.vinyltune.ui.component.ContinuousCornerShape(50) else RoundedCornerShape(miniCorner),
+                shape = miniShape,
                 color = when {
                     appearance.miniPlayerStyle == MiniPlayerStyle.ML_EXPRESSIVE_COOKIE ->
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
@@ -254,7 +229,32 @@ fun MiniPlayer(
                         onExpandPlayer()
                     }
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (isGlowEnabled) {
+                                Modifier.drawWithCache {
+                                    val w = size.width
+                                    val h = size.height
+                                    val leftGlow = Brush.radialGradient(
+                                        colors = listOf(primaryColor.copy(alpha = 0.24f), Color.Transparent),
+                                        center = Offset(w * 0.18f, h * 0.5f),
+                                        radius = w * 0.55f
+                                    )
+                                    val rightGlow = Brush.radialGradient(
+                                        colors = listOf(primaryColor.copy(alpha = 0.14f), Color.Transparent),
+                                        center = Offset(w * 0.85f, h * 0.5f),
+                                        radius = w * 0.45f
+                                    )
+                                    onDrawBehind {
+                                        drawRect(leftGlow)
+                                        drawRect(rightGlow)
+                                    }
+                                }
+                            } else Modifier
+                        )
+                ) {
                     if (appearance.miniPlayerStyle == MiniPlayerStyle.EXPANDABLE_DRAWER) {
                         Box(
                             modifier = Modifier
