@@ -2402,6 +2402,14 @@ private fun IntegrationsSubPage(
     var isReloadingSpotify by remember { mutableStateOf(false) }
     var spotifyReloadFeedback by remember { mutableStateOf<String?>(null) }
 
+    val appleAuth = remember { com.theneotic.vinyltune.data.remote.auth.AppleMusicAuthManager(context) }
+    var isAppleLoggedIn by remember { mutableStateOf(appleAuth.isLoggedIn()) }
+    val applePrefs = remember { context.getSharedPreferences("vinyltune_apple_music_prefs", Context.MODE_PRIVATE) }
+    var showApplePlaylistsInLibrary by remember { mutableStateOf(applePrefs.getBoolean("show_playlists_in_library", true)) }
+    var isReloadingApple by remember { mutableStateOf(false) }
+    var appleReloadFeedback by remember { mutableStateOf<String?>(null) }
+    var showAppleTokenDialog by remember { mutableStateOf(false) }
+
     LazyColumn(
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -2628,6 +2636,114 @@ private fun IntegrationsSubPage(
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
                             Text("Reload Playlists", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Apple Music Account & Library Card
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Apple Music Account Sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+                            Text(if (isAppleLoggedIn) "Connected (${appleAuth.getStorefront().uppercase()})" else "Not connected", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Button(
+                            onClick = {
+                                (context as? android.app.Activity)?.let { act ->
+                                    if (!isAppleLoggedIn) {
+                                        appleAuth.launchLoginDialog(act) { success, msg ->
+                                            isAppleLoggedIn = success
+                                            appleReloadFeedback = msg
+                                        }
+                                    } else {
+                                        appleAuth.logout()
+                                        isAppleLoggedIn = false
+                                        appleReloadFeedback = "Disconnected"
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (isAppleLoggedIn) MaterialTheme.colorScheme.error else Color(0xFFFA243C))
+                        ) {
+                            Text(if (isAppleLoggedIn) "Disconnect" else "Connect", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Show Playlists in Library", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                            Text("Display synced Apple Music playlists alongside your library", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = showApplePlaylistsInLibrary,
+                            onCheckedChange = {
+                                showApplePlaylistsInLibrary = it
+                                applePrefs.edit().putBoolean("show_playlists_in_library", it).apply()
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = appleReloadFeedback ?: appleAuth.lastError ?: if (isAppleLoggedIn) "Ready to sync playlists" else "Connect or paste token",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { showAppleTokenDialog = true }) {
+                                Text("Token", fontSize = 12.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        isReloadingApple = true
+                                        appleReloadFeedback = "Reloading Apple Music playlists…"
+                                        val result = runCatching { appleAuth.fetchLibraryPlaylists() }
+                                        isReloadingApple = false
+                                        appleReloadFeedback = result.fold(
+                                            onSuccess = { arr ->
+                                                if (arr.length() == 0 && !appleAuth.lastError.isNullOrBlank()) {
+                                                    appleAuth.lastError
+                                                } else {
+                                                    "Synced ${arr.length()} playlists"
+                                                }
+                                            },
+                                            onFailure = { err -> "Reload failed: ${err.message ?: "unknown error"}" }
+                                        )
+                                    }
+                                },
+                                enabled = isAppleLoggedIn && !isReloadingApple,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (isReloadingApple) {
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                }
+                                Text("Reload", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -2883,6 +2999,51 @@ private fun IntegrationsSubPage(
                 isListenBrainzConnected = true
                 listenBrainzUsername = uname
                 showListenBrainzDialog = false
+            }
+        )
+    }
+
+    if (showAppleTokenDialog) {
+        var tokenInput by remember { mutableStateOf(appleAuth.getMediaUserToken()) }
+        var storefrontInput by remember { mutableStateOf(appleAuth.getStorefront()) }
+        AlertDialog(
+            onDismissRequest = { showAppleTokenDialog = false },
+            title = { Text("Apple Music Token") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Paste your media-user-token cookie from music.apple.com if WebView login is unavailable.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text("media-user-token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = storefrontInput,
+                        onValueChange = { storefrontInput = it },
+                        label = { Text("Storefront (e.g. us, in, gb)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        appleAuth.setManualToken(tokenInput, storefrontInput)
+                        isAppleLoggedIn = appleAuth.isLoggedIn()
+                        appleReloadFeedback = if (isAppleLoggedIn) "Token saved" else appleAuth.lastError
+                        showAppleTokenDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAppleTokenDialog = false }) { Text("Cancel") }
             }
         )
     }
