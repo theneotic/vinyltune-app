@@ -11,8 +11,8 @@ android {
         applicationId "com.theneotic.vinyltune"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5603
-        versionName "5.6.3"
+        versionCode 5604
+        versionName "5.6.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "LASTFM_API_KEY", "\"\""
         buildConfigField "String", "LASTFM_SECRET", "\"\""
