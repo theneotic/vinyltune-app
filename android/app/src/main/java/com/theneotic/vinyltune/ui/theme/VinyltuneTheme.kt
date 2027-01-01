@@ -6,6 +6,9 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -31,12 +34,22 @@ fun isLight(color: Color): Boolean {
     return luminance > 0.5f
 }
 
-fun generateMonetSurface(baseTone: Color, seedColor: Color, tintFactor: Float = 0.06f): Color {
+fun generateMonetSurface(baseTone: Color, seedColor: Color, tintFactor: Float = 0.14f): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(seedColor.toArgb(), hsv)
-    hsv[1] = (hsv[1] * 0.15f).coerceIn(0.02f, 0.09f)
+    hsv[1] = (hsv[1] * 0.45f).coerceIn(0.18f, 0.55f)
+    hsv[2] = hsv[2].coerceIn(0.32f, 0.72f)
     val mutedSeed = Color(android.graphics.Color.HSVToColor(hsv))
     return blendColors(baseTone, mutedSeed, tintFactor)
+}
+
+private fun deriveTertiary(primary: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(primary.toArgb(), hsv)
+    hsv[0] = (hsv[0] + 38f) % 360f
+    hsv[1] = (hsv[1] * 0.85f).coerceIn(0.28f, 0.78f)
+    hsv[2] = hsv[2].coerceIn(0.68f, 0.88f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 private fun loadCustomFontFamily(context: Context, uriStr: String?): FontFamily? {
@@ -85,7 +98,7 @@ fun VinyltuneTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val effectivePrimary = if (appearance.dynamicAlbumColorsEnabled && dynamicColor != null) {
+    val targetPrimary = if (appearance.dynamicAlbumColorsEnabled && dynamicColor != null) {
         ColorExtractor.ensureComfortableThemeColor(dynamicColor)
     } else {
         appearance.customColorHex?.let {
@@ -93,46 +106,69 @@ fun VinyltuneTheme(
         } ?: appearance.accentPalette.primaryColor
     }
 
+    val effectivePrimary by animateColorAsState(
+        targetValue = targetPrimary,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "dynamic_primary"
+    )
+    val effectiveTertiary = deriveTertiary(effectivePrimary)
+    val isOled = appearance.themeMode == ThemeMode.OLED_BLACK
     val onPrimaryColor = if (isLight(effectivePrimary)) PureBlack else Color.White
 
     val darkColors = darkColorScheme(
         primary = effectivePrimary,
         onPrimary = onPrimaryColor,
-        primaryContainer = blendColors(Color(0xFF1B212D), effectivePrimary, 0.25f),
-        onPrimaryContainer = blendColors(Color.White, effectivePrimary, 0.85f),
-        secondary = effectivePrimary.copy(alpha = 0.90f),
+        primaryContainer = blendColors(Color(0xFF171A21), effectivePrimary, 0.34f),
+        onPrimaryContainer = blendColors(Color.White, effectivePrimary, 0.55f),
+        secondary = blendColors(effectivePrimary, Color.White, 0.16f),
         onSecondary = onPrimaryColor,
-        secondaryContainer = blendColors(Color(0xFF161B24), effectivePrimary, 0.20f),
-        onSecondaryContainer = effectivePrimary,
-        background = if (appearance.themeMode == ThemeMode.OLED_BLACK) PureBlack else generateMonetSurface(Color(0xFF0F1115), effectivePrimary, 0.05f),
+        secondaryContainer = blendColors(Color(0xFF15181F), effectivePrimary, 0.24f),
+        onSecondaryContainer = blendColors(Color.White, effectivePrimary, 0.70f),
+        tertiary = effectiveTertiary,
+        onTertiary = if (isLight(effectiveTertiary)) PureBlack else Color.White,
+        tertiaryContainer = blendColors(Color(0xFF171A21), effectiveTertiary, 0.28f),
+        onTertiaryContainer = blendColors(Color.White, effectiveTertiary, 0.70f),
+        background = if (isOled) PureBlack else generateMonetSurface(Color(0xFF0C0E12), effectivePrimary, 0.14f),
         onBackground = TextPrimary,
-        surface = if (appearance.themeMode == ThemeMode.OLED_BLACK) Color(0xFF0C0E12) else generateMonetSurface(Color(0xFF14171E), effectivePrimary, 0.08f),
+        surface = if (isOled) generateMonetSurface(Color(0xFF08090C), effectivePrimary, 0.10f) else generateMonetSurface(Color(0xFF101319), effectivePrimary, 0.18f),
         onSurface = TextPrimary,
-        surfaceVariant = if (appearance.themeMode == ThemeMode.OLED_BLACK) Color(0xFF151820) else generateMonetSurface(Color(0xFF1D212A), effectivePrimary, 0.12f),
-        onSurfaceVariant = TextSecondary,
-        surfaceContainer = if (appearance.themeMode == ThemeMode.OLED_BLACK) Color(0xFF181C26) else generateMonetSurface(Color(0xFF222733), effectivePrimary, 0.15f),
-        surfaceContainerHigh = if (appearance.themeMode == ThemeMode.OLED_BLACK) Color(0xFF1F2430) else generateMonetSurface(Color(0xFF272D3A), effectivePrimary, 0.18f),
-        outline = generateMonetSurface(Color(0xFF333B4A), effectivePrimary, 0.20f)
+        surfaceVariant = if (isOled) generateMonetSurface(Color(0xFF12151C), effectivePrimary, 0.18f) else generateMonetSurface(Color(0xFF181C24), effectivePrimary, 0.24f),
+        onSurfaceVariant = blendColors(TextSecondary, effectivePrimary, 0.12f),
+        surfaceContainerLowest = if (isOled) PureBlack else generateMonetSurface(Color(0xFF090B0E), effectivePrimary, 0.10f),
+        surfaceContainerLow = if (isOled) generateMonetSurface(Color(0xFF0E1015), effectivePrimary, 0.14f) else generateMonetSurface(Color(0xFF13171F), effectivePrimary, 0.20f),
+        surfaceContainer = if (isOled) generateMonetSurface(Color(0xFF14171F), effectivePrimary, 0.18f) else generateMonetSurface(Color(0xFF191E28), effectivePrimary, 0.24f),
+        surfaceContainerHigh = if (isOled) generateMonetSurface(Color(0xFF1A1E28), effectivePrimary, 0.22f) else generateMonetSurface(Color(0xFF202633), effectivePrimary, 0.28f),
+        surfaceContainerHighest = if (isOled) generateMonetSurface(Color(0xFF222734), effectivePrimary, 0.26f) else generateMonetSurface(Color(0xFF272F3F), effectivePrimary, 0.32f),
+        outline = generateMonetSurface(Color(0xFF333B4A), effectivePrimary, 0.28f),
+        outlineVariant = generateMonetSurface(Color(0xFF262C38), effectivePrimary, 0.22f)
     )
 
     val lightColors = lightColorScheme(
         primary = effectivePrimary,
         onPrimary = onPrimaryColor,
-        primaryContainer = blendColors(Color(0xFFEEF2F9), effectivePrimary, 0.22f),
-        onPrimaryContainer = effectivePrimary,
-        secondary = effectivePrimary.copy(alpha = 0.88f),
+        primaryContainer = blendColors(Color(0xFFF3F5F8), effectivePrimary, 0.28f),
+        onPrimaryContainer = blendColors(Color.Black, effectivePrimary, 0.72f),
+        secondary = blendColors(effectivePrimary, Color.Black, 0.10f),
         onSecondary = onPrimaryColor,
-        secondaryContainer = blendColors(Color(0xFFE5EAF3), effectivePrimary, 0.18f),
-        onSecondaryContainer = effectivePrimary,
-        background = generateMonetSurface(Color(0xFFF7F8FA), effectivePrimary, 0.06f),
+        secondaryContainer = blendColors(Color(0xFFECEFF4), effectivePrimary, 0.22f),
+        onSecondaryContainer = blendColors(Color.Black, effectivePrimary, 0.72f),
+        tertiary = effectiveTertiary,
+        onTertiary = if (isLight(effectiveTertiary)) PureBlack else Color.White,
+        tertiaryContainer = blendColors(Color(0xFFF2F4F7), effectiveTertiary, 0.24f),
+        onTertiaryContainer = blendColors(Color.Black, effectiveTertiary, 0.72f),
+        background = generateMonetSurface(Color(0xFFF8F9FB), effectivePrimary, 0.10f),
         onBackground = Color(0xFF141416),
-        surface = generateMonetSurface(Color.White, effectivePrimary, 0.04f),
+        surface = generateMonetSurface(Color.White, effectivePrimary, 0.08f),
         onSurface = Color(0xFF141416),
-        surfaceVariant = generateMonetSurface(Color(0xFFEFF1F4), effectivePrimary, 0.10f),
-        onSurfaceVariant = Color(0xFF5F6368),
-        surfaceContainer = generateMonetSurface(Color(0xFFECEEF2), effectivePrimary, 0.08f),
-        surfaceContainerHigh = generateMonetSurface(Color(0xFFE5E8EE), effectivePrimary, 0.10f),
-        outline = generateMonetSurface(Color(0xFFDFE2E6), effectivePrimary, 0.15f)
+        surfaceVariant = generateMonetSurface(Color(0xFFECEFF3), effectivePrimary, 0.16f),
+        onSurfaceVariant = Color(0xFF5A5E66),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = generateMonetSurface(Color(0xFFF4F6F9), effectivePrimary, 0.10f),
+        surfaceContainer = generateMonetSurface(Color(0xFFECEFF4), effectivePrimary, 0.14f),
+        surfaceContainerHigh = generateMonetSurface(Color(0xFFE5E9F0), effectivePrimary, 0.18f),
+        surfaceContainerHighest = generateMonetSurface(Color(0xFFDEE3EC), effectivePrimary, 0.22f),
+        outline = generateMonetSurface(Color(0xFFD0D6E0), effectivePrimary, 0.22f),
+        outlineVariant = generateMonetSurface(Color(0xFFE2E6EE), effectivePrimary, 0.16f)
     )
 
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -146,11 +182,14 @@ fun VinyltuneTheme(
             if (start <= end) hour in start until end else (hour >= start || hour < end)
         }
     }
+    val hasDynamicTrackColor = appearance.dynamicAlbumColorsEnabled && dynamicColor != null
     val colorScheme = when (appearance.themeMode) {
         ThemeMode.LIGHT -> if (appearance.scheduledDarkMode && isScheduledDark) darkColors else lightColors
         ThemeMode.SCHEDULED -> if (isScheduledDark) darkColors else lightColors
         ThemeMode.SYSTEM_DYNAMIC -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (hasDynamicTrackColor) {
+                if (isSystemDark) darkColors else lightColors
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (isSystemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             } else {
                 if (isSystemDark) darkColors else lightColors
@@ -178,9 +217,9 @@ fun VinyltuneTheme(
             val window = (view.context as? Activity)?.window
             window?.let {
                 @Suppress("DEPRECATION")
-                it.statusBarColor = colorScheme.background.toArgb()
+                it.statusBarColor = android.graphics.Color.TRANSPARENT
                 @Suppress("DEPRECATION")
-                it.navigationBarColor = colorScheme.background.toArgb()
+                it.navigationBarColor = android.graphics.Color.TRANSPARENT
                 val isLightMode = (appearance.themeMode == ThemeMode.LIGHT && !(appearance.scheduledDarkMode && isScheduledDark)) ||
                     (appearance.themeMode == ThemeMode.SCHEDULED && !isScheduledDark) ||
                     (appearance.themeMode == ThemeMode.SYSTEM_DYNAMIC && !isSystemDark)

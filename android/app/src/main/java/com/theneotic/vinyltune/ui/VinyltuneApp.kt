@@ -166,34 +166,42 @@ fun VinyltuneApp(
         } catch (_: Exception) {}
     }
 
-    // Dynamic Theme extraction from currently playing song's artwork
-    LaunchedEffect(currentSong?.coverUrl, currentSong?.localFilePath, appearance.dynamicAlbumColorsEnabled) {
-        if (appearance.dynamicAlbumColorsEnabled && currentSong != null) {
-            val extracted = ColorExtractor.extractPrimaryColor(context, currentSong?.coverUrl, currentSong?.localFilePath)
-            dynamicTrackColor = extracted
-        } else {
+    // Dynamic Theme extraction from currently playing song's artwork (single pass feeds both app theme & vinyl palette)
+    LaunchedEffect(currentSong?.songId, currentSong?.coverUrl, currentSong?.localFilePath, appearance.dynamicAlbumColorsEnabled) {
+        val song = currentSong
+        if (song == null) {
             dynamicTrackColor = null
-        }
-    }
-
-    // Extract Vinyl palette bitmap from current track cover for mini-player & studio
-    LaunchedEffect(currentSong?.coverUrl) {
-        val url = currentSong?.coverUrl
-        if (url.isNullOrBlank()) {
             currentCoverBitmap = null
             vinylPalette = VinylPaletteColors()
             return@LaunchedEffect
         }
-        val bmp = runCatching {
-            val loader = SingletonImageLoader.get(context)
-            val req = ImageRequest.Builder(context)
-                .data(url)
-                .allowHardware(false)
-                .build()
-            loader.execute(req).image?.toBitmap()
-        }.getOrNull()
+        val url = song.coverUrl
+        val bmp = if (!url.isNullOrBlank()) {
+            runCatching {
+                val loader = SingletonImageLoader.get(context)
+                val req = ImageRequest.Builder(context)
+                    .data(url)
+                    .allowHardware(false)
+                    .size(256)
+                    .build()
+                loader.execute(req).image?.toBitmap()
+            }.getOrNull()
+        } else null
         currentCoverBitmap = bmp
         vinylPalette = AlbumVinylPalette.extract(bmp)
+
+        if (appearance.dynamicAlbumColorsEnabled) {
+            val extracted = if (bmp != null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    ColorExtractor.extractThemeColorFromBitmap(bmp)
+                }
+            } else {
+                ColorExtractor.extractPrimaryColor(context, url, song.localFilePath)
+            }
+            dynamicTrackColor = extracted
+        } else {
+            dynamicTrackColor = null
+        }
     }
 
     // Synchronized lyrics auto-fetching on track change
