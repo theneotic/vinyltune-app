@@ -1,10 +1,12 @@
 package com.theneotic.vinyltune.core.download
 
 import android.content.Context
+import android.net.Uri
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.database.entity.DownloadEntity
 import com.theneotic.vinyltune.core.logcat.GlobalLog
 import com.theneotic.vinyltune.data.Http
+import com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -15,24 +17,32 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * High-speed download manager backed by VinylTune's shared HTTP/2 OkHttp pool:
- * - SupervisorJob so a failed track never cancels other downloads
- * - 4-way parallel HTTP Range downloads when server supports Accept-Ranges & file >= 1 MiB
- * - 64 KiB buffered I/O fallback with throttled (500ms) SQLite progress updates
+ * High-speed download manager backed by Vinyltune's shared HTTP/2 OkHttp pool:
+ * - Bounded track concurrency (Semaphore) so playlist downloads don't starve sockets
+ * - Zero-round-trip `clen` detection for googlevideo URLs + `Range: bytes=0-0` probe fallback
+ *   (avoids rejected `HEAD` requests that forced slow single-stream fallbacks)
+ * - Adaptive 4..8-way parallel HTTP Range downloads with per-chunk retry & backoff
+ * - 256 KiB read + 512 KiB staged sequential FileChannel writes (minimal syscalls on flash)
+ * - Smooth 250ms throttled SQLite progress updates + best-effort ID3/MP4/FLAC tagging
  */
 class VinyltuneDownloadManager(
     private val context: Context,
@@ -40,10 +50,12 @@ class VinyltuneDownloadManager(
 ) {
     private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val trackSemaphore = Semaphore(MAX_CONCURRENT_TRACKS)
+    private val onlineRepo by lazy { OnlineMusicRepository(context) }
 
     private val httpClient = Http.client.newBuilder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .build()
 
     private val downloadsDir: File
@@ -77,6 +89,9 @@ class VinyltuneDownloadManager(
         else -> "m4a"
     }
 
+    private fun extractQueryParam(url: String, key: String): String? =
+        runCatching { Uri.parse(url).getQueryParameter(key) }.getOrNull()
+
     fun startDownload(
         songId: String,
         audioUrl: String,
@@ -89,23 +104,7 @@ class VinyltuneDownloadManager(
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
             var tempFile: File? = null
             try {
-                GlobalLog.append(android.util.Log.INFO, "DownloadManager", "Starting download: $title by $artistName")
-
-                var effectiveUrl = audioUrl.trim()
-                if (effectiveUrl.isBlank() || effectiveUrl.contains("youtube.com") || effectiveUrl.contains("youtu.be")) {
-                    val repo = com.theneotic.vinyltune.data.remote.online.OnlineMusicRepository(context)
-                    val resolved = repo.resolveStreamUrl(songId)
-                    if (!resolved.isNullOrBlank()) effectiveUrl = resolved
-                }
-                if (effectiveUrl.isBlank()) {
-                    throw IllegalStateException("Unable to resolve valid audio stream URL for $songId")
-                }
-
-                val (supportsRanges, contentLength, contentType) = probeRangeSupport(effectiveUrl)
-                val ext = resolveExtension(effectiveUrl, contentType)
-                val targetFile = File(downloadsDir, "$safeId.$ext")
-                tempFile = File(downloadsDir, "$safeId.$ext.tmp")
-
+                // Register queued row immediately so UI reflects intent before semaphore slot opens.
                 database.downloadDao().upsertDownload(
                     DownloadEntity(
                         songId = songId,
@@ -113,70 +112,113 @@ class VinyltuneDownloadManager(
                         artistName = artistName,
                         albumTitle = albumTitle,
                         coverUrl = coverUrl,
-                        audioUrl = effectiveUrl,
+                        audioUrl = audioUrl.trim(),
                         localFilePath = null,
                         status = "DOWNLOADING",
                         progress = 0f,
                         downloadedBytes = 0L,
-                        totalBytes = contentLength.coerceAtLeast(0L),
+                        totalBytes = 0L,
                         downloadedAt = System.currentTimeMillis()
                     )
                 )
 
-                val totalBytes = if (supportsRanges && contentLength >= MIN_PARALLEL_BYTES) {
-                    runCatching {
-                        downloadParallelRanges(songId, effectiveUrl, tempFile, contentLength)
-                    }.getOrElse { err ->
-                        if (err is CancellationException) throw err
-                        tempFile.delete()
-                        downloadSingleStream(songId, effectiveUrl, tempFile)
+                trackSemaphore.withPermit {
+                    val startNs = System.nanoTime()
+                    GlobalLog.append(android.util.Log.INFO, "DownloadManager", "Starting download: $title by $artistName")
+
+                    var effectiveUrl = audioUrl.trim()
+                    if (effectiveUrl.isBlank() || effectiveUrl.contains("youtube.com") || effectiveUrl.contains("youtu.be")) {
+                        val resolved = onlineRepo.resolveStreamUrl(songId)
+                        if (!resolved.isNullOrBlank()) effectiveUrl = resolved
                     }
-                } else {
-                    downloadSingleStream(songId, effectiveUrl, tempFile)
-                }
+                    if (effectiveUrl.isBlank()) {
+                        throw IllegalStateException("Unable to resolve valid audio stream URL for $songId")
+                    }
 
-                if (!tempFile.exists() || tempFile.length() <= 0L) {
-                    throw IllegalStateException("Downloaded file is empty for $songId")
-                }
-                if (targetFile.exists()) targetFile.delete()
-                if (!tempFile.renameTo(targetFile)) {
-                    tempFile.copyTo(targetFile, overwrite = true)
-                    tempFile.delete()
-                }
+                    val (supportsRanges, contentLength, contentType) = probeRangeSupport(effectiveUrl)
+                    val ext = resolveExtension(effectiveUrl, contentType)
+                    val targetFile = File(downloadsDir, "$safeId.$ext")
+                    tempFile = File(downloadsDir, "$safeId.$ext.tmp")
 
-                // Embed metadata, cover art, and lyrics into supported offline containers (best-effort)
-                if (MediaTagger.carriesTags(ext)) {
-                    runCatching {
-                        val tagSong = com.theneotic.vinyltune.data.model.Song(
-                            videoId = songId,
+                    database.downloadDao().upsertDownload(
+                        DownloadEntity(
+                            songId = songId,
                             title = title,
-                            artist = artistName,
-                            thumbnailUrl = coverUrl,
-                            fromAutoplay = false,
+                            artistName = artistName,
+                            albumTitle = albumTitle,
+                            coverUrl = coverUrl,
+                            audioUrl = effectiveUrl,
+                            localFilePath = null,
+                            status = "DOWNLOADING",
+                            progress = 0f,
+                            downloadedBytes = 0L,
+                            totalBytes = contentLength.coerceAtLeast(0L),
+                            downloadedAt = System.currentTimeMillis()
                         )
-                        val artwork = MediaTagger.artworkFor(context, tagSong)
-                        val lyrics = LyricsTag.forTrack(tagSong)
-                        MediaTagger.embed(
-                            context = context,
-                            uri = android.net.Uri.fromFile(targetFile),
-                            track = tagSong,
-                            extension = ext,
-                            lyrics = lyrics,
-                            artwork = artwork,
-                        )
-                    }
-                }
+                    )
 
-                database.downloadDao().updateProgress(
-                    songId = songId,
-                    status = "COMPLETED",
-                    progress = 1.0f,
-                    downloadedBytes = totalBytes,
-                    totalBytes = totalBytes,
-                    localFilePath = targetFile.absolutePath
-                )
-                database.songDao().updateLocalFilePath(songId, targetFile.absolutePath)
-                GlobalLog.append(android.util.Log.INFO, "DownloadManager", "Download complete: $title ($totalBytes bytes)")
+                    val totalBytes = if (supportsRanges && contentLength >= MIN_PARALLEL_BYTES) {
+                        runCatching {
+                            downloadParallelRanges(songId, effectiveUrl, tempFile!!, contentLength)
+                        }.getOrElse { err ->
+                            if (err is CancellationException) throw err
+                            GlobalLog.append(android.util.Log.WARN, "DownloadManager", "Parallel fallback for $title: ${err.message}")
+                            tempFile?.delete()
+                            downloadSingleStream(songId, effectiveUrl, tempFile!!)
+                        }
+                    } else {
+                        downloadSingleStream(songId, effectiveUrl, tempFile!!)
+                    }
+
+                    if (!tempFile!!.exists() || tempFile!!.length() <= 0L) {
+                        throw IllegalStateException("Downloaded file is empty for $songId")
+                    }
+                    if (targetFile.exists()) targetFile.delete()
+                    if (!tempFile!!.renameTo(targetFile)) {
+                        tempFile!!.copyTo(targetFile, overwrite = true)
+                        tempFile!!.delete()
+                    }
+
+                    // Embed metadata, cover art, and lyrics into supported offline containers (best-effort)
+                    if (MediaTagger.carriesTags(ext)) {
+                        runCatching {
+                            val tagSong = com.theneotic.vinyltune.data.model.Song(
+                                videoId = songId,
+                                title = title,
+                                artist = artistName,
+                                thumbnailUrl = coverUrl,
+                                fromAutoplay = false,
+                            )
+                            val artwork = MediaTagger.artworkFor(context, tagSong)
+                            val lyrics = LyricsTag.forTrack(tagSong)
+                            MediaTagger.embed(
+                                context = context,
+                                uri = Uri.fromFile(targetFile),
+                                track = tagSong,
+                                extension = ext,
+                                lyrics = lyrics,
+                                artwork = artwork,
+                            )
+                        }
+                    }
+
+                    database.downloadDao().updateProgress(
+                        songId = songId,
+                        status = "COMPLETED",
+                        progress = 1.0f,
+                        downloadedBytes = totalBytes,
+                        totalBytes = totalBytes,
+                        localFilePath = targetFile.absolutePath
+                    )
+                    database.songDao().updateLocalFilePath(songId, targetFile.absolutePath)
+                    val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+                    val mbps = (totalBytes * 8.0 / 1_000_000.0) / (elapsedMs / 1000.0)
+                    GlobalLog.append(
+                        android.util.Log.INFO,
+                        "DownloadManager",
+                        "Download complete: $title (${totalBytes}B in ${elapsedMs}ms, %.2f Mbps)".format(mbps)
+                    )
+                }
             } catch (e: CancellationException) {
                 tempFile?.delete()
                 throw e
@@ -203,16 +245,51 @@ class VinyltuneDownloadManager(
         }
     }
 
-    private fun probeRangeSupport(url: String): Triple<Boolean, Long, String?> = runCatching {
-        val head = Request.Builder().url(url).head().header("User-Agent", USER_AGENT).build()
-        httpClient.newCall(head).execute().use { resp ->
-            if (!resp.isSuccessful) return@runCatching Triple(false, -1L, null)
-            val accepts = resp.header("Accept-Ranges").orEmpty().contains("bytes", ignoreCase = true)
-            val len = resp.header("Content-Length")?.toLongOrNull() ?: -1L
-            val mime = resp.header("Content-Type")
-            Triple(accepts, len, mime)
+    /**
+     * Zero-round-trip fast path for googlevideo URLs (`clen` + `mime` query params).
+     * Falls back to `GET` with `Range: bytes=0-0` (unlike `HEAD`, supported by CDNs & googlevideo).
+     */
+    private fun probeRangeSupport(url: String): Triple<Boolean, Long, String?> {
+        if (url.contains("googlevideo.com", ignoreCase = true)) {
+            val clen = extractQueryParam(url, "clen")?.toLongOrNull()
+            val mime = extractQueryParam(url, "mime")
+            if (clen != null && clen > 0L) {
+                return Triple(true, clen, mime)
+            }
         }
-    }.getOrDefault(Triple(false, -1L, null))
+
+        return runCatching {
+            val probe = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Encoding", "identity")
+                .header("Range", "bytes=0-0")
+                .build()
+            httpClient.newCall(probe).execute().use { resp ->
+                val mime = resp.header("Content-Type")
+                if (resp.code == 206) {
+                    val total = resp.header("Content-Range")
+                        ?.substringAfter("/")
+                        ?.trim()
+                        ?.toLongOrNull() ?: -1L
+                    return@runCatching Triple(total > 0L, total, mime)
+                }
+                if (resp.isSuccessful) {
+                    val len = resp.header("Content-Length")?.toLongOrNull() ?: -1L
+                    val accepts = resp.header("Accept-Ranges").orEmpty().contains("bytes", ignoreCase = true)
+                    return@runCatching Triple(accepts && len > 0L, len, mime)
+                }
+                Triple(false, -1L, mime)
+            }
+        }.getOrDefault(Triple(false, -1L, null))
+    }
+
+    private fun choosePartCount(totalBytes: Long): Int = when {
+        totalBytes >= 16L * 1024L * 1024L -> 8
+        totalBytes >= 6L * 1024L * 1024L -> 6
+        totalBytes >= 1L * 1024L * 1024L -> 4
+        else -> 1
+    }
 
     private suspend fun downloadParallelRanges(
         songId: String,
@@ -221,33 +298,91 @@ class VinyltuneDownloadManager(
         totalBytes: Long
     ): Long = coroutineScope {
         RandomAccessFile(targetFile, "rw").use { it.setLength(totalBytes) }
+        val parts = choosePartCount(totalBytes)
+        val chunkSize = ((totalBytes + parts - 1L) / parts).coerceAtLeast(MIN_CHUNK_BYTES)
         val downloaded = AtomicLong(0L)
         val lastReport = AtomicLong(System.currentTimeMillis())
-        val chunkSize = (totalBytes + PARALLEL_PARTS - 1L) / PARALLEL_PARTS
 
-        val jobs = (0 until PARALLEL_PARTS).mapNotNull { part ->
-            val start = part * chunkSize
-            if (start >= totalBytes) return@mapNotNull null
-            val end = ((part + 1) * chunkSize - 1L).coerceAtMost(totalBytes - 1L)
-            async(Dispatchers.IO) {
+        val jobs = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
+        var start = 0L
+        while (start < totalBytes) {
+            val partStart = start
+            val partEnd = (partStart + chunkSize - 1L).coerceAtMost(totalBytes - 1L)
+            start = partEnd + 1L
+
+            jobs += async(Dispatchers.IO) {
+                downloadChunkWithRetry(
+                    songId = songId,
+                    url = url,
+                    targetFile = targetFile,
+                    rangeStart = partStart,
+                    rangeEnd = partEnd,
+                    totalBytes = totalBytes,
+                    downloaded = downloaded,
+                    lastReport = lastReport,
+                )
+            }
+        }
+        jobs.awaitAll()
+        totalBytes
+    }
+
+    private suspend fun downloadChunkWithRetry(
+        songId: String,
+        url: String,
+        targetFile: File,
+        rangeStart: Long,
+        rangeEnd: Long,
+        totalBytes: Long,
+        downloaded: AtomicLong,
+        lastReport: AtomicLong,
+    ) {
+        var position = rangeStart
+        var attempt = 0
+        val readBuf = ByteArray(IO_BUFFER_BYTES)
+        val flushBuf = ByteArray(FLUSH_BUFFER_BYTES)
+
+        while (position <= rangeEnd) {
+            currentCoroutineContext().ensureActive()
+            try {
                 val req = Request.Builder()
                     .url(url)
                     .header("User-Agent", USER_AGENT)
-                    .header("Range", "bytes=$start-$end")
+                    .header("Accept-Encoding", "identity")
+                    .header("Range", "bytes=$position-$rangeEnd")
                     .build()
+
                 httpClient.newCall(req).execute().use { resp ->
                     if (resp.code != 206) {
-                        throw IllegalStateException("Expected HTTP 206 on range $start-$end, got ${resp.code}")
+                        throw IOException("Expected HTTP 206 for $position-$rangeEnd, got ${resp.code}")
                     }
-                    val body = resp.body ?: throw IllegalStateException("Empty body on range $start-$end")
+                    val body = resp.body ?: throw IOException("Empty body on range $position-$rangeEnd")
                     RandomAccessFile(targetFile, "rw").use { raf ->
-                        raf.seek(start)
+                        val channel = raf.channel
+                        var writePos = position
+                        var flushLen = 0
+
                         body.byteStream().use { input ->
-                            val buf = ByteArray(IO_BUFFER_BYTES)
-                            var read: Int
-                            while (input.read(buf).also { read = it } != -1) {
+                            while (true) {
                                 currentCoroutineContext().ensureActive()
-                                raf.write(buf, 0, read)
+                                val read = input.read(readBuf)
+                                if (read == -1) break
+
+                                var copied = 0
+                                while (copied < read) {
+                                    val space = flushBuf.size - flushLen
+                                    val toCopy = minOf(space, read - copied)
+                                    System.arraycopy(readBuf, copied, flushBuf, flushLen, toCopy)
+                                    flushLen += toCopy
+                                    copied += toCopy
+                                    if (flushLen == flushBuf.size) {
+                                        writeFully(channel, ByteBuffer.wrap(flushBuf, 0, flushLen), writePos)
+                                        writePos += flushLen
+                                        flushLen = 0
+                                    }
+                                }
+
+                                position += read
                                 val totalNow = downloaded.addAndGet(read.toLong())
                                 val now = System.currentTimeMillis()
                                 val prev = lastReport.get()
@@ -263,12 +398,29 @@ class VinyltuneDownloadManager(
                                 }
                             }
                         }
+
+                        if (flushLen > 0) {
+                            writeFully(channel, ByteBuffer.wrap(flushBuf, 0, flushLen), writePos)
+                        }
                     }
                 }
+                if (position <= rangeEnd) {
+                    throw IOException("Range stream ended early at $position/$rangeEnd")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (++attempt > MAX_CHUNK_RETRIES) throw e
+                delay(RETRY_BASE_MS shl (attempt - 1))
             }
         }
-        jobs.awaitAll()
-        totalBytes
+    }
+
+    private fun writeFully(channel: java.nio.channels.FileChannel, buffer: ByteBuffer, position: Long) {
+        var pos = position
+        while (buffer.hasRemaining()) {
+            pos += channel.write(buffer, pos)
+        }
     }
 
     private suspend fun downloadSingleStream(
@@ -279,6 +431,7 @@ class VinyltuneDownloadManager(
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
+            .header("Accept-Encoding", "identity")
             .build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
@@ -289,7 +442,7 @@ class VinyltuneDownloadManager(
             var downloadedBytes = 0L
 
             body.byteStream().use { input ->
-                BufferedOutputStream(FileOutputStream(targetFile), IO_BUFFER_BYTES).use { output ->
+                BufferedOutputStream(FileOutputStream(targetFile), FLUSH_BUFFER_BYTES).use { output ->
                     val buffer = ByteArray(IO_BUFFER_BYTES)
                     var read: Int
                     var lastProgressUpdate = System.currentTimeMillis()
@@ -366,9 +519,13 @@ class VinyltuneDownloadManager(
 
     private companion object {
         const val USER_AGENT = "Mozilla/5.0 (Android 14; Mobile; rv:131.0)"
-        const val IO_BUFFER_BYTES = 64 * 1024
+        const val IO_BUFFER_BYTES = 256 * 1024
+        const val FLUSH_BUFFER_BYTES = 512 * 1024
         const val MIN_PARALLEL_BYTES = 1024L * 1024L
-        const val PARALLEL_PARTS = 4
-        const val PROGRESS_THROTTLE_MS = 500L
+        const val MIN_CHUNK_BYTES = 512L * 1024L
+        const val MAX_CONCURRENT_TRACKS = 4
+        const val MAX_CHUNK_RETRIES = 3
+        const val RETRY_BASE_MS = 400L
+        const val PROGRESS_THROTTLE_MS = 250L
     }
 }

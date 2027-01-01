@@ -4115,7 +4115,12 @@ private fun UpdatesSubPage(
                                                 val dest = File(context.getExternalFilesDir(null) ?: context.filesDir, "vinyltune-update-" + updateInfo.tagName + ".apk")
                                                 val url = updateInfo.downloadUrl
                                                 if (!url.isNullOrBlank()) {
-                                                    val success = updateChecker.downloadApk(url, dest) { fraction ->
+                                                    val success = updateChecker.downloadApk(
+                                                        downloadUrl = url,
+                                                        destinationFile = dest,
+                                                        expectedSize = updateInfo.apkSize,
+                                                        expectedSha256 = updateInfo.apkSha256,
+                                                    ) { fraction ->
                                                         downloadProgress = fraction
                                                         downloadStatus = "Downloading update: " + (fraction * 100).toInt().toString() + "%"
                                                     }

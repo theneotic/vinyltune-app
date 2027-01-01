@@ -13,12 +13,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -123,8 +130,12 @@ class UpdateChecker(
         private const val CACHE_SUBDIR = "updates"
         private const val PARTIAL_SUFFIX = ".part"
         private const val MAX_RETRIES = 5
-        private const val RETRY_BASE_DELAY_MS = 1_000L
-        private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
+        private const val RETRY_BASE_DELAY_MS = 500L
+        private const val DOWNLOAD_BUFFER_BYTES = 256 * 1024
+        private const val FLUSH_BUFFER_BYTES = 512 * 1024
+        private const val PARALLEL_PARTS = 8
+        private const val MIN_PARALLEL_BYTES = 2L * 1024L * 1024L
+        private const val PROGRESS_THROTTLE_MS = 150L
         private const val DEFAULT_CHANGELOG = "Bug fixes and performance improvements."
 
         private val json = Json { ignoreUnknownKeys = true }
@@ -138,6 +149,7 @@ class UpdateChecker(
 
         @Volatile
         private var activeCall: Call? = null
+        private val activeCalls = java.util.concurrent.ConcurrentHashMap.newKeySet<Call>()
 
         @Volatile
         private var downloadCancelled = false
@@ -220,6 +232,8 @@ class UpdateChecker(
         fun cancelDownload() {
             downloadCancelled = true
             activeCall?.cancel()
+            activeCalls.forEach { runCatching { it.cancel() } }
+            activeCalls.clear()
             downloadJob?.cancel()
         }
 
@@ -636,7 +650,23 @@ class UpdateChecker(
         var attempt = 0
         while (true) {
             try {
-                if (!transfer(url, partial, updateState, onProgress)) {
+                val resolvedSize = expectedSize?.takeIf { it >= MIN_PARALLEL_BYTES }
+                    ?: probeContentLengthForRange(url)?.takeIf { it >= MIN_PARALLEL_BYTES }
+
+                val parallelOk = if (resolvedSize != null && !partial.exists()) {
+                    runCatching {
+                        transferParallel(url, partial, resolvedSize, updateState, onProgress)
+                    }.getOrElse { err ->
+                        if (err is CancellationException || downloadCancelled) throw err
+                        Timber.d("Parallel APK download fallback to single stream: ${err.message}")
+                        partial.delete()
+                        false
+                    }
+                } else {
+                    false
+                }
+
+                if (!parallelOk && !transfer(url, partial, updateState, onProgress)) {
                     if (updateState) _download.value = UpdateDownloadState.Idle
                     return false
                 }
@@ -688,6 +718,140 @@ class UpdateChecker(
                 }
                 return false
             }
+        }
+    }
+
+    private fun probeContentLengthForRange(url: String): Long? = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Vinyltune/${BuildConfig.VERSION_NAME}")
+            .header("Accept-Encoding", "identity")
+            .header("Range", "bytes=0-0")
+            .build()
+        val call = client.newCall(req)
+        activeCalls.add(call)
+        try {
+            call.execute().use { resp ->
+                if (resp.code == 206) {
+                    resp.header("Content-Range")
+                        ?.substringAfter("/")
+                        ?.trim()
+                        ?.toLongOrNull()
+                } else {
+                    null
+                }
+            }
+        } finally {
+            activeCalls.remove(call)
+        }
+    }.getOrNull()
+
+    private suspend fun transferParallel(
+        url: String,
+        partial: File,
+        totalBytes: Long,
+        updateState: Boolean,
+        onProgress: ((Float) -> Unit)?,
+    ): Boolean = coroutineScope {
+        RandomAccessFile(partial, "rw").use { it.setLength(totalBytes) }
+        val chunkSize = (totalBytes + PARALLEL_PARTS - 1L) / PARALLEL_PARTS
+        val downloaded = AtomicLong(0L)
+        val lastReport = AtomicLong(System.currentTimeMillis())
+
+        val jobs = (0 until PARALLEL_PARTS).mapNotNull { part ->
+            val start = part * chunkSize
+            if (start >= totalBytes) return@mapNotNull null
+            val end = ((part + 1) * chunkSize - 1L).coerceAtMost(totalBytes - 1L)
+            async(Dispatchers.IO) {
+                var pos = start
+                var chunkAttempt = 0
+                val readBuf = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                val flushBuf = ByteArray(FLUSH_BUFFER_BYTES)
+
+                while (pos <= end) {
+                    if (downloadCancelled) return@async false
+                    try {
+                        val req = Request.Builder()
+                            .url(url)
+                            .header("User-Agent", "Vinyltune/${BuildConfig.VERSION_NAME}")
+                            .header("Accept-Encoding", "identity")
+                            .header("Range", "bytes=$pos-$end")
+                            .build()
+                        val call = client.newCall(req)
+                        activeCalls.add(call)
+                        try {
+                            call.execute().use { resp ->
+                                if (resp.code != 206) {
+                                    throw IOException("Expected HTTP 206 for $pos-$end, got ${resp.code}")
+                                }
+                                val body = resp.body ?: throw IOException("Empty chunk body")
+                                RandomAccessFile(partial, "rw").use { raf ->
+                                    val channel = raf.channel
+                                    var writePos = pos
+                                    var flushLen = 0
+                                    body.byteStream().use { input ->
+                                        while (true) {
+                                            if (downloadCancelled) return@async false
+                                            val read = input.read(readBuf)
+                                            if (read == -1) break
+                                            var copied = 0
+                                            while (copied < read) {
+                                                val space = flushBuf.size - flushLen
+                                                val n = minOf(space, read - copied)
+                                                System.arraycopy(readBuf, copied, flushBuf, flushLen, n)
+                                                flushLen += n
+                                                copied += n
+                                                if (flushLen == flushBuf.size) {
+                                                    writeFully(channel, ByteBuffer.wrap(flushBuf, 0, flushLen), writePos)
+                                                    writePos += flushLen
+                                                    flushLen = 0
+                                                }
+                                            }
+                                            pos += read
+                                            val totalNow = downloaded.addAndGet(read.toLong())
+                                            val now = System.currentTimeMillis()
+                                            val prev = lastReport.get()
+                                            if (now - prev >= PROGRESS_THROTTLE_MS && lastReport.compareAndSet(prev, now)) {
+                                                val fraction = (totalNow.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                                onProgress?.invoke(fraction)
+                                                if (updateState) {
+                                                    _download.value = UpdateDownloadState.Downloading(
+                                                        fraction = fraction,
+                                                        bytesDownloaded = totalNow,
+                                                        totalBytes = totalBytes,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (flushLen > 0) {
+                                        writeFully(channel, ByteBuffer.wrap(flushBuf, 0, flushLen), writePos)
+                                    }
+                                }
+                            }
+                        } finally {
+                            activeCalls.remove(call)
+                        }
+                        if (pos <= end) throw IOException("Chunk ended early at $pos/$end")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (downloadCancelled) return@async false
+                        if (++chunkAttempt > 4) throw e
+                        delay(RETRY_BASE_DELAY_MS shl (chunkAttempt - 1))
+                    }
+                }
+                true
+            }
+        }
+        val results = jobs.awaitAll()
+        results.all { it }
+    }
+
+    private fun writeFully(channel: FileChannel, buffer: ByteBuffer, position: Long) {
+        var pos = position
+        while (buffer.hasRemaining()) {
+            pos += channel.write(buffer, pos)
         }
     }
 
