@@ -929,18 +929,10 @@ private fun LiveAppearancePreviewCard(
                         PlayerDesignStyle.VINYL_TURNTABLE -> Icons.Rounded.Album
                         PlayerDesignStyle.CLASSIC_COVER -> Icons.Rounded.LibraryMusic
                         PlayerDesignStyle.MOTION_CANVAS -> Icons.Rounded.MotionPhotosAuto
-                        PlayerDesignStyle.COMPACT_MINI_CARD -> Icons.Rounded.ViewCompact
-                        PlayerDesignStyle.AUDIOPHILE_SIGNAL -> Icons.Rounded.GraphicEq
                         PlayerDesignStyle.LYRICS_FOCUS -> Icons.Rounded.Lyrics
                         PlayerDesignStyle.QUEUE_FIRST -> Icons.Rounded.QueueMusic
-                        PlayerDesignStyle.MINIMALIST_TEXT -> Icons.Rounded.TextFields
-                        PlayerDesignStyle.WAVEFORM_STAGE -> Icons.Rounded.Equalizer
-                        PlayerDesignStyle.LANDSCAPE_SPLIT -> Icons.Rounded.Splitscreen
                         PlayerDesignStyle.APPLE_SLEEVE -> Icons.Rounded.MusicNote
-        PlayerDesignStyle.AT_V11_EDITORIAL -> Icons.Rounded.AutoAwesomeMosaic
-        PlayerDesignStyle.AT_V9_MORPH_DECK -> Icons.Rounded.RoundedCorner
-        PlayerDesignStyle.BC_DEFAULT_MESH -> Icons.Rounded.BlurOn
-        PlayerDesignStyle.ML_MODERN_EXPRESSIVE -> Icons.Rounded.DashboardCustomize
+                        PlayerDesignStyle.BC_DEFAULT_MESH -> Icons.Rounded.BlurOn
                     },
                     contentDescription = null,
                     tint = accent,

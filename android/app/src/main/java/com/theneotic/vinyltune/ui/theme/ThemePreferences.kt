@@ -57,17 +57,9 @@ enum class PlayerDesignStyle(val displayName: String, val subtitle: String) {
     CLASSIC_COVER("Classic Cover", "Balanced album cover, title & controls"),
     APPLE_SLEEVE("Full-Bleed Sleeve", "Edge-to-edge art over atmospheric wash"),
     MOTION_CANVAS("Motion Canvas", "Animated Apple/Spotify/Tidal canvas video"),
-    COMPACT_MINI_CARD("Compact Mini-Card", "Floating centered cover card with clean controls"),
     LYRICS_FOCUS("Lyrics Split Stage", "Word-swept synced lyrics front and center"),
     QUEUE_FIRST("Queue First", "Live upcoming track queue beside compact controls"),
-    AUDIOPHILE_SIGNAL("Stats & Signal Chain", "Live codec, bit depth, DAC & DSP telemetry"),
-    MINIMALIST_TEXT("Minimalist Text", "Calm typography-first player with hidden chrome"),
-    WAVEFORM_STAGE("Waveform Stage", "Live-animated bar waveform focal deck"),
-    LANDSCAPE_SPLIT("Landscape Split", "Dual-pane cover & controls optimized for rotation"),
-    AT_V11_EDITORIAL("Editorial Sleeve", "Tonal framed sleeve, pill toolbar & refined typography"),
-    AT_V9_MORPH_DECK("Rounded Morph", "Bold rounded deck with morphing play/pause geometry"),
     BC_DEFAULT_MESH("Glass Mesh Deck", "Full-bleed art over orbiting mesh & crisp glass controls"),
-    ML_MODERN_EXPRESSIVE("Expressive Material", "M3 rounded card with bold modern typography")
 }
 
 enum class VinylDiscStyle(val displayName: String) {
