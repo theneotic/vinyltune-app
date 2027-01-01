@@ -184,7 +184,12 @@ fun VinyltuneApp(
                     .allowHardware(false)
                     .size(256)
                     .build()
-                loader.execute(req).image?.toBitmap()
+                val raw = loader.execute(req).image?.toBitmap()
+                if (raw != null && raw.config == Bitmap.Config.HARDWARE) {
+                    raw.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    raw
+                }
             }.getOrNull()
         } else null
         currentCoverBitmap = bmp

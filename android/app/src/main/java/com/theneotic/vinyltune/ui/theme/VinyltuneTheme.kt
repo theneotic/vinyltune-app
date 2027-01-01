@@ -34,11 +34,11 @@ fun isLight(color: Color): Boolean {
     return luminance > 0.5f
 }
 
-fun generateMonetSurface(baseTone: Color, seedColor: Color, tintFactor: Float = 0.14f): Color {
+fun generateMonetSurface(baseTone: Color, seedColor: Color, tintFactor: Float = 0.20f): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(seedColor.toArgb(), hsv)
-    hsv[1] = (hsv[1] * 0.45f).coerceIn(0.18f, 0.55f)
-    hsv[2] = hsv[2].coerceIn(0.32f, 0.72f)
+    hsv[1] = (hsv[1] * 0.60f).coerceIn(0.28f, 0.72f)
+    hsv[2] = hsv[2].coerceIn(0.38f, 0.78f)
     val mutedSeed = Color(android.graphics.Color.HSVToColor(hsv))
     return blendColors(baseTone, mutedSeed, tintFactor)
 }
@@ -112,35 +112,36 @@ fun VinyltuneTheme(
         label = "dynamic_primary"
     )
     val effectiveTertiary = deriveTertiary(effectivePrimary)
-    val isOled = appearance.themeMode == ThemeMode.OLED_BLACK
+    val hasDynamicTrackColor = appearance.dynamicAlbumColorsEnabled && dynamicColor != null
+    val isOled = appearance.themeMode == ThemeMode.OLED_BLACK && !hasDynamicTrackColor
     val onPrimaryColor = if (isLight(effectivePrimary)) PureBlack else Color.White
 
     val darkColors = darkColorScheme(
         primary = effectivePrimary,
         onPrimary = onPrimaryColor,
-        primaryContainer = blendColors(Color(0xFF171A21), effectivePrimary, 0.34f),
+        primaryContainer = blendColors(Color(0xFF171A21), effectivePrimary, 0.42f),
         onPrimaryContainer = blendColors(Color.White, effectivePrimary, 0.55f),
-        secondary = blendColors(effectivePrimary, Color.White, 0.16f),
+        secondary = blendColors(effectivePrimary, Color.White, 0.18f),
         onSecondary = onPrimaryColor,
-        secondaryContainer = blendColors(Color(0xFF15181F), effectivePrimary, 0.24f),
-        onSecondaryContainer = blendColors(Color.White, effectivePrimary, 0.70f),
+        secondaryContainer = blendColors(Color(0xFF15181F), effectivePrimary, 0.30f),
+        onSecondaryContainer = blendColors(Color.White, effectivePrimary, 0.72f),
         tertiary = effectiveTertiary,
         onTertiary = if (isLight(effectiveTertiary)) PureBlack else Color.White,
-        tertiaryContainer = blendColors(Color(0xFF171A21), effectiveTertiary, 0.28f),
-        onTertiaryContainer = blendColors(Color.White, effectiveTertiary, 0.70f),
-        background = if (isOled) PureBlack else generateMonetSurface(Color(0xFF0C0E12), effectivePrimary, 0.14f),
+        tertiaryContainer = blendColors(Color(0xFF171A21), effectiveTertiary, 0.34f),
+        onTertiaryContainer = blendColors(Color.White, effectiveTertiary, 0.72f),
+        background = if (isOled) PureBlack else generateMonetSurface(Color(0xFF0A0C10), effectivePrimary, if (hasDynamicTrackColor) 0.22f else 0.14f),
         onBackground = TextPrimary,
-        surface = if (isOled) generateMonetSurface(Color(0xFF08090C), effectivePrimary, 0.10f) else generateMonetSurface(Color(0xFF101319), effectivePrimary, 0.18f),
+        surface = if (isOled) Color(0xFF0A0C10) else generateMonetSurface(Color(0xFF101319), effectivePrimary, if (hasDynamicTrackColor) 0.26f else 0.18f),
         onSurface = TextPrimary,
-        surfaceVariant = if (isOled) generateMonetSurface(Color(0xFF12151C), effectivePrimary, 0.18f) else generateMonetSurface(Color(0xFF181C24), effectivePrimary, 0.24f),
-        onSurfaceVariant = blendColors(TextSecondary, effectivePrimary, 0.12f),
-        surfaceContainerLowest = if (isOled) PureBlack else generateMonetSurface(Color(0xFF090B0E), effectivePrimary, 0.10f),
-        surfaceContainerLow = if (isOled) generateMonetSurface(Color(0xFF0E1015), effectivePrimary, 0.14f) else generateMonetSurface(Color(0xFF13171F), effectivePrimary, 0.20f),
-        surfaceContainer = if (isOled) generateMonetSurface(Color(0xFF14171F), effectivePrimary, 0.18f) else generateMonetSurface(Color(0xFF191E28), effectivePrimary, 0.24f),
-        surfaceContainerHigh = if (isOled) generateMonetSurface(Color(0xFF1A1E28), effectivePrimary, 0.22f) else generateMonetSurface(Color(0xFF202633), effectivePrimary, 0.28f),
-        surfaceContainerHighest = if (isOled) generateMonetSurface(Color(0xFF222734), effectivePrimary, 0.26f) else generateMonetSurface(Color(0xFF272F3F), effectivePrimary, 0.32f),
-        outline = generateMonetSurface(Color(0xFF333B4A), effectivePrimary, 0.28f),
-        outlineVariant = generateMonetSurface(Color(0xFF262C38), effectivePrimary, 0.22f)
+        surfaceVariant = if (isOled) Color(0xFF141720) else generateMonetSurface(Color(0xFF181C24), effectivePrimary, if (hasDynamicTrackColor) 0.32f else 0.24f),
+        onSurfaceVariant = blendColors(TextSecondary, effectivePrimary, 0.18f),
+        surfaceContainerLowest = if (isOled) PureBlack else generateMonetSurface(Color(0xFF08090D), effectivePrimary, if (hasDynamicTrackColor) 0.18f else 0.10f),
+        surfaceContainerLow = if (isOled) Color(0xFF0D1016) else generateMonetSurface(Color(0xFF13171F), effectivePrimary, if (hasDynamicTrackColor) 0.28f else 0.20f),
+        surfaceContainer = if (isOled) Color(0xFF141820) else generateMonetSurface(Color(0xFF191E28), effectivePrimary, if (hasDynamicTrackColor) 0.32f else 0.24f),
+        surfaceContainerHigh = if (isOled) Color(0xFF1A1F29) else generateMonetSurface(Color(0xFF202633), effectivePrimary, if (hasDynamicTrackColor) 0.36f else 0.28f),
+        surfaceContainerHighest = if (isOled) Color(0xFF222836) else generateMonetSurface(Color(0xFF272F3F), effectivePrimary, if (hasDynamicTrackColor) 0.40f else 0.32f),
+        outline = generateMonetSurface(Color(0xFF333B4A), effectivePrimary, 0.34f),
+        outlineVariant = generateMonetSurface(Color(0xFF262C38), effectivePrimary, 0.28f)
     )
 
     val lightColors = lightColorScheme(
@@ -182,7 +183,6 @@ fun VinyltuneTheme(
             if (start <= end) hour in start until end else (hour >= start || hour < end)
         }
     }
-    val hasDynamicTrackColor = appearance.dynamicAlbumColorsEnabled && dynamicColor != null
     val colorScheme = when (appearance.themeMode) {
         ThemeMode.LIGHT -> if (appearance.scheduledDarkMode && isScheduledDark) darkColors else lightColors
         ThemeMode.SCHEDULED -> if (isScheduledDark) darkColors else lightColors
