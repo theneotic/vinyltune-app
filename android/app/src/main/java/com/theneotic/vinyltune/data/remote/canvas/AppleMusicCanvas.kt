@@ -354,7 +354,7 @@ object AppleMusicCanvas {
      * fixes nothing and makes every canvas lookup pay for the round trip.
      */
     @Synchronized
-    private fun token(): String? {
+    internal fun token(): String? {
         val now = System.currentTimeMillis()
         cachedToken?.let { if (now < tokenExpiresAtMs - 60_000) return it }
         if (now < retryTokenAfterMs) return null
