@@ -103,8 +103,10 @@ import coil3.compose.AsyncImage
 import com.theneotic.vinyltune.core.database.VinyltuneDatabase
 import com.theneotic.vinyltune.core.database.entity.PlaylistEntity
 import com.theneotic.vinyltune.core.database.entity.SongEntity
+import com.theneotic.vinyltune.data.remote.auth.AppleMusicAuthManager
 import com.theneotic.vinyltune.data.remote.auth.SpotifyAuthManager
 import com.theneotic.vinyltune.data.remote.auth.YouTubeSyncManager
+import com.theneotic.vinyltune.data.remote.online.PlaylistImportEngine
 import com.theneotic.vinyltune.ui.home.ScallopMorphShape
 import com.theneotic.vinyltune.ui.theme.LibraryDefaultView
 import com.theneotic.vinyltune.ui.theme.LocalAppearance
@@ -190,6 +192,22 @@ fun LibraryScreen(
     var spotifyPlaylists by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var isLoadingSpotify by remember { mutableStateOf(false) }
     var spotifyError by remember { mutableStateOf<String?>(null) }
+
+    val appleAuth = remember { AppleMusicAuthManager(context) }
+    var appleLoggedIn by remember { mutableStateOf(appleAuth.isLoggedIn()) }
+    var applePlaylists by remember {
+        mutableStateOf<List<JSONObject>>(
+            runCatching {
+                val cached = appleAuth.getCachedPlaylists()
+                (0 until cached.length()).map { cached.getJSONObject(it) }
+            }.getOrDefault(emptyList())
+        )
+    }
+    var isLoadingApple by remember { mutableStateOf(false) }
+    var appleError by remember { mutableStateOf<String?>(null) }
+
+    val importEngine = remember { PlaylistImportEngine(appleAuth, spotifyAuth, db) }
+    var showImportSheet by remember { mutableStateOf(false) }
 
     val ytSyncManager = remember { YouTubeSyncManager(context, db) }
     var ytConnected by remember { mutableStateOf(false) }
@@ -281,9 +299,41 @@ fun LibraryScreen(
         }
     }
 
+    fun loadApplePlaylists() {
+        val loggedIn = appleAuth.isLoggedIn()
+        appleLoggedIn = loggedIn
+        if (!loggedIn) {
+            appleError = null
+            return
+        }
+        isLoadingApple = true
+        appleError = null
+        scope.launch(Dispatchers.IO) {
+            var caughtError: String? = null
+            val loaded = runCatching {
+                val arr = appleAuth.fetchLibraryPlaylists()
+                (0 until arr.length()).map { arr.getJSONObject(it) }
+            }.onFailure { err ->
+                caughtError = err.message ?: err.javaClass.simpleName
+            }.getOrDefault(emptyList())
+            val resolvedError = if (loaded.isEmpty()) {
+                caughtError ?: appleAuth.lastError
+            } else null
+            withContext(Dispatchers.Main) {
+                applePlaylists = loaded
+                appleLoggedIn = appleAuth.isLoggedIn()
+                appleError = resolvedError
+                isLoadingApple = false
+            }
+        }
+    }
+
     LaunchedEffect(appearance.enableSpotifyIntegration, selectedFilter) {
         if (appearance.enableSpotifyIntegration && selectedFilter == "Spotify" && spotifyPlaylists.isEmpty()) {
             loadSpotifyPlaylists()
+        }
+        if (selectedFilter == "Apple Music" && applePlaylists.isEmpty()) {
+            loadApplePlaylists()
         }
     }
 
@@ -291,6 +341,7 @@ fun LibraryScreen(
         buildList {
             add("All")
             add("Playlists")
+            add("Apple Music")
             if (appearance.enableSpotifyIntegration) add("Spotify")
             add("Liked Songs")
             add("Offline")
@@ -545,11 +596,21 @@ fun LibraryScreen(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Text(
-                            text = "${displayedPlaylists.size} · ${sortMode.label}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    importEngine.reset()
+                                    showImportSheet = true
+                                }
+                            ) {
+                                Text("Import link", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Text(
+                                text = "${displayedPlaylists.size} · ${sortMode.label}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
 
@@ -625,6 +686,199 @@ fun LibraryScreen(
                 }
             }
 
+            // 5b. APPLE MUSIC TAB
+            if (selectedFilter == "Apple Music") {
+                item(key = "lib_apple_section") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Apple Music Playlists",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (appleLoggedIn) {
+                                    TextButton(
+                                        onClick = {
+                                            importEngine.startAppleLibrarySongs()
+                                            showImportSheet = true
+                                        }
+                                    ) {
+                                        Text("Import Library")
+                                    }
+                                }
+                                TextButton(
+                                    onClick = {
+                                        importEngine.reset()
+                                        showImportSheet = true
+                                    }
+                                ) {
+                                    Text("From Link")
+                                }
+                                TextButton(onClick = { loadApplePlaylists() }) {
+                                    Text(if (isLoadingApple) "Syncing…" else "Refresh")
+                                }
+                            }
+                        }
+
+                        if (!appleLoggedIn) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = LibraryCardLarge,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Connect Apple Music to browse and import your playlists, or paste any public playlist link.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        androidx.compose.material3.Button(
+                                            onClick = {
+                                                (context as? android.app.Activity)?.let { act ->
+                                                    appleAuth.launchLoginDialog(act) { ok, msg ->
+                                                        appleLoggedIn = ok
+                                                        actionFeedbackText = msg
+                                                        if (ok) loadApplePlaylists()
+                                                    }
+                                                }
+                                            },
+                                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFFFA243C)
+                                            )
+                                        ) {
+                                            Text("Connect Apple Music", color = Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (applePlaylists.isEmpty()) {
+                            val activeError = appleError ?: appleAuth.lastError
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = LibraryCardLarge,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isLoadingApple -> "Loading Apple Music playlists…"
+                                            !activeError.isNullOrBlank() -> activeError
+                                            else -> "No Apple Music playlists found yet"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (!activeError.isNullOrBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (!activeError.isNullOrBlank()) {
+                                        TextButton(onClick = { loadApplePlaylists() }) {
+                                            Text(if (isLoadingApple) "Retrying…" else "Retry")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                itemsIndexed(
+                    items = applePlaylists,
+                    key = { idx, obj -> "am_${idx}_${obj.optString("id", idx.toString())}" },
+                ) { _, obj ->
+                    val amId = obj.optString("id")
+                    val name = obj.optString("name", "Apple Music Playlist")
+                    val desc = obj.optString("description")
+                    val imgUrl = obj.optString("artworkUrl").takeIf { it.isNotBlank() }
+                    Surface(
+                        onClick = {
+                            importEngine.startAppleLibraryPlaylist(
+                                playlistId = amId,
+                                name = name,
+                                artworkUrl = imgUrl.orEmpty(),
+                                description = desc
+                            )
+                            showImportSheet = true
+                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = LibraryCardLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(12.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFFA243C).copy(alpha = 0.16f)),
+                            ) {
+                                if (imgUrl != null) {
+                                    AsyncImage(
+                                        model = imgUrl,
+                                        contentDescription = name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFA243C),
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = name,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = desc.ifBlank { "Tap to match & import" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "Import",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
             // 5. SPOTIFY TAB
             if (selectedFilter == "Spotify") {
                 item(key = "lib_spotify_section") {
@@ -647,58 +901,8 @@ fun LibraryScreen(
                                 if (spotifyLoggedIn) {
                                     TextButton(
                                         onClick = {
-                                            actionFeedbackText = "Importing Spotify Liked Songs…"
-                                            scope.launch(Dispatchers.IO) {
-                                                val tracksArr = runCatching { spotifyAuth.fetchLikedSongs() }.getOrNull() ?: org.json.JSONArray()
-                                                val playlistId = "spotify_liked_songs"
-                                                val songEntities = mutableListOf<SongEntity>()
-                                                val crossRefs = mutableListOf<com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef>()
-                                                for (i in 0 until tracksArr.length()) {
-                                                    val t = tracksArr.optJSONObject(i) ?: continue
-                                                    val tid = "spotify_${t.optString("id", "${playlistId}_$i")}"
-                                                    songEntities.add(
-                                                        SongEntity(
-                                                            songId = tid,
-                                                            title = t.optString("title", "Unknown Track"),
-                                                            artistId = null,
-                                                            artistName = t.optString("artist", "Unknown Artist"),
-                                                            albumTitle = t.optString("album").takeIf { it.isNotBlank() },
-                                                            durationMs = t.optLong("durationMs", 0L),
-                                                            coverUrl = t.optString("coverUrl").takeIf { it.isNotBlank() },
-                                                            audioUrl = t.optString("previewUrl").takeIf { it.isNotBlank() },
-                                                            inLibrary = true,
-                                                            isLiked = true,
-                                                        )
-                                                    )
-                                                    crossRefs.add(
-                                                        com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef(
-                                                            playlistId = playlistId,
-                                                            songId = tid,
-                                                            position = i,
-                                                        )
-                                                    )
-                                                }
-                                                db.playlistDao().upsertPlaylist(
-                                                    PlaylistEntity(
-                                                        playlistId = playlistId,
-                                                        name = "Spotify Liked Songs",
-                                                        description = "Imported Liked Songs (${songEntities.size} tracks)",
-                                                    )
-                                                )
-                                                if (songEntities.isNotEmpty()) {
-                                                    db.songDao().upsertSongsPreservingUserState(songEntities)
-                                                    db.playlistDao().addSongsToPlaylist(crossRefs)
-                                                }
-                                                val importError = if (songEntities.isEmpty()) spotifyAuth.lastError else null
-                                                withContext(Dispatchers.Main) {
-                                                    if (!importError.isNullOrBlank()) {
-                                                        spotifyError = importError
-                                                        actionFeedbackText = "Import failed: $importError"
-                                                    } else {
-                                                        actionFeedbackText = "Imported Spotify Liked Songs (${songEntities.size} tracks)"
-                                                    }
-                                                }
-                                            }
+                                            importEngine.startSpotifyLikedSongs()
+                                            showImportSheet = true
                                         }
                                     ) {
                                         Text("Import Liked")
@@ -767,58 +971,12 @@ fun LibraryScreen(
                         ?: obj.optJSONArray("images")?.optJSONObject(0)?.optString("url")
                     Surface(
                         onClick = {
-                            actionFeedbackText = "Importing \"$name\"…"
-                            scope.launch(Dispatchers.IO) {
-                                val tracksArr = runCatching { spotifyAuth.getPlaylistTracks(spotifyId) }.getOrNull() ?: org.json.JSONArray()
-                                val playlistId = "spotify_${spotifyId.ifBlank { System.currentTimeMillis().toString() }}"
-                                val songEntities = mutableListOf<SongEntity>()
-                                val crossRefs = mutableListOf<com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef>()
-                                for (i in 0 until tracksArr.length()) {
-                                    val t = tracksArr.optJSONObject(i) ?: continue
-                                    val tid = "spotify_${t.optString("id", "${playlistId}_$i")}"
-                                    songEntities.add(
-                                        SongEntity(
-                                            songId = tid,
-                                            title = t.optString("title", "Unknown Track"),
-                                            artistId = null,
-                                            artistName = t.optString("artist", "Unknown Artist"),
-                                            albumTitle = t.optString("album").takeIf { it.isNotBlank() },
-                                            durationMs = t.optLong("durationMs", 0L),
-                                            coverUrl = t.optString("coverUrl").takeIf { it.isNotBlank() },
-                                            audioUrl = t.optString("previewUrl").takeIf { it.isNotBlank() },
-                                            inLibrary = true,
-                                        )
-                                    )
-                                    crossRefs.add(
-                                        com.theneotic.vinyltune.core.database.entity.PlaylistSongCrossRef(
-                                            playlistId = playlistId,
-                                            songId = tid,
-                                            position = i,
-                                        )
-                                    )
-                                }
-                                db.playlistDao().upsertPlaylist(
-                                    PlaylistEntity(
-                                        playlistId = playlistId,
-                                        name = name,
-                                        description = "Imported from Spotify (${songEntities.size} tracks)",
-                                        coverUrl = imgUrl,
-                                    )
-                                )
-                                if (songEntities.isNotEmpty()) {
-                                    db.songDao().upsertSongsPreservingUserState(songEntities)
-                                    db.playlistDao().addSongsToPlaylist(crossRefs)
-                                }
-                                val importError = if (songEntities.isEmpty()) spotifyAuth.lastError else null
-                                withContext(Dispatchers.Main) {
-                                    if (!importError.isNullOrBlank()) {
-                                        spotifyError = importError
-                                        actionFeedbackText = "Import failed: $importError"
-                                    } else {
-                                        actionFeedbackText = "Imported \"$name\" (${songEntities.size} tracks)"
-                                    }
-                                }
-                            }
+                            importEngine.startSpotifyLibraryPlaylist(
+                                playlistId = spotifyId,
+                                name = name,
+                                artworkUrl = imgUrl.orEmpty()
+                            )
+                            showImportSheet = true
                         },
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = LibraryCardLarge,
@@ -1037,6 +1195,16 @@ fun LibraryScreen(
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
             },
+        )
+    }
+
+    if (showImportSheet) {
+        PlaylistImportSheet(
+            engine = importEngine,
+            onDismiss = { showImportSheet = false },
+            onSaved = { _, count ->
+                actionFeedbackText = "Imported $count tracks"
+            }
         )
     }
 }
