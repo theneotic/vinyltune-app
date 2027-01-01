@@ -116,7 +116,10 @@ class PlaylistImportEngine(
     private val db: VinyltuneDatabase
 ) {
     companion object {
-        private const val RESOLUTION_CONCURRENCY = 5
+        private const val RESOLUTION_CONCURRENCY = 3
+        private const val REQUEST_PACING_MS = 120L
+        private const val PER_TRACK_TIMEOUT_MS = 10_000L
+        private const val MAX_SEARCH_RETRIES = 2
         private const val MIN_CONFIDENCE = 0.45
         private const val EARLY_ACCEPT_CONFIDENCE = 0.93
         private const val MAX_CANDIDATES = 5
@@ -270,6 +273,38 @@ class PlaylistImportEngine(
             val resolved = withContext(Dispatchers.IO) { resolveOne(entry.source) }
             updateEntry(index) { resolved }
             recountAndEmit()
+        }
+    }
+
+    fun retryAllFailed() {
+        val current = _state.value
+        val failedIndices = current.entries.indices.filter {
+            current.entries[it].status == TrackMatchStatus.FAILED || current.entries[it].selectedCandidate == null
+        }
+        if (failedIndices.isEmpty()) return
+        activeJob?.cancel()
+        cancelRequested = false
+        _state.update { it.copy(phase = ImportPhase.RESOLVING) }
+        activeJob = scope.launch {
+            val semaphore = Semaphore(RESOLUTION_CONCURRENCY)
+            coroutineScope {
+                failedIndices.map { idx ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            if (cancelRequested) return@withPermit
+                            val source = _state.value.entries.getOrNull(idx)?.source ?: return@withPermit
+                            updateEntry(idx) { it.copy(status = TrackMatchStatus.RESOLVING) }
+                            val resolved = resolveOne(source)
+                            if (!cancelRequested) {
+                                updateEntry(idx) { resolved }
+                                recountAndEmit()
+                            }
+                            kotlinx.coroutines.delay(REQUEST_PACING_MS)
+                        }
+                    }
+                }.awaitAll()
+            }
+            if (!cancelRequested) recountAndEmit(nextPhase = ImportPhase.REVIEW)
         }
     }
 
@@ -589,6 +624,7 @@ class PlaylistImportEngine(
                             updateEntry(idx) { resolved }
                             recountAndEmit()
                         }
+                        kotlinx.coroutines.delay(REQUEST_PACING_MS)
                     }
                 }
             }.awaitAll()
@@ -601,12 +637,25 @@ class PlaylistImportEngine(
 
     private suspend fun resolveOne(source: SourceImportTrack): ImportTrackEntry {
         val query = listOf(source.title, source.artist).filter { it.isNotBlank() }.joinToString(" ")
-        val songs = runCatching {
-            YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-        }.getOrDefault(emptyList())
+        var songs: List<Song> = emptyList()
+        for (attempt in 0..MAX_SEARCH_RETRIES) {
+            if (cancelRequested) break
+            val fetched = kotlinx.coroutines.withTimeoutOrNull(PER_TRACK_TIMEOUT_MS) {
+                runCatching {
+                    YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
+                        ?.filterIsInstance<SearchResult.Track>()
+                        ?.map { it.song }
+                        .orEmpty()
+                }.getOrDefault(emptyList())
+            }.orEmpty()
+            if (fetched.isNotEmpty()) {
+                songs = fetched
+                break
+            }
+            if (attempt < MAX_SEARCH_RETRIES) {
+                kotlinx.coroutines.delay(600L * (attempt + 1))
+            }
+        }
 
         val scored = songs
             .map { ScoredCandidate(it, scoreCandidate(source, it)) }

@@ -178,6 +178,7 @@ fun PlaylistImportSheet(
                         onToggleIncluded = engine::toggleTrackIncluded,
                         onPickCandidate = { idx -> candidatePickerIndex = idx },
                         onRetryTrack = engine::retryTrack,
+                        onRetryAllFailed = engine::retryAllFailed,
                         onSave = { engine.saveToLibrary(onSaved) },
                         onReset = engine::reset
                     )
@@ -352,19 +353,32 @@ private fun ReviewPhase(
     onToggleIncluded: (Int) -> Unit,
     onPickCandidate: (Int) -> Unit,
     onRetryTrack: (Int) -> Unit,
+    onRetryAllFailed: () -> Unit,
     onSave: () -> Unit,
     onReset: () -> Unit
 ) {
     val selectedCount = entries.count { it.included && it.selectedCandidate != null }
+    val failedCount = entries.count { it.selectedCandidate == null }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (!error.isNullOrBlank()) {
             Text(error, color = Color(0xFFFB7185), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
-        Text(
-            text = "$selectedCount of ${entries.size} tracks selected • Tap swap to choose a different match",
-            fontSize = 12.sp,
-            color = Color(0xFF94A3B8)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$selectedCount of ${entries.size} selected",
+                fontSize = 12.sp,
+                color = Color(0xFF94A3B8)
+            )
+            if (failedCount > 0) {
+                TextButton(onClick = onRetryAllFailed) {
+                    Text("Retry $failedCount unmatched", fontSize = 12.sp, color = Color(0xFF38BDF8))
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
         LazyColumn(
             modifier = Modifier
